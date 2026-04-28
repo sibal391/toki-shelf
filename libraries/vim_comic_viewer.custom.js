@@ -1000,8 +1000,32 @@ function findOriginElement(src, page) {
 	const fileName = src.split("/").pop()?.split("?")[0];
 	const originals = [...document.querySelectorAll(`img[src*="${fileName}"], video[src*="${fileName}"]`)].filter((media) => media.src === src && media.parentElement !== page && isVisible(media));
 	if (originals.length === 1) return originals[0];
-	const visibleLinks = [...document.querySelectorAll(`a[href*="${fileName}"`)].filter(isVisible);
+	const visibleLinks = [...document.querySelectorAll(`a[href*="${fileName}"]`)].filter(isVisible);
 	if (visibleLinks.length === 1) return visibleLinks[0];
+	if (typeof unsafeWindow !== "undefined") {
+		const originUrls = unsafeWindow.img_list && unsafeWindow.img_list.length > 0 ? unsafeWindow.img_list : (unsafeWindow.img_list_2 || []);
+		if (originUrls.length > 0) {
+			const originIndex = originUrls.findIndex(u => u === src || u.endsWith(fileName));
+			if (originIndex !== -1) {
+				const container = document.querySelector(".view-content");
+				if (container) {
+					const allCanvases = container.querySelectorAll("canvas");
+					if (allCanvases.length > 0) {
+						const sliceCount = Math.round(allCanvases.length / originUrls.length);
+						if (sliceCount >= 1) {
+							const targetCanvas = allCanvases[originIndex * sliceCount];
+							if (targetCanvas) return targetCanvas;
+						}
+					}
+					const allLazyImgs = container.querySelectorAll("img.lazyload");
+					if (allLazyImgs.length === originUrls.length) {
+						const targetImg = allLazyImgs[originIndex];
+						if (targetImg) return targetImg;
+					}
+				}
+			}
+		}
+	}
 }
 function goToNextRow(currentPage) {
 	const currentPageBottom = currentPage.getBoundingClientRect().bottom - .01;
@@ -1115,7 +1139,7 @@ function getUrlIndex(medium, urls) {
 	if (medium instanceof HTMLImageElement) {
 		const img = medium;
 		const parent = img.parentElement;
-		const imgUrlIndex = urls.findIndex((x) => x === img.src);
+		const imgUrlIndex = urls.findIndex((x) => x === img.src || (img.dataset.original && x.endsWith(img.dataset.original.split("/").pop().split("?")[0])));
 		const pictureUrlIndex = parent instanceof HTMLPictureElement ? getUrlIndexFromSrcset(parent, urls) : -1;
 		return imgUrlIndex === -1 ? pictureUrlIndex : imgUrlIndex;
 	} else if (medium instanceof HTMLVideoElement) {
@@ -1123,6 +1147,32 @@ function getUrlIndex(medium, urls) {
 		const videoUrlIndex = urls.findIndex((x) => x === video.src);
 		const srcsetUrlIndex = getUrlIndexFromSrcset(video, urls);
 		return videoUrlIndex === -1 ? srcsetUrlIndex : videoUrlIndex;
+	} else if (medium instanceof HTMLCanvasElement) {
+		if (typeof unsafeWindow !== "undefined") {
+			const originUrls = unsafeWindow.img_list && unsafeWindow.img_list.length > 0 ? unsafeWindow.img_list : (unsafeWindow.img_list_2 || []);
+			if (originUrls.length > 0) {
+				const container = medium.closest(".view-content");
+				if (container) {
+					const allCanvases = container.querySelectorAll("canvas");
+					let canvasIndex = -1;
+					for (let i = 0; i < allCanvases.length; i++) {
+						if (allCanvases[i] === medium) { canvasIndex = i; break; }
+					}
+					if (canvasIndex !== -1) {
+						const sliceCount = Math.round(allCanvases.length / originUrls.length);
+						if (sliceCount >= 1) {
+							const originIndex = Math.floor(canvasIndex / sliceCount);
+							const originUrl = originUrls[originIndex];
+							if (originUrl) {
+								const fileName = originUrl.split("/").pop().split("?")[0];
+								const viewerIndex = urls.findIndex(x => x === originUrl || x.endsWith(fileName));
+								if (viewerIndex !== -1) return viewerIndex;
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 	return -1;
 }
@@ -1272,7 +1322,7 @@ async function transactImmersive(get, set, value) {
 		set(scrollBarStyleFactorAtom, { isImmersive: value });
 		if (value) focusWithoutScroll(scrollable);
 		else {
-			if (fullscreenElement) set(transferViewerScrollToWindowAtom, { forFullscreen: true });
+			set(transferViewerScrollToWindowAtom, { forFullscreen: true });
 			focusWithoutScroll(get(externalFocusElementAtom));
 		}
 	}
