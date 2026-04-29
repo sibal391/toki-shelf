@@ -1202,6 +1202,17 @@ const lastViewerToWindowMiddleAtom = (0, jotai.atom)(-1);
 const lastWindowToViewerMiddleAtom = (0, jotai.atom)("reset");
 const transferWindowScrollToViewerAtom = (0, jotai.atom)(null, (get, set) => {
 	const options = get(viewerOptionsAtom);
+	
+	// [사용자 요청 예외 처리] 
+	// 만화 진입 시 또는 회차 이동 시 네이티브 스크롤이 최상단(100px 이내)에 위치할 경우, 
+	// 애매한 비율 계산(Fractional Math)으로 인해 첫 번째 이미지와 두 번째 이미지 사이가 표시되는 현상을 방지합니다.
+	// 뷰어의 스크롤을 무조건 첫 번째 이미지의 최상단(middle = 0)으로 강제 고정하여 가장 깔끔한 UX를 제공합니다.
+	if ((window.scrollY || document.documentElement.scrollTop) < 100) {
+		set(lastWindowToViewerMiddleAtom, "reset");
+		set(pageScrollMiddleAtom, 0);
+		return;
+	}
+
 	const middle = toViewerScroll({
 		scrollable: get(scrollElementAtom),
 		lastWindowToViewerMiddle: get(lastWindowToViewerMiddleAtom),
