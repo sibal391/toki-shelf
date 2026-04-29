@@ -118,6 +118,25 @@ async function searchMedia() {
 			if (!src || src.includes('dccon.php') || src.includes('gallview_loading_ori.gif')) return false;
 			return true;
 		});
+
+		// 스마트 스크롤 동기화: 백그라운드에서 지연 로딩 강제 해제
+		// 뷰어가 활성화될 때 네이티브 DOM의 텅 빈 높이를 팽창시켜, 뷰어 종료 시 스크롤 좌표가 어긋나는 것을 방지합니다.
+		requestAnimationFrame(() => {
+			filtered.forEach((img, index) => {
+				const originalSrc = img.getAttribute('data-original');
+				if (originalSrc && img.src.includes('gallview_loading_ori.gif')) {
+					setTimeout(() => {
+						img.src = originalSrc;
+						img.classList.remove('lazy');
+						// 디시인사이드 특유의 래퍼 숨김 해제
+						if (img.parentElement && img.parentElement.style.display === 'none') {
+							img.parentElement.style.display = '';
+						}
+					}, Math.min(index * 50, 3000)); // 최대 3초 내로 모든 로드를 분산 트리거
+				}
+			});
+		});
+
 		return filtered;
 	}
 }
