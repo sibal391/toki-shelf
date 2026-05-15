@@ -357,12 +357,21 @@
             const reAvail = /\"availableAt\":\"(\d{4}-[^\"]+?)\"/;
             const rePub = /\"publishedAt\":\"([^\"]+?)\"/;
             const reCrt = /\"createdAt\":\"([^\"]+?)\"/;
-            // 1순위: availableAt (최신 만화, UTC → KST 자동 변환)
+            
             const availMatch = htmlText.match(reAvail);
-            if (availMatch) return new Date(availMatch[1]).getTime();
-            // 2순위: publishedAt 날짜 + createdAt 시:분 조합 (옛날 만화)
             const pubMatch = htmlText.match(rePub);
             const crtMatch = htmlText.match(reCrt);
+
+            let bestDate = null;
+            if (availMatch) {
+                bestDate = new Date(availMatch[1]);
+                // 시간과 분이 00:00인 경우 createdAt의 시분으로 대체
+                if (bestDate.getUTCHours() === 0 && bestDate.getUTCMinutes() === 0 && crtMatch) {
+                    const crtDate = new Date(crtMatch[1]);
+                    bestDate.setUTCHours(crtDate.getUTCHours(), crtDate.getUTCMinutes(), 0, 0);
+                }
+                return bestDate.getTime();
+            }
             if (pubMatch && crtMatch) {
                 const pubDate = new Date(pubMatch[1]);
                 const crtDate = new Date(crtMatch[1]);
@@ -670,17 +679,30 @@
     // 4. 백그라운드 스캔 (BroadcastChannel, SWR)
     // ==========================================
     async function runBackgroundScan(scanType = 'auto') { // 'auto', 'smart', 'force'
-        if (!navigator.locks) {
-            await executeScan(scanType);
+        if (window.isTokiScanning) {
+            if (scanType !== 'auto') TokiUI.toast('이미 스캔 중입니다.', 'error');
             return;
         }
-        navigator.locks.request('toki_bg_scan_lock', { ifAvailable: true }, async (lock) => {
-            if (!lock) {
-                if (scanType !== 'auto') TokiUI.toast('다른 탭에서 이미 스캔 중입니다.', 'error');
-                return;
+        window.isTokiScanning = true;
+        try {
+            if (!navigator.locks) {
+                await executeScan(scanType);
+            } else {
+                await new Promise(resolve => {
+                    navigator.locks.request('toki_bg_scan_lock', { ifAvailable: true }, async (lock) => {
+                        if (!lock) {
+                            if (scanType !== 'auto') TokiUI.toast('다른 탭에서 이미 스캔 중입니다.', 'error');
+                            resolve();
+                            return;
+                        }
+                        await executeScan(scanType);
+                        resolve();
+                    });
+                });
             }
-            await executeScan(scanType);
-        });
+        } finally {
+            window.isTokiScanning = false;
+        }
     }
 
     async function executeScan(scanType) {
@@ -752,15 +774,21 @@
                     const exactTime = parseExactUpdatedAt(text);
                     const newParsedDate = exactTime || parseSiteDateToTimestamp(fetchedDate);
 
-                    // 업데이트 시간이나 화수가 갱신된 경우 (또는 exactUpdatedAt 정보가 없는 기존 북마크 갱신)
-                    if (fetchedLatestEp !== m.latestEp || newParsedDate > (m.exactUpdatedAt || m.parsedUpdatedAt || 0) || !m.exactUpdatedAt) {
+                    let isNewEp = false;
+                    if (fetchedLatestEp !== m.latestEp) {
+                        isNewEp = true;
+                    } else if (m.exactUpdatedAt || m.parsedUpdatedAt) {
+                        if (newParsedDate > (m.exactUpdatedAt || m.parsedUpdatedAt)) isNewEp = true;
+                    }
+
+                    if (scanType === 'force' || isNewEp || !m.exactUpdatedAt) {
                         m.latestEp = fetchedLatestEp;
                         m.latestEpLink = fetchedLatestLink;
                         m.latestDate = fetchedDate;
                         m.exactUpdatedAt = exactTime;
                         m.parsedUpdatedAt = newParsedDate;
                         m.latestUpdatedAt = Date.now();
-                        updateCount++;
+                        if (isNewEp) updateCount++;
                     }
 
                     if (m.lastReadEp) {
@@ -804,6 +832,7 @@
         const btn = document.getElementById('checkUpdatesBtn');
         if (msg.type === 'PROGRESS') {
             if (btn) {
+                if (window.tokiBtnTimeout) { clearTimeout(window.tokiBtnTimeout); window.tokiBtnTimeout = null; }
                 btn.disabled = true;
                 btn.style.background = '#b2bec3';
                 btn.innerText = `스캔 중... (${msg.current}/${msg.total})`;
@@ -812,18 +841,20 @@
             if (msg.count > 0) {
                 TokiUI.toast(`${msg.count}개의 작품에 새로운 회차가 있습니다.`, 'success');
                 if (btn) {
+                    if (window.tokiBtnTimeout) clearTimeout(window.tokiBtnTimeout);
                     btn.innerText = `완료! (${msg.count}건 갱신) 🎉`;
                     btn.style.background = '#00b894';
-                    setTimeout(() => { const wrapper = document.getElementById('my-local-bookmarks'); if(wrapper) { wrapper.remove(); if(typeof renderFavoritesList === 'function') renderFavoritesList(); else renderFavoritesPage(); } }, 1500);
+                    window.tokiBtnTimeout = setTimeout(() => { const wrapper = document.getElementById('my-local-bookmarks'); if(wrapper) { wrapper.remove(); if(typeof renderFavoritesList === 'function') renderFavoritesList(); else renderFavoritesPage(); } }, 1500);
                 }
             } else {
                 if (msg.force) TokiUI.toast('모든 북마크가 최신 상태입니다.');
                 else if (location.pathname !== '/favorites') TokiUI.toast('백그라운드 북마크 스캔 완료 (최신상태 유지중)', 'success');
                 
                 if (btn) {
+                    if (window.tokiBtnTimeout) clearTimeout(window.tokiBtnTimeout);
                     btn.innerText = '모두 최신입니다 ✨';
                     btn.style.background = '#0984e3';
-                    setTimeout(() => { btn.innerText = '🔄 스마트 스캔'; btn.disabled = false; }, 3000);
+                    window.tokiBtnTimeout = setTimeout(() => { btn.innerText = '🔄 스마트 스캔'; btn.disabled = false; }, 3000);
                 }
             }
         }
@@ -960,14 +991,7 @@
         const pageDesc = document.querySelector('.page-top .desc');
         if(pageDesc) pageDesc.innerText = '개인정보 보호를 위해 기기에 안전하게 저장된 트래커입니다.';
 
-        if (GistSync.getMode()) {
-            const loadingDiv = document.createElement('div');
-            loadingDiv.id = 'toki-sync-loading';
-            loadingDiv.innerHTML = `<div style="text-align:center; padding:30px; font-weight:800; color:#0984e3; background:var(--toki-bg-sub); border:1px solid var(--toki-border); margin:20px 0; border-radius:8px; font-size:14px;">☁️ 웹 동기화 데이터를 불러오는 중...</div>`;
-            mainContainer.appendChild(loadingDiv);
-            await GistSync.pull();
-            loadingDiv.remove();
-        }
+        // GistSync.pull() on initial load removed for performance optimization.
         
         renderFavoritesList();
     }
