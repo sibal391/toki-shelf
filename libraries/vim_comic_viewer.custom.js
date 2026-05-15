@@ -204,7 +204,17 @@ var en_default = {
 	decreaseSinglePageCount: "Decrease single page count",
 	anchorSinglePageCount: "Set single page view until before current page",
 	pressKey: "Press a key...",
-	resetToDefault: "Reset to default"
+	resetToDefault: "Reset to default",
+	webtoonMode: "Webtoon mode",
+	webtoonSpeed: "Scroll speed",
+	webtoonAutoScroll: "Auto scroll",
+	webtoonFriction: "Scroll friction",
+	webtoonWidth: "Image width",
+	speedUp: "Increase speed",
+	speedDown: "Decrease speed",
+	toggleAutoScroll: "Toggle auto scroll",
+	increaseWidth: "Increase image width",
+	decreaseWidth: "Decrease image width"
 };
 var ko_default = {
 	"@@locale": "ko",
@@ -239,7 +249,17 @@ var ko_default = {
 	decreaseSinglePageCount: "한쪽 페이지 수 줄이기",
 	anchorSinglePageCount: "현재 페이지 전까지 한쪽 페이지로 설정",
 	pressKey: "키를 누르세요...",
-	resetToDefault: "기본값으로"
+	resetToDefault: "기본값으로",
+	webtoonMode: "웹툰 모드 활성화",
+	webtoonSpeed: "웹툰 스크롤 배속",
+	webtoonAutoScroll: "웹툰 자동 스크롤",
+	webtoonFriction: "웹툰 스크롤 부드러움",
+	webtoonWidth: "이미지 가로 너비",
+	speedUp: "스크롤 속도 증가",
+	speedDown: "스크롤 속도 감소",
+	toggleAutoScroll: "자동 스크롤 전환",
+	increaseWidth: "이미지 너비 확대",
+	decreaseWidth: "이미지 너비 축소"
 };
 const translations = {
 	en: en_default,
@@ -578,7 +598,11 @@ const defaultPreferences = {
 	pageDirection: "rightToLeft",
 	isFullscreenPreferred: false,
 	fullscreenNoticeCount: 0,
-	webtoonMode: false
+	webtoonMode: false,
+	webtoonScrollSpeed: 1.0,
+	webtoonFriction: 0.85,
+	webtoonWidth: 100,
+	webtoonAutoScroll: false
 };
 
 const scriptPreferencesAtom = (0, jotai.atom)({});
@@ -586,6 +610,11 @@ const scriptPreferencesAtom = (0, jotai.atom)({});
 const preferencesPresetAtom = (0, jotai.atom)("default");
 const [backgroundColorAtom] = atomWithPreferences("backgroundColor");
 const [webtoonModeAtom] = atomWithPreferences("webtoonMode");
+const [webtoonScrollSpeedAtom] = atomWithPreferences("webtoonScrollSpeed");
+const [webtoonFrictionAtom] = atomWithPreferences("webtoonFriction");
+const [webtoonWidthAtom] = atomWithPreferences("webtoonWidth");
+const [webtoonAutoScrollAtom] = atomWithPreferences("webtoonAutoScroll");
+const webtoonVelocityAtom = (0, jotai.atom)(0);
 const [singlePageCountStorageAtom] = atomWithPreferences("singlePageCount");
 
 const [maxZoomOutExponentAtom] = atomWithPreferences("maxZoomOutExponent");
@@ -637,7 +666,6 @@ const isViewerFullscreenAtom = (0, jotai.atom)((get) => {
 });
 const isImmersiveAtom = (0, jotai.atom)(false);
 const isViewerImmersiveAtom = (0, jotai.atom)((get) => get(isImmersiveAtom));
-const pendingFullscreenAtom = (0, jotai.atom)(false);
 const scrollBarStyleFactorAtom = (0, jotai.atom)((get) => ({
 	fullscreenElement: get(fullscreenElementAtom),
 	viewerElement: get(viewerElementAtom)
@@ -1325,9 +1353,7 @@ async function transactImmersive(get, set, value) {
 	const { fullscreenElement } = get(scrollBarStyleFactorAtom);
 	try {
 		if (get(isFullscreenPreferredAtom)) {
-			if (!await set(viewerFullscreenAtom, value)) {
-				set(pendingFullscreenAtom, value);
-			}
+			await set(viewerFullscreenAtom, value);
 		}
 	} finally {
 		set(scrollBarStyleFactorAtom, { isImmersive: value });
@@ -1364,6 +1390,7 @@ const fullscreenSynchronizationAtom = (0, jotai.atom)((get) => {
 	const isFullscreen = element === get(scrollBarStyleFactorAtom).viewerElement;
 	const isViewerFullscreenExit = get(isViewerImmersiveAtom) && !isFullscreen;
 	const isNavigationExit = get(isBeforeUnloadAtom);
+
 	set(scrollBarStyleFactorAtom, {
 		fullscreenElement: element,
 		isImmersive: isFullscreenPreferred && isViewerFullscreenExit && !isNavigationExit ? false : void 0
@@ -1412,6 +1439,35 @@ const toggleFullscreenAtom = (0, jotai.atom)(null, async (get, set) => {
 	set(isFullscreenPreferredSettingsAtom, !get(isFullscreenPreferredSettingsAtom));
 	if (get(viewerModeAtom) === "normal") await set(setViewerImmersiveAtom, true);
 });
+const speedUpAtom = (0, jotai.atom)(null, (get, set) => {
+	const current = get(webtoonScrollSpeedAtom);
+	const next = Math.min(5, current + 0.25);
+	set(webtoonScrollSpeedAtom, next);
+	(0, react_toastify.toast)(`Scroll Speed: ${next.toFixed(2)}x`, { autoClose: 500, type: "info" });
+});
+const speedDownAtom = (0, jotai.atom)(null, (get, set) => {
+	const current = get(webtoonScrollSpeedAtom);
+	const next = Math.max(0.25, current - 0.25);
+	set(webtoonScrollSpeedAtom, next);
+	(0, react_toastify.toast)(`Scroll Speed: ${next.toFixed(2)}x`, { autoClose: 500, type: "info" });
+});
+const toggleAutoScrollAtom = (0, jotai.atom)(null, (get, set) => {
+	const current = get(webtoonAutoScrollAtom);
+	set(webtoonAutoScrollAtom, !current);
+	(0, react_toastify.toast)(`Auto Scroll: ${!current ? "ON" : "OFF"}`, { autoClose: 500, type: "info" });
+});
+const increaseWidthAtom = (0, jotai.atom)(null, (get, set) => {
+	const current = get(webtoonWidthAtom);
+	const next = Math.min(200, current + 10);
+	set(webtoonWidthAtom, next);
+	(0, react_toastify.toast)(`너비: ${next}%`, { autoClose: 500, type: "info" });
+});
+const decreaseWidthAtom = (0, jotai.atom)(null, (get, set) => {
+	const current = get(webtoonWidthAtom);
+	const next = Math.max(30, current - 10);
+	set(webtoonWidthAtom, next);
+	(0, react_toastify.toast)(`너비: ${next}%`, { autoClose: 500, type: "info" });
+});
 const blockSelectionAtom = (0, jotai.atom)(null, (_get, set, event) => {
 	if (event.detail >= 2) event.preventDefault();
 	if (event.buttons === 3) {
@@ -1454,24 +1510,30 @@ const defaultKeyBindings = {
 	refresh: ["Quote"],
 	decreaseSinglePageCount: ["Comma"],
 	increaseSinglePageCount: ["Period"],
-	anchorSinglePageCount: ["Slash"]
+	anchorSinglePageCount: ["Slash"],
+	speedUp: ["BracketRight"],
+	speedDown: ["BracketLeft"],
+	toggleAutoScroll: ["KeyS"],
+	increaseWidth: ["Equal"],
+	decreaseWidth: ["Minus"]
 };
-const globalActions = ["toggleViewer"];
+const globalActions = ["toggleViewer", "nextSeries", "previousSeries"];
 const elementActions = [
 	"nextPage",
 	"previousPage",
-	"nextSeries",
-	"previousSeries",
 	"download",
 	"refresh",
-	"decreaseSinglePageCount",
-	"increaseSinglePageCount",
-	"anchorSinglePageCount"
+	"speedUp",
+	"speedDown",
+	"toggleAutoScroll",
+	"increaseWidth",
+	"decreaseWidth"
 ];
 const keyCodeDisplayNames = {
 	KeyI: "i",
 	KeyJ: "j",
 	KeyK: "k",
+	KeyU: "u",
 	KeyH: "h",
 	KeyL: "l",
 	KeyQ: "q",
@@ -1488,7 +1550,12 @@ const keyCodeDisplayNames = {
 	Comma: ",",
 	Period: ".",
 	Slash: "/",
-	Quote: "'"
+	Quote: "'",
+	BracketRight: "]",
+	BracketLeft: "[",
+	KeyS: "s",
+	Equal: "=",
+	Minus: "-"
 };
 function getKeyDisplayName(code) {
 	return keyCodeDisplayNames[code] ?? code;
@@ -1544,7 +1611,11 @@ const effectivePreferencesAtom = (0, jotai.atom)((get) => ({
 	pageDirection: get(pageDirectionAtom),
 	isFullscreenPreferred: get(isFullscreenPreferredAtom),
 	fullscreenNoticeCount: get(fullscreenNoticeCountAtom),
-	webtoonMode: get(webtoonModeAtom)
+	webtoonMode: get(webtoonModeAtom),
+	webtoonScrollSpeed: get(webtoonScrollSpeedAtom),
+	webtoonFriction: get(webtoonFrictionAtom),
+	webtoonAutoScroll: get(webtoonAutoScrollAtom),
+	webtoonWidth: get(webtoonWidthAtom)
 }), (get, set, update) => {
 	if (typeof update === "function") return updatePreferences(update(get(effectivePreferencesAtom)));
 	return updatePreferences(update);
@@ -1557,7 +1628,11 @@ const effectivePreferencesAtom = (0, jotai.atom)((get) => ({
 			updateIfDefined(pageDirectionAtom, preferences.pageDirection),
 			updateIfDefined(isFullscreenPreferredAtom, preferences.isFullscreenPreferred),
 			updateIfDefined(fullscreenNoticeCountAtom, preferences.fullscreenNoticeCount),
-			updateIfDefined(webtoonModeAtom, preferences.webtoonMode)
+			updateIfDefined(webtoonModeAtom, preferences.webtoonMode),
+			updateIfDefined(webtoonScrollSpeedAtom, preferences.webtoonScrollSpeed),
+			updateIfDefined(webtoonFrictionAtom, preferences.webtoonFriction),
+			updateIfDefined(webtoonAutoScrollAtom, preferences.webtoonAutoScroll),
+			updateIfDefined(webtoonWidthAtom, preferences.webtoonWidth)
 		]);
 	}
 	function updateIfDefined(atom, value) {
@@ -1667,30 +1742,9 @@ var Controller = class {
 	}
 
 	defaultGlobalKeyUpHandler = (event) => {
-		if (["j", "k", "ArrowDown", "ArrowUp"].includes(event.key)) {
-			this._targetVelocity = 0;
-		}
 	};
 
 	defaultElementKeyHandler = (event) => {
-		if (this.get(webtoonModeAtom)) {
-			const scrollable = this.container?.querySelector("div[data-overlayscrollbars-viewport]") || window;
-			const maxSpeed = 25;
-			
-			if (event.key === "j" || event.key === "ArrowDown") {
-				this._targetVelocity = maxSpeed;
-				this._startScrollLoop(scrollable);
-				event.preventDefault();
-				event.stopPropagation();
-				return true;
-			} else if (event.key === "k" || event.key === "ArrowUp") {
-				this._targetVelocity = -maxSpeed;
-				this._startScrollLoop(scrollable);
-				event.preventDefault();
-				event.stopPropagation();
-				return true;
-			}
-		}
 		if (maybeNotHotkey(event)) return false;
 		const isHandled = this.handleElementKey(event);
 		if (isHandled) {
@@ -1701,12 +1755,15 @@ var Controller = class {
 	};
 	defaultGlobalKeyHandler = (event) => {
 		if (maybeNotHotkey(event)) return false;
-		if (this.get(globalKeyToActionAtom).get(event.code) === "toggleViewer") {
+		const action = this.get(globalKeyToActionAtom).get(event.code);
+		if (!action) return false;
+		if (action === "toggleViewer") {
 			if (event.shiftKey) this.toggleFullscreen();
 			else this.toggleImmersive();
+			event.preventDefault();
 			return true;
 		}
-		return false;
+		return this.executeAction(action);
 	};
 	handleElementKey(event) {
 		const action = this.get(elementKeyToActionAtom).get(event.code);
@@ -1747,6 +1804,21 @@ var Controller = class {
 				return true;
 			case "refresh":
 				this.reloadErrored();
+				return true;
+			case "speedUp":
+				this.set(speedUpAtom);
+				return true;
+			case "speedDown":
+				this.set(speedDownAtom);
+				return true;
+			case "toggleAutoScroll":
+				this.set(toggleAutoScrollAtom);
+				return true;
+			case "increaseWidth":
+				this.set(increaseWidthAtom);
+				return true;
+			case "decreaseWidth":
+				this.set(decreaseWidthAtom);
 				return true;
 			default: return false;
 		}
@@ -1958,6 +2030,27 @@ const CenterDialog = styled("div", {
 	borderRadius: "10px",
 	boxShadow: "0 0 10px 0 rgba(0, 0, 0, 0.2)"
 });
+const Dialog = styled("div", {
+	position: "relative",
+	padding: "2em",
+	background: "white",
+	color: "black",
+	borderRadius: "1em",
+	boxShadow: "0 0 2em rgba(0, 0, 0, 0.5)",
+	maxWidth: "90vw",
+	maxHeight: "90vh",
+	overflowY: "auto",
+	"&::-webkit-scrollbar": {
+		width: "8px"
+	},
+	"&::-webkit-scrollbar-thumb": {
+		background: "#cbd5e1",
+		borderRadius: "4px"
+	},
+	"&::-webkit-scrollbar-thumb:hover": {
+		background: "#94a3b8"
+	}
+});
 function BackdropDialog({ onClose, ...props }) {
 	const [isOpen, setIsOpen] = (0, react.useState)(false);
 	const close = async () => {
@@ -2007,30 +2100,40 @@ function KeyBindingsTab() {
 		bindings,
 		setBindings
 	]);
-	const removeKey = (action, keyToRemove) => {
+	const removeKey = (event, action, keyToRemove) => {
+		event.stopPropagation();
 		const newKeys = bindings[action].filter((k) => k !== keyToRemove);
 		setBindings({ [action]: newKeys });
 	};
-	const resetAction = (action) => {
+	const resetAction = (event, action) => {
+		event.stopPropagation();
 		setBindings({ [action]: defaultKeyBindings[action] });
 	};
-	const resetAll = () => {
+	const resetAll = (event) => {
+		event.stopPropagation();
 		setBindings(jotai_utils.RESET);
 	};
-	return  (0, react_jsx_runtime.jsxs)(Container, { children: [ (0, react_jsx_runtime.jsx)(ActionList, { children: [...globalActions, ...elementActions].map((action) =>  (0, react_jsx_runtime.jsxs)(ActionRow, { children: [
+	const webtoonMode = (0, jotai.useAtomValue)(webtoonModeAtom);
+	const PAGE_ACTIONS = ["nextPage", "previousPage", "increaseSinglePageCount", "decreaseSinglePageCount", "anchorSinglePageCount"];
+	const WEBTOON_ACTIONS = ["speedUp", "speedDown", "toggleAutoScroll", "increaseWidth", "decreaseWidth"];
+	const COMMON_ACTIONS = ["toggleViewer", "download", "refresh", "nextSeries", "previousSeries"];
+	
+	const filteredActions = [...COMMON_ACTIONS, ...(webtoonMode ? WEBTOON_ACTIONS : PAGE_ACTIONS)];
+
+	return  (0, react_jsx_runtime.jsxs)(Container, { children: [ (0, react_jsx_runtime.jsx)(ActionList, { children: filteredActions.map((action) =>  (0, react_jsx_runtime.jsxs)(ActionRow, { children: [
 		 (0, react_jsx_runtime.jsx)(ActionName, { children: strings[action] ?? action }),
 		 (0, react_jsx_runtime.jsxs)(KeysContainer, { children: [bindings[action].map((key) =>  (0, react_jsx_runtime.jsxs)(KeyBadge, { children: [ (0, react_jsx_runtime.jsx)("kbd", { children: getKeyDisplayName(key) }),  (0, react_jsx_runtime.jsx)(RemoveButton, {
-			onClick: () => removeKey(action, key),
+			onClick: (e) => removeKey(e, action, key),
 			children: "×"
 		})] }, key)), editingAction === action ?  (0, react_jsx_runtime.jsx)(KeyBadge, {
 			css: { background: "#ffffcc" },
 			children: strings.pressKey
 		}) :  (0, react_jsx_runtime.jsx)(AddButton, {
-			onClick: () => setEditingAction(action),
+			onClick: (e) => { e.stopPropagation(); setEditingAction(action); },
 			children: "+"
 		})] }),
 		 (0, react_jsx_runtime.jsx)(ResetActionButton, {
-			onClick: () => resetAction(action),
+			onClick: (e) => resetAction(e, action),
 			children: "↺"
 		})
 	] }, action)) }),  (0, react_jsx_runtime.jsx)(ResetAllButton, {
@@ -2127,6 +2230,39 @@ const ResetAllButton = styled("button", {
 	fontSize: "0.9em",
 	"&:hover": { background: "#ffebee" }
 });
+const ModeSwitcher = styled("div", {
+	display: "flex",
+	gap: "10px",
+	marginBottom: "20px",
+	padding: "5px",
+	background: "#f8fafc",
+	borderRadius: "12px",
+	border: "1px solid #e2e8f0",
+});
+const ModeButton = styled("button", {
+	flex: 1,
+	padding: "10px",
+	border: "none",
+	borderRadius: "8px",
+	cursor: "pointer",
+	fontSize: "0.95em",
+	fontWeight: "bold",
+	transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+	variants: {
+		active: {
+			true: {
+				background: "#3b82f6",
+				color: "white",
+				boxShadow: "0 4px 6px -1px rgba(59, 130, 246, 0.5)",
+			},
+			false: {
+				background: "transparent",
+				color: "#64748b",
+				"&:hover": { background: "#f1f5f9", color: "#334155" },
+			},
+		},
+	},
+});
 function SettingsTab() {
 	const [maxZoomOutExponent, setMaxZoomOutExponent] = (0, jotai.useAtom)(maxZoomOutExponentAtom);
 	const [maxZoomInExponent, setMaxZoomInExponent] = (0, jotai.useAtom)(maxZoomInExponentAtom);
@@ -2135,6 +2271,10 @@ function SettingsTab() {
 	const [pageDirection, setPageDirection] = (0, jotai.useAtom)(pageDirectionAtom);
 	const [isFullscreenPreferred, setIsFullscreenPreferred] = (0, jotai.useAtom)(isFullscreenPreferredSettingsAtom);
 	const [webtoonMode, setWebtoonMode] = (0, jotai.useAtom)(webtoonModeAtom);
+	const [webtoonScrollSpeed, setWebtoonScrollSpeed] = (0, jotai.useAtom)(webtoonScrollSpeedAtom);
+	const [webtoonAutoScroll, setWebtoonAutoScroll] = (0, jotai.useAtom)(webtoonAutoScrollAtom);
+	const [webtoonFriction, setWebtoonFriction] = (0, jotai.useAtom)(webtoonFrictionAtom);
+	const [webtoonWidth, setWebtoonWidth] = (0, jotai.useAtom)(webtoonWidthAtom);
 	const zoomOutExponentInputId = (0, react.useId)();
 	const zoomInExponentInputId = (0, react.useId)();
 	const singlePageCountInputId = (0, react.useId)();
@@ -2142,6 +2282,10 @@ function SettingsTab() {
 	const pageDirectionInputId = (0, react.useId)();
 	const fullscreenInputId = (0, react.useId)();
 	const webtoonModeInputId = (0, react.useId)();
+	const webtoonSpeedInputId = (0, react.useId)();
+	const webtoonAutoScrollInputId = (0, react.useId)();
+	const webtoonFrictionInputId = (0, react.useId)();
+	const webtoonWidthInputId = (0, react.useId)();
 	const strings = (0, jotai.useAtomValue)(i18nAtom);
 	const [isResetConfirming, setResetConfirming] = (0, react.useState)(false);
 	const maxZoomOut = formatMultiplier(maxZoomOutExponent);
@@ -2158,56 +2302,154 @@ function SettingsTab() {
 		setPageDirection(jotai_utils.RESET);
 		setIsFullscreenPreferred(jotai_utils.RESET);
 		setWebtoonMode(jotai_utils.RESET);
+		setWebtoonScrollSpeed(jotai_utils.RESET);
+		setWebtoonAutoScroll(jotai_utils.RESET);
+		setWebtoonFriction(jotai_utils.RESET);
+		setWebtoonWidth(jotai_utils.RESET);
 		setResetConfirming(false);
 	}
 	return  (0, react_jsx_runtime.jsxs)(ConfigSheet, { children: [
-		 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsxs)(ConfigLabel, {
-			htmlFor: zoomOutExponentInputId,
-			children: [
-				strings.maxZoomOut,
-				": ",
-				maxZoomOut
-			]
-		}),  (0, react_jsx_runtime.jsx)("input", {
-			type: "number",
-			min: 0,
-			step: .1,
-			id: zoomOutExponentInputId,
-			value: maxZoomOutExponent,
-			onChange: (event) => {
-				setMaxZoomOutExponent(event.currentTarget.valueAsNumber || 0);
-			}
-		})] }),
-		 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsxs)(ConfigLabel, {
-			htmlFor: zoomInExponentInputId,
-			children: [
-				strings.maxZoomIn,
-				": ",
-				maxZoomIn
-			]
-		}),  (0, react_jsx_runtime.jsx)("input", {
-			type: "number",
-			min: 0,
-			step: .1,
-			id: zoomInExponentInputId,
-			value: maxZoomInExponent,
-			onChange: (event) => {
-				setMaxZoomInExponent(event.currentTarget.valueAsNumber || 0);
-			}
-		})] }),
-		 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsx)(ConfigLabel, {
-			htmlFor: singlePageCountInputId,
-			children: strings.singlePageCount
-		}),  (0, react_jsx_runtime.jsx)("input", {
-			type: "number",
-			min: 0,
-			step: 1,
-			id: singlePageCountInputId,
-			value: singlePageCount,
-			onChange: (event) => {
-				setSinglePageCount(event.currentTarget.valueAsNumber || 0);
-			}
-		})] }),
+		 (0, react_jsx_runtime.jsxs)(ModeSwitcher, { children: [
+			 (0, react_jsx_runtime.jsx)(ModeButton, {
+				active: !webtoonMode,
+				onClick: () => setWebtoonMode(false),
+				children: "페이지 모드"
+			}),
+			 (0, react_jsx_runtime.jsx)(ModeButton, {
+				active: webtoonMode,
+				onClick: () => setWebtoonMode(true),
+				children: "스크롤 모드"
+			})
+		] }),
+		!webtoonMode &&  (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+			 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsxs)(ConfigLabel, {
+				htmlFor: zoomOutExponentInputId,
+				children: [
+					strings.maxZoomOut,
+					": ",
+					maxZoomOut
+				]
+			}),  (0, react_jsx_runtime.jsx)("input", {
+				type: "number",
+				min: 0,
+				step: .1,
+				id: zoomOutExponentInputId,
+				value: maxZoomOutExponent,
+				onChange: (event) => {
+					setMaxZoomOutExponent(event.currentTarget.valueAsNumber || 0);
+				}
+			})] }),
+			 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsxs)(ConfigLabel, {
+				htmlFor: zoomInExponentInputId,
+				children: [
+					strings.maxZoomIn,
+					": ",
+					maxZoomIn
+				]
+			}),  (0, react_jsx_runtime.jsx)("input", {
+				type: "number",
+				min: 0,
+				step: .1,
+				id: zoomInExponentInputId,
+				value: maxZoomInExponent,
+				onChange: (event) => {
+					setMaxZoomInExponent(event.currentTarget.valueAsNumber || 0);
+				}
+			})] }),
+			 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsx)(ConfigLabel, {
+				htmlFor: singlePageCountInputId,
+				children: strings.singlePageCount
+			}),  (0, react_jsx_runtime.jsx)("input", {
+				type: "number",
+				min: 0,
+				step: 1,
+				id: singlePageCountInputId,
+				value: singlePageCount,
+				onChange: (event) => {
+					setSinglePageCount(event.currentTarget.valueAsNumber || 0);
+				}
+			})] }),
+			 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsx)("p", { children: strings.leftToRight }),  (0, react_jsx_runtime.jsxs)(Toggle, { children: [ (0, react_jsx_runtime.jsx)(HiddenInput, {
+				type: "checkbox",
+				id: pageDirectionInputId,
+				checked: pageDirection === "leftToRight",
+				onChange: (event) => {
+					setPageDirection(event.currentTarget.checked ? "leftToRight" : "rightToLeft");
+				}
+			}),  (0, react_jsx_runtime.jsx)("label", {
+				htmlFor: pageDirectionInputId,
+				children: strings.leftToRight
+			})] })] })
+		] }),
+		webtoonMode &&  (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+			 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsxs)(ConfigLabel, {
+				htmlFor: webtoonSpeedInputId,
+				children: [
+					strings.webtoonSpeed,
+					": ",
+					webtoonScrollSpeed.toFixed(2),
+					"x"
+				]
+			}),  (0, react_jsx_runtime.jsx)("input", {
+				type: "number",
+				min: 0.25,
+				max: 5,
+				step: 0.25,
+				id: webtoonSpeedInputId,
+				value: webtoonScrollSpeed,
+				onChange: (event) => {
+					setWebtoonScrollSpeed(event.currentTarget.valueAsNumber || 1);
+				}
+			})] }),
+			 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsx)("p", { children: strings.webtoonAutoScroll }),  (0, react_jsx_runtime.jsxs)(Toggle, { children: [ (0, react_jsx_runtime.jsx)(HiddenInput, {
+				type: "checkbox",
+				id: webtoonAutoScrollInputId,
+				checked: webtoonAutoScroll,
+				onChange: (event) => {
+					setWebtoonAutoScroll(event.currentTarget.checked);
+				}
+			}),  (0, react_jsx_runtime.jsx)("label", {
+				htmlFor: webtoonAutoScrollInputId,
+				children: "활성화"
+			})] })] }),
+			 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsxs)(ConfigLabel, {
+				htmlFor: webtoonWidthInputId,
+				children: [
+					strings.webtoonWidth,
+					": ",
+					webtoonWidth,
+					"%"
+				]
+			}),  (0, react_jsx_runtime.jsx)("input", {
+				type: "range",
+				min: 50,
+				max: 100,
+				step: 5,
+				id: webtoonWidthInputId,
+				value: webtoonWidth,
+				onChange: (event) => {
+					setWebtoonWidth(event.currentTarget.valueAsNumber || 100);
+				}
+			})] }),
+			 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsxs)(ConfigLabel, {
+				htmlFor: webtoonFrictionInputId,
+				children: [
+					strings.webtoonFriction,
+					": ",
+					webtoonFriction.toFixed(2)
+				]
+			}),  (0, react_jsx_runtime.jsx)("input", {
+				type: "number",
+				min: 0.1,
+				max: 0.99,
+				step: 0.01,
+				id: webtoonFrictionInputId,
+				value: webtoonFriction,
+				onChange: (event) => {
+					setWebtoonFriction(event.currentTarget.valueAsNumber || 0.85);
+				}
+			})] })
+		] }),
 		 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsx)(ConfigLabel, {
 			htmlFor: colorInputId,
 			children: strings.backgroundColor
@@ -2229,28 +2471,6 @@ function SettingsTab() {
 		}),  (0, react_jsx_runtime.jsx)("label", {
 			htmlFor: fullscreenInputId,
 			children: strings.useFullScreen
-		})] })] }),
-		 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsx)("p", { children: strings.leftToRight }),  (0, react_jsx_runtime.jsxs)(Toggle, { children: [ (0, react_jsx_runtime.jsx)(HiddenInput, {
-			type: "checkbox",
-			id: pageDirectionInputId,
-			checked: pageDirection === "leftToRight",
-			onChange: (event) => {
-				setPageDirection(event.currentTarget.checked ? "leftToRight" : "rightToLeft");
-			}
-		}),  (0, react_jsx_runtime.jsx)("label", {
-			htmlFor: pageDirectionInputId,
-			children: strings.leftToRight
-		})] })] }),
-		 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsx)("p", { children: "웹툰 스크롤 모드" }),  (0, react_jsx_runtime.jsxs)(Toggle, { children: [ (0, react_jsx_runtime.jsx)(HiddenInput, {
-			type: "checkbox",
-			id: webtoonModeInputId,
-			checked: webtoonMode,
-			onChange: (event) => {
-				setWebtoonMode(event.currentTarget.checked);
-			}
-		}),  (0, react_jsx_runtime.jsx)("label", {
-			htmlFor: webtoonModeInputId,
-			children: "활성화"
 		})] })] }),
 		 (0, react_jsx_runtime.jsx)(ResetButton, {
 			onClick: tryReset,
@@ -2334,23 +2554,82 @@ const ConfigSheet = styled("div", {
 	alignItems: "stretch",
 	gap: "0.8em"
 });
+const DialogWrapper = styled("div", {
+	position: "relative",
+	maxWidth: "90vw",
+	maxHeight: "90vh",
+	display: "flex",
+	flexDirection: "column"
+});
+const CloseButton = styled("button", {
+	position: "absolute",
+	top: "-1.2em",
+	right: "-1.2em",
+	width: "2.4em",
+	height: "2.4em",
+	display: "flex",
+	alignItems: "center",
+	justifyContent: "center",
+	background: "white",
+	border: "2px solid #334155",
+	borderRadius: "50%",
+	color: "#334155",
+	fontSize: "1.2em",
+	fontWeight: "bold",
+	cursor: "pointer",
+	transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+	zIndex: 10000001,
+	boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+	"&:hover": {
+		background: "#ef4444",
+		color: "white",
+		borderColor: "#ef4444",
+		transform: "rotate(90deg) scale(1.1)"
+	},
+	"&:active": {
+		transform: "rotate(90deg) scale(0.95)"
+	}
+});
 function ViewerDialog({ onClose }) {
 	const strings = (0, jotai.useAtomValue)(i18nAtom);
-	return  (0, react_jsx_runtime.jsx)(BackdropDialog, {
-		onClose,
-		children:  (0, react_jsx_runtime.jsxs)(_headlessui_react.TabGroup, { children: [ (0, react_jsx_runtime.jsxs)(_headlessui_react.TabList, {
-			as: StyledTabList,
-			children: [ (0, react_jsx_runtime.jsx)(_headlessui_react.Tab, {
-				as: PlainTab,
-				children: strings.settings
-			}),  (0, react_jsx_runtime.jsx)(_headlessui_react.Tab, {
-				as: PlainTab,
-				children: strings.keyBindings
-			})]
-		}),  (0, react_jsx_runtime.jsxs)(_headlessui_react.TabPanels, {
-			as: StyledTabPanels,
-			children: [ (0, react_jsx_runtime.jsx)(_headlessui_react.TabPanel, { children:  (0, react_jsx_runtime.jsx)(SettingsTab, {}) }),  (0, react_jsx_runtime.jsx)(_headlessui_react.TabPanel, { children:  (0, react_jsx_runtime.jsx)(KeyBindingsTab, {}) })]
-		})] })
+	const [isOpen, setIsOpen] = (0, react.useState)(false);
+	
+	(0, react.useEffect)(() => {
+		setIsOpen(true);
+	}, []);
+
+	const handleClose = async () => {
+		setIsOpen(false);
+		await timeout(200);
+		onClose?.();
+	};
+
+	return  (0, react_jsx_runtime.jsx)(Backdrop, {
+		isOpen,
+		onClick: (e) => { if (e.target === e.currentTarget) handleClose(); },
+		children: (0, react_jsx_runtime.jsxs)(DialogWrapper, {
+			children: [
+				(0, react_jsx_runtime.jsx)(CloseButton, { 
+					onClick: (e) => { e.stopPropagation(); handleClose(); }, 
+					children: "×" 
+				}),
+				(0, react_jsx_runtime.jsx)(Dialog, {
+					children: (0, react_jsx_runtime.jsxs)(_headlessui_react.TabGroup, { children: [ (0, react_jsx_runtime.jsxs)(_headlessui_react.TabList, {
+						as: StyledTabList,
+						children: [ (0, react_jsx_runtime.jsx)(_headlessui_react.Tab, {
+							as: PlainTab,
+							children: strings.settings
+						}),  (0, react_jsx_runtime.jsx)(_headlessui_react.Tab, {
+							as: PlainTab,
+							children: strings.keyBindings
+						})]
+					}),  (0, react_jsx_runtime.jsxs)(_headlessui_react.TabPanels, {
+						as: StyledTabPanels,
+						children: [ (0, react_jsx_runtime.jsx)(_headlessui_react.TabPanel, { children:  (0, react_jsx_runtime.jsx)(SettingsTab, {}) }),  (0, react_jsx_runtime.jsx)(_headlessui_react.TabPanel, { children:  (0, react_jsx_runtime.jsx)(KeyBindingsTab, {}) })]
+					})] })
+				})
+			]
+		})
 	});
 }
 const PlainTab = styled("button", {
@@ -2448,7 +2727,7 @@ const Overlay = styled("div", {
 	"@media print": { margin: 0 },
 	variants: {
 		fullWidth: { true: { width: "100%" } },
-		webtoon: { true: { height: "auto", display: "flex", flexDirection: "column", alignItems: "center", margin: 0, padding: 0, maxWidth: "none", width: "100%" } }
+		webtoon: { true: { height: "auto", display: "flex", flexDirection: "column", alignItems: "center", margin: "0 auto", padding: 0, maxWidth: "none", width: "100%" } }
 	}
 });
 const LinkColumn = styled("div", {
@@ -2471,7 +2750,7 @@ const Image$1 = styled("img", {
 	objectFit: "contain",
 	variants: {
 		originalSize: { true: { height: "auto" } },
-		webtoon: { true: { height: "auto", width: "auto", maxWidth: "100%", display: "block", objectFit: "contain" } }
+		webtoon: { true: { height: "auto", width: "var(--webtoon-width, 100%)", maxWidth: "100%", display: "block", objectFit: "contain" } }
 	}
 });
 const Video = styled("video", {
@@ -2481,7 +2760,7 @@ const Video = styled("video", {
 	objectFit: "contain",
 	variants: {
 		originalSize: { true: { height: "auto" } },
-		webtoon: { true: { height: "auto", width: "auto", maxWidth: "100%", display: "block", objectFit: "contain" } }
+		webtoon: { true: { height: "auto", width: "var(--webtoon-width, 100%)", maxWidth: "100%", display: "block", objectFit: "contain" } }
 	}
 });
 function Page({
@@ -2586,6 +2865,84 @@ function useHorizontalSwipe({ element, onPrevious, onNext }) {
 	}, [element]);
 	return swipeRatio;
 }
+function useWebtoonEngine({ viewport, active }) {
+	const speed = (0, jotai.useAtomValue)(webtoonScrollSpeedAtom);
+	const friction = (0, jotai.useAtomValue)(webtoonFrictionAtom);
+	const isAutoScrolling = (0, jotai.useAtomValue)(webtoonAutoScrollAtom);
+	const bindings = (0, jotai.useAtomValue)(keyBindingsAtom);
+	const velocityRef = (0, react.useRef)(0);
+	const rafIdRef = (0, react.useRef)(null);
+	const keysPressedRef = (0, react.useRef)(new Set());
+
+	(0, react.useLayoutEffect)(() => {
+		if (!viewport || !active) return;
+
+		const handleWheel = (e) => {
+			if (e.ctrlKey) return;
+			// Native scroll stability base (Option 3)
+			// Only intercept if we want custom momentum or auto-scroll is on
+			if (isAutoScrolling) {
+				e.preventDefault();
+				velocityRef.current += e.deltaY * 0.5;
+			}
+		};
+
+		const handleKey = (e) => {
+			if (isTyping(e)) return;
+			const isNext = bindings.nextPage.includes(e.code);
+			const isPrev = bindings.previousPage.includes(e.code);
+			
+			if (isNext || isPrev) {
+				if (e.type === "keydown") {
+					if (!e.repeat) {
+						velocityRef.current += (isNext ? 15 : -15) * speed;
+					}
+					keysPressedRef.current.add(isNext ? "next" : "prev");
+				} else {
+					keysPressedRef.current.delete(isNext ? "next" : "prev");
+				}
+				e.preventDefault();
+				e.stopPropagation();
+			}
+		};
+
+		let lastTime = performance.now();
+		const update = (time) => {
+			const dt = Math.min((time - lastTime) / 1000, 0.1);
+			lastTime = time;
+
+			let targetVelocity = 0;
+			if (keysPressedRef.current.has("next")) targetVelocity = 1200 * speed;
+			if (keysPressedRef.current.has("prev")) targetVelocity = -1200 * speed;
+			else if (isAutoScrolling) targetVelocity = 400 * speed;
+
+			const lerpFactor = 1 - Math.pow(1 - 0.15, dt * 60);
+			velocityRef.current += (targetVelocity - velocityRef.current) * lerpFactor;
+
+			if (!isAutoScrolling && keysPressedRef.current.size === 0) {
+				velocityRef.current *= Math.pow(friction, dt * 60);
+			}
+
+			if (Math.abs(velocityRef.current) > 0.1) {
+				viewport.scrollTop += velocityRef.current * dt;
+			}
+
+			rafIdRef.current = requestAnimationFrame(update);
+		};
+
+		viewport.addEventListener("wheel", handleWheel, { passive: isAutoScrolling ? false : true });
+		window.addEventListener("keydown", handleKey, { capture: true });
+		window.addEventListener("keyup", handleKey, { capture: true });
+		rafIdRef.current = requestAnimationFrame(update);
+
+		return () => {
+			viewport.removeEventListener("wheel", handleWheel);
+			window.removeEventListener("keydown", handleKey, { capture: true });
+			window.removeEventListener("keyup", handleKey, { capture: true });
+			cancelAnimationFrame(rafIdRef.current);
+		};
+	}, [viewport, active, speed, friction, isAutoScrolling, bindings]);
+}
 const sideButtonCss = {
 	position: "absolute",
 	top: 0,
@@ -2675,19 +3032,26 @@ function InnerViewer(props) {
 	const isFullscreen = (0, jotai.useAtomValue)(viewerFullscreenAtom);
 	const setViewerFullscreen = (0, jotai.useSetAtom)(viewerFullscreenAtom);
 	const isFullscreenPreferred = (0, jotai.useAtomValue)(isFullscreenPreferredSettingsAtom);
-	const [pendingFullscreen, setPendingFullscreen] = (0, jotai.useAtom)(pendingFullscreenAtom);
 	const backgroundColor = (0, jotai.useAtomValue)(backgroundColorAtom);
+	const webtoonMode = (0, jotai.useAtomValue)(webtoonModeAtom);
+	const webtoonWidth = (0, jotai.useAtomValue)(webtoonWidthAtom);
 	const status = (0, jotai.useAtomValue)(viewerStatusAtom);
 	const pageDirection = (0, jotai.useAtomValue)(pageDirectionAtom);
 	const strings = (0, jotai.useAtomValue)(i18nAtom);
 	const mode = (0, jotai.useAtomValue)(viewerModeAtom);
 	const controller = (0, jotai.useAtomValue)(controllerAtom);
-	const webtoonMode = (0, jotai.useAtomValue)(webtoonModeAtom);
 	const virtualContainerRef = (0, react.useRef)(null);
 	const virtualContainer = virtualContainerRef.current;
 	const setScrollElement = (0, jotai.useSetAtom)(setScrollElementAtom);
 	const setViewerOptions = (0, jotai.useSetAtom)(setViewerOptionsAtom);
 	const pageAtoms = (0, jotai.useAtomValue)(pageAtomsAtom);
+	const viewport = (0, jotai.useAtomValue)(scrollElementAtom);
+
+	(0, react.useEffect)(() => {
+		if (viewport) {
+			viewport.style.setProperty("--webtoon-width", `${webtoonWidth}%`);
+		}
+	}, [viewport, webtoonWidth]);
 	const [initialize] = (0, overlayscrollbars_react.useOverlayScrollbars)({
 		defer: true,
 		events: {
@@ -2695,70 +3059,20 @@ function InnerViewer(props) {
 			initialized: setupScroll
 		}
 	});
+
+	useWebtoonEngine({ viewport, active: webtoonMode });
+
 	(0, jotai.useAtomValue)(fullscreenSynchronizationAtom);
 	useBeforeRepaint();
 	async function setupScroll() {
 		await setScrollElement(virtualContainerRef.current?.querySelector("div[data-overlayscrollbars-viewport]"));
 	}
-	const velocityRef = (0, react.useRef)(0);
-	const rafIdRef = (0, react.useRef)(null);
-	const keysPressedRef = (0, react.useRef)(new Set());
-
-	(0, react.useLayoutEffect)(() => {
-		const viewport = virtualContainerRef.current?.querySelector("div[data-overlayscrollbars-viewport]");
-		if (!viewport) return;
-
-		const handleWheel = (e) => {
-			if (e.ctrlKey) return;
-			e.preventDefault();
-			velocityRef.current += e.deltaY * 0.5;
-		};
-
-		const handleKey = (e) => {
-			if (vim_comic_viewer.utils.isTyping(e)) return;
-			if (e.key === "j" || e.key === "k") {
-				if (e.type === "keydown") keysPressedRef.current.add(e.key);
-				else keysPressedRef.current.delete(e.key);
-			}
-		};
-
-		let lastTime = performance.now();
-		const update = (time) => {
-			const dt = (time - lastTime) / 1000;
-			lastTime = time;
-
-			// Keyboard Velocity
-			if (keysPressedRef.current.has("j")) velocityRef.current += 1500 * dt;
-			if (keysPressedRef.current.has("k")) velocityRef.current -= 1500 * dt;
-
-			if (Math.abs(velocityRef.current) > 0.1) {
-				viewport.scrollTop += velocityRef.current * dt;
-				velocityRef.current *= Math.pow(0.85, dt * 60); // Friction
-			} else {
-				velocityRef.current = 0;
-			}
-
-			rafIdRef.current = requestAnimationFrame(update);
-		};
-
-		viewport.addEventListener("wheel", handleWheel, { passive: false });
-		window.addEventListener("keydown", handleKey);
-		window.addEventListener("keyup", handleKey);
-		rafIdRef.current = requestAnimationFrame(update);
-
-		return () => {
-			viewport.removeEventListener("wheel", handleWheel);
-			window.removeEventListener("keydown", handleKey);
-			window.removeEventListener("keyup", handleKey);
-			if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
-		};
-	}, [virtualContainerRef.current]);
 
 	(0, react.useEffect)(() => {
 		if (controller) onInitialized?.(controller);
 	}, [controller, onInitialized]);
 	(0, react.useEffect)(() => {
-		document.body.classList.toggle("webtoon-mode-active", webtoonMode);
+		document.body.classList.toggle("vcv-webtoon-active", webtoonMode);
 	}, [webtoonMode]);
 	(0, react.useEffect)(() => {
 		setViewerOptions(options);
@@ -2767,10 +3081,9 @@ function InnerViewer(props) {
 		if (virtualContainer) initialize(virtualContainer);
 	}, [initialize, virtualContainer]);
 	(0, react.useEffect)(() => {
-		if (!pendingFullscreen || isFullscreen || mode === "normal") return;
+		if (isFullscreen || mode !== "window" || !isFullscreenPreferred) return;
 		const restoreFullscreen = async () => {
-			const success = await setViewerFullscreen(true);
-			if (success) setPendingFullscreen(false);
+			await setViewerFullscreen(true);
 		};
 		window.addEventListener("mousedown", restoreFullscreen, { capture: true, once: true });
 		window.addEventListener("keydown", restoreFullscreen, { capture: true, once: true });
@@ -2780,7 +3093,7 @@ function InnerViewer(props) {
 			window.removeEventListener("keydown", restoreFullscreen, { capture: true });
 			window.removeEventListener("wheel", restoreFullscreen, { capture: true });
 		};
-	}, [pendingFullscreen, isFullscreen, mode, setViewerFullscreen, setPendingFullscreen]);
+	}, [isFullscreen, mode, isFullscreenPreferred, setViewerFullscreen]);
 	return  (0, react_jsx_runtime.jsxs)(Container$1, {
 		ref: (0, jotai.useSetAtom)(setViewerElementAtom),
 		css: { backgroundColor },
@@ -2798,7 +3111,8 @@ function InnerViewer(props) {
 					style: webtoonMode ? {
 						flexFlow: "column nowrap",
 						margin: 0,
-						padding: 0
+						padding: 0,
+						"--webtoon-width": `min(100%, ${webtoonWidth * 8}px)`
 					} : undefined,
 					children: pageAtoms.map((atom) =>  (0, react_jsx_runtime.jsx)(Page, {
 						atom,
@@ -2839,7 +3153,7 @@ const Viewer = (0, react.forwardRef)(({ options, onInitialized }) => {
 function getDefaultRoot() {
 	const div = document.createElement("div");
 	div.setAttribute("style", "width: 0; height: 0; z-index: 9999999; position: fixed;");
-	document.body.append(div);
+	document.body.prepend(div);
 	return div;
 }
 exports.Viewer = Viewer;
