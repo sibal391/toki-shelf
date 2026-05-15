@@ -94,6 +94,22 @@
         .toki-mode-btn.or-mode { background: #00b894; border-color: #00b894; }
         .toki-mode-btn.or-mode:hover { background: #55efc4; border-color: #55efc4; }
 
+        /* Sync UI (Industrial Utilitarian) */
+        .toki-sync-modal-bg { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); display:flex; justify-content:center; align-items:center; z-index:999999; backdrop-filter: grayscale(100%) blur(4px); }
+        .toki-sync-modal-box { background:#121212; border:2px solid #333; box-shadow:8px 8px 0px #000; border-radius:0; width:450px; padding:24px; font-family:'Consolas', monospace; color:#e0e0e0; animation: modalSlideIn 0.2s; }
+        .toki-sync-title { font-size:20px; font-weight:900; color:#fff; text-transform:uppercase; margin-bottom:15px; border-bottom:2px solid #333; padding-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+        .toki-sync-title span.status { font-size:12px; background:#444; padding:2px 8px; color:#fff; border-radius:2px; font-weight:bold; }
+        .toki-sync-title span.status.on { background:#00b894; color:#000; box-shadow:0 0 10px rgba(0,255,0,0.5); }
+        .toki-sync-desc { font-size:13px; color:#a0a0a0; margin-bottom:20px; line-height:1.5; }
+        .toki-sync-input { width:100%; box-sizing:border-box; background:#000; border:1px solid #444; color:#00b894; padding:12px; font-family:monospace; font-size:14px; margin-bottom:20px; outline:none; }
+        .toki-sync-input:focus { border-color:#00b894; box-shadow:inset 0 0 5px rgba(0,255,0,0.2); }
+        .toki-sync-btns { display:flex; gap:10px; }
+        .toki-sync-btn { flex:1; padding:12px; font-weight:900; text-transform:uppercase; cursor:pointer; border:1px solid #333; background:#222; color:#e0e0e0; transition:0.2s; }
+        .toki-sync-btn:hover { background:#333; }
+        .toki-sync-btn.primary { background:#00b894; color:#000; border-color:#00b894; }
+        .toki-sync-btn.primary:hover { background:#55efc4; }
+        .toki-sync-btn.danger { background:#d63031; color:#fff; border-color:#d63031; }
+
     `;
     document.head.appendChild(style);
 
@@ -132,6 +148,128 @@
     function getBookmarks() { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
     function saveBookmarks(data) { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
     function getSortPref() { return localStorage.getItem(PREF_KEY) || 'siteUpdateDesc'; }
+
+    const GistSync = {
+        getToken: () => localStorage.getItem('toki_gh_token'),
+        getGistId: () => localStorage.getItem('toki_gist_id'),
+        getMode: () => localStorage.getItem('toki_sync_mode') === 'true',
+        
+        setCredentials: function(token, gistId) {
+            localStorage.setItem('toki_gh_token', token);
+            if(gistId) localStorage.setItem('toki_gist_id', gistId);
+        },
+        enable: () => localStorage.setItem('toki_sync_mode', 'true'),
+        disable: () => { localStorage.removeItem('toki_sync_mode'); localStorage.removeItem('toki_gh_token'); localStorage.removeItem('toki_gist_id'); },
+
+        headers: function() {
+            return { 'Authorization': `token ${this.getToken()}`, 'Accept': 'application/vnd.github.v3+json', 'Content-Type': 'application/json' };
+        },
+
+        pull: async function() {
+            if (!this.getMode() || !this.getToken()) return false;
+            try {
+                let gistId = this.getGistId();
+                if (!gistId) {
+                    const res = await fetch('https://api.github.com/gists', { headers: this.headers() });
+                    if (!res.ok) throw new Error('Token invalid or API error');
+                    const gists = await res.json();
+                    const found = gists.find(g => g.files['toki_bookmarks_sync.json']);
+                    if (found) {
+                        gistId = found.id;
+                        this.setCredentials(this.getToken(), gistId);
+                    } else {
+                        const createRes = await fetch('https://api.github.com/gists', {
+                            method: 'POST',
+                            headers: this.headers(),
+                            body: JSON.stringify({ description: "Newtoki Bookmark Sync", public: false, files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(getBookmarks()) } } })
+                        });
+                        const newGist = await createRes.json();
+                        this.setCredentials(this.getToken(), newGist.id);
+                        return true;
+                    }
+                }
+
+                const res = await fetch(`https://api.github.com/gists/${gistId}`, { headers: this.headers(), cache: 'no-store' });
+                const data = await res.json();
+                const content = data.files['toki_bookmarks_sync.json'].content;
+                const remoteData = JSON.parse(content);
+                
+                const localData = getBookmarks();
+                let merged = { ...localData };
+                let hasChanges = false;
+                
+                for (const [key, remoteItem] of Object.entries(remoteData)) {
+                    if (!localData[key]) { merged[key] = remoteItem; hasChanges = true; }
+                    else {
+                        const localTime = localData[key].latestUpdatedAt || localData[key].addedAt || 0;
+                        const remoteTime = remoteItem.latestUpdatedAt || remoteItem.addedAt || 0;
+                        if (remoteTime > localTime) { merged[key] = remoteItem; hasChanges = true; }
+                    }
+                }
+                if (hasChanges) saveBookmarks(merged);
+                return true;
+            } catch(e) { console.error('Gist Pull Error:', e); return false; }
+        },
+
+        push: async function() {
+            if (!this.getMode() || !this.getToken() || !this.getGistId()) return;
+            try {
+                await fetch(`https://api.github.com/gists/${this.getGistId()}`, {
+                    method: 'PATCH',
+                    headers: this.headers(),
+                    body: JSON.stringify({ files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(getBookmarks()) } } })
+                });
+            } catch(e) { console.error('Gist Push Error:', e); }
+        },
+
+        showSettingsModal: function() {
+            const isSync = this.getMode();
+            const bg = document.createElement('div');
+            bg.className = 'toki-sync-modal-bg';
+            bg.innerHTML = `
+                <div class="toki-sync-modal-box">
+                    <div class="toki-sync-title">WEB SYNC <span class="status ${isSync ? 'on' : ''}">${isSync ? 'ONLINE' : 'OFFLINE'}</span></div>
+                    <div class="toki-sync-desc">
+                        GitHub Gist를 사용해 기기 간 북마크를 동기화합니다.<br>
+                        1. Github > Developer settings > PAT 발급<br>
+                        2. <strong>gist</strong> 권한 체크 후 토큰을 아래에 붙여넣으세요.
+                    </div>
+                    <input type="password" id="toki-sync-token" class="toki-sync-input" placeholder="ghp_xxxxxxxxxxxx" value="${this.getToken() || ''}">
+                    <div class="toki-sync-btns">
+                        <button class="toki-sync-btn" id="toki-sync-close">Close</button>
+                        ${isSync ? `<button class="toki-sync-btn danger" id="toki-sync-disable">Disconnect</button>` : ''}
+                        <button class="toki-sync-btn primary" id="toki-sync-save">${isSync ? 'Update' : 'Connect'}</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(bg);
+
+            document.getElementById('toki-sync-close').onclick = () => bg.remove();
+            
+            const btnDisable = document.getElementById('toki-sync-disable');
+            if (btnDisable) btnDisable.onclick = () => { this.disable(); TokiUI.toast('동기화 해제됨'); bg.remove(); if(location.pathname === '/favorites') location.reload(); };
+
+            document.getElementById('toki-sync-save').onclick = async () => {
+                const token = document.getElementById('toki-sync-token').value.trim();
+                if(!token) return TokiUI.toast('토큰을 입력하세요.', 'error');
+                
+                document.getElementById('toki-sync-save').innerText = 'CONNECTING...';
+                this.setCredentials(token, null);
+                this.enable();
+                const success = await this.pull();
+                if(success) {
+                    TokiUI.toast('웹 동기화 연결 성공!', 'success');
+                    await this.push();
+                    bg.remove();
+                    if(location.pathname === '/favorites') location.reload();
+                } else {
+                    this.disable();
+                    TokiUI.toast('오류: 토큰을 확인하세요.', 'error');
+                    document.getElementById('toki-sync-save').innerText = 'Connect';
+                }
+            };
+        }
+    };
     function saveSortPref(pref) { localStorage.setItem(PREF_KEY, pref); }
 
     // SWR 동적 캐싱 (Dynamic TTL)
@@ -218,6 +356,7 @@
         const isConfirmed = await TokiUI.confirm('북마크 삭제', '해당 작품을 로컬 북마크에서 완전히 삭제합니다.');
         if(isConfirmed) {
             const marks = getBookmarks(); delete marks[id]; saveBookmarks(marks);
+            if(typeof GistSync !== 'undefined') GistSync.push();
             TokiUI.toast('작품이 삭제되었습니다.');
             const wrapper = document.getElementById('my-local-bookmarks');
             if(wrapper) wrapper.remove();
@@ -305,6 +444,7 @@
                     marks[workId].nextEp = null;
                 }
                 saveBookmarks(marks);
+                if(typeof GistSync !== 'undefined') GistSync.push();
 
                 fetch(`/manhwa/${workId}`).then(res => res.text()).then(text => {
                     const doc = new DOMParser().parseFromString(text, 'text/html');
@@ -321,6 +461,7 @@
                             updatedMarks[workId].nextEpLink = null;
                         }
                         saveBookmarks(updatedMarks);
+                        if(typeof GistSync !== 'undefined') GistSync.push();
                     }
                 }).catch(err => console.log("다음화 탐색 중단"));
             }
@@ -452,6 +593,7 @@
                 TokiUI.toast('성공적으로 북마크에 등록되었습니다.', 'success');
             }
             saveBookmarks(_marks);
+            if(typeof GistSync !== 'undefined') GistSync.push();
             updateBtnUI();
         };
         actionBox.appendChild(localBtn);
@@ -579,7 +721,8 @@
         };
 
         const activePromises = [];
-        for (let i = 0; i < 30; i++) { activePromises.push(enqueue()); }
+        const CONCURRENCY_LIMIT = 5;
+        for (let i = 0; i < CONCURRENCY_LIMIT; i++) { activePromises.push(enqueue()); }
         await Promise.all(activePromises);
 
         let finalQ = JSON.parse(localStorage.getItem(SCAN_QUEUE_KEY) || '[]');
@@ -604,7 +747,7 @@
                 if (btn) {
                     btn.innerText = `완료! (${msg.count}건 갱신) 🎉`;
                     btn.style.background = '#00b894';
-                    setTimeout(() => { const wrapper = document.getElementById('my-local-bookmarks'); if(wrapper) { wrapper.remove(); renderFavoritesPage(); } }, 1500);
+                    setTimeout(() => { const wrapper = document.getElementById('my-local-bookmarks'); if(wrapper) { wrapper.remove(); if(typeof renderFavoritesList === 'function') renderFavoritesList(); else renderFavoritesPage(); } }, 1500);
                 }
             } else {
                 if (msg.force) TokiUI.toast('모든 북마크가 최신 상태입니다.');
@@ -730,7 +873,7 @@
         });
     }
 
-    function renderFavoritesPage() {
+    async function renderFavoritesPage() {
         if (location.pathname !== '/favorites') return;
         const mainContainer = document.querySelector('main.container');
         if (!mainContainer) return;
@@ -738,12 +881,29 @@
         const emptyState = document.querySelector('.ep-empty');
         if (emptyState && emptyState.style.display !== 'none') emptyState.style.display = 'none';
         if (document.getElementById('my-local-bookmarks')) return;
+        if (document.getElementById('toki-sync-loading')) return;
 
-        document.querySelector('.page-top h1').innerHTML = '<span class="em" style="color:#ff4757;">★</span>로컬 북마크';
+        document.querySelector('.page-top h1').innerHTML = '<span class="em" style="color:#ff4757;">★</span>하이브리드 북마크';
         const pageDesc = document.querySelector('.page-top .desc');
-        if(pageDesc) pageDesc.innerText = '개인정보 보호를 위해 기기에 안전하게 저장된 트래커입니다.';
+        if(pageDesc) pageDesc.innerText = '기기 간 동기화를 지원하는 스마트 트래커입니다.';
 
-        const wrapper = document.createElement('div');
+        if (GistSync.getMode()) {
+            const loadingDiv = document.createElement('div');
+            loadingDiv.id = 'toki-sync-loading';
+            loadingDiv.innerHTML = `<div style="text-align:center; padding:40px; font-weight:900; color:#00b894; background:#121212; border:2px solid #333; font-family:'Consolas', monospace; box-shadow:8px 8px 0px #000; margin:20px 0; border-radius:4px; font-size:16px;">[SYSTEM] FETCHING REMOTE TRUTH... ☁️</div>`;
+            mainContainer.appendChild(loadingDiv);
+            await GistSync.pull();
+            loadingDiv.remove();
+        }
+        
+        renderFavoritesList();
+    }
+
+    function renderFavoritesList() {
+        const mainContainer = document.querySelector('main.container');
+        let wrapper = document.getElementById('my-local-bookmarks');
+        if (wrapper) wrapper.remove();
+        wrapper = document.createElement('div');
         wrapper.id = 'my-local-bookmarks';
 
         const marks = getBookmarks();
@@ -852,6 +1012,7 @@
                     </label>
                 </div>
                 <div style="display:flex; gap:8px;">
+                    <button id="syncSettingsBtn" style="padding:8px 12px; background:#121212; color:#00b894; border:1px solid #00b894; border-radius:6px; font-family:monospace; font-weight:900; cursor:pointer; font-size:12px; transition:0.2s;" onmouseover="this.style.background='#00b894'; this.style.color='#000';" onmouseout="this.style.background='#121212'; this.style.color='#00b894';">⚙️ WEB SYNC</button>
                     <button id="importDataBtn" style="padding:8px 12px; background:#636e72; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">가져오기</button>
                     <button id="exportDataBtn" style="padding:8px 12px; background:#2d3436; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">내보내기</button>
                     <button id="checkUpdatesBtn" style="padding:8px 16px; background:#0984e3; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; box-shadow:0 2px 5px rgba(9, 132, 227, 0.3);" title="Shift+클릭: 강제 스캔 / Ctrl+Shift+클릭: 테스트">🔄 스마트 스캔</button>
@@ -982,10 +1143,11 @@
             applyFilters();
         });
 
-        document.getElementById('sortSelect').addEventListener('change', function() { saveSortPref(this.value); wrapper.remove(); });
-        document.getElementById('sortDirBtn').addEventListener('click', function() { localStorage.setItem(SORT_ASC_KEY, !sortAsc); wrapper.remove(); });
-        document.getElementById('pinUpCheck').addEventListener('change', function() { localStorage.setItem(PIN_UP_KEY, this.checked); wrapper.remove(); });
-        document.getElementById('pinClrCheck').addEventListener('change', function() { localStorage.setItem(PIN_CLR_KEY, this.checked); wrapper.remove(); });
+        document.getElementById('sortSelect').addEventListener('change', function() { saveSortPref(this.value); renderFavoritesList(); });
+        document.getElementById('sortDirBtn').addEventListener('click', function() { localStorage.setItem(SORT_ASC_KEY, !sortAsc); renderFavoritesList(); });
+        document.getElementById('pinUpCheck').addEventListener('change', function() { localStorage.setItem(PIN_UP_KEY, this.checked); renderFavoritesList(); });
+        document.getElementById('pinClrCheck').addEventListener('change', function() { localStorage.setItem(PIN_CLR_KEY, this.checked); renderFavoritesList(); });
+        document.getElementById('syncSettingsBtn').addEventListener('click', () => GistSync.showSettingsModal());
         document.getElementById('checkUpdatesBtn').addEventListener('click', (e) => {
             if (e.shiftKey && e.ctrlKey) {
                 const limit = prompt('테스트할 동시 요청 수를 입력하세요 (권장 2~50):', '5');
