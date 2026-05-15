@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         뉴토끼 로컬 트래커 v20.0 (Dynamic SWR & JSON Parser)
+// @name         TokiMark
 // @namespace    http://tampermonkey.net/
-// @version      19.0
+// @version      260515233000
 // @description  SWR 동적 캐싱, 숨겨진 JSON 파싱을 통한 완벽한 UP 뱃지 추적, 상태 기반 동기화
 // @match        *://sbxh1.com/*
 // @match        *://sbxh*.com/*
@@ -181,10 +181,12 @@
     };
 
     function getBookmarks() { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
-    function saveBookmarks(data) {
+    function saveBookmarks(data, opts) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-        const dc = parseInt(localStorage.getItem(DIRTY_KEY) || '0');
-        localStorage.setItem(DIRTY_KEY, dc + 1);
+        if (!(opts && opts.silent)) {
+            const dc = parseInt(localStorage.getItem(DIRTY_KEY) || '0');
+            localStorage.setItem(DIRTY_KEY, dc + 1);
+        }
     }
     function getSortPref() { return localStorage.getItem(PREF_KEY) || 'siteUpdateDesc'; }
 
@@ -245,7 +247,7 @@
                         if (remoteTime > localTime) { merged[key] = remoteItem; hasChanges = true; }
                     }
                 }
-                if (hasChanges) saveBookmarks(merged);
+                if (hasChanges) saveBookmarks(merged, { silent: true });
                 return true;
             } catch(e) { console.error('Gist Pull Error:', e); return false; }
         },
@@ -258,6 +260,7 @@
                     headers: this.headers(),
                     body: JSON.stringify({ files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(getBookmarks()) } } })
                 });
+                localStorage.setItem(DIRTY_KEY, '0');
             } catch(e) { console.error('Gist Push Error:', e); }
         },
 
@@ -352,11 +355,13 @@
     }
 
     // JSON 내부 Exact Timestamp 추출 (availableAt > publishedAt+createdAt > createdAt)
+    // HTML 내부 Next.js JSON은 \\\" 이스케이프 형태 → 정규식에서 \\\\?" 로 양쪽 대응
     function parseExactUpdatedAt(htmlText) {
         try {
-            const reAvail = /\"availableAt\":\"(\d{4}-[^\"]+?)\"/;
-            const rePub = /\"publishedAt\":\"([^\"]+?)\"/;
-            const reCrt = /\"createdAt\":\"([^\"]+?)\"/;
+            const Q = '[\\\\"]+'; // 이스케이프된 따옴표 또는 일반 따옴표 유연하게 대응
+            const reAvail = new RegExp('availableAt' + Q + ':' + Q + '(\\d{4}-[^"\\\\]+?)' + Q);
+            const rePub = new RegExp('publishedAt' + Q + ':' + Q + '([^"\\\\]+?)' + Q);
+            const reCrt = new RegExp('createdAt' + Q + ':' + Q + '([^"\\\\]+?)' + Q);
             
             const availMatch = htmlText.match(reAvail);
             const pubMatch = htmlText.match(rePub);
@@ -706,6 +711,7 @@
     }
 
     async function executeScan(scanType) {
+        window.isTokiScanning = true;
         const currentMarks = getBookmarks();
         let queue = JSON.parse(localStorage.getItem(SCAN_QUEUE_KEY) || '[]');
         
@@ -774,18 +780,15 @@
                     const exactTime = parseExactUpdatedAt(text);
                     const newParsedDate = exactTime || parseSiteDateToTimestamp(fetchedDate);
 
-                    let isNewEp = false;
-                    if (fetchedLatestEp !== m.latestEp) {
-                        isNewEp = true;
-                    } else if (m.exactUpdatedAt || m.parsedUpdatedAt) {
-                        if (newParsedDate > (m.exactUpdatedAt || m.parsedUpdatedAt)) isNewEp = true;
-                    }
+                    // 새 회차 판정: 에피소드 번호가 실제로 변경된 경우만 카운트
+                    const isNewEp = (fetchedLatestEp !== m.latestEp);
 
                     if (scanType === 'force' || isNewEp || !m.exactUpdatedAt) {
                         m.latestEp = fetchedLatestEp;
                         m.latestEpLink = fetchedLatestLink;
                         m.latestDate = fetchedDate;
-                        m.exactUpdatedAt = exactTime;
+                        // exactUpdatedAt는 null이 아닐 때만 갱신 (기존 값 보존)
+                        if (exactTime !== null) m.exactUpdatedAt = exactTime;
                         m.parsedUpdatedAt = newParsedDate;
                         m.latestUpdatedAt = Date.now();
                         if (isNewEp) updateCount++;
@@ -823,6 +826,9 @@
         let finalQ = JSON.parse(localStorage.getItem(SCAN_QUEUE_KEY) || '[]');
         if (finalQ.length === 0) {
             localStorage.removeItem('toki_scan_total_v20');
+            // 스캔 완료 후 동기화 push
+            if (GistSync.getMode()) GistSync.push();
+            window.isTokiScanning = false;
             dispatchSync({ type: 'DONE', count: updateCount, force: scanType === 'force' });
         }
     }
@@ -831,6 +837,7 @@
     function updateScanUI(msg) {
         const btn = document.getElementById('checkUpdatesBtn');
         if (msg.type === 'PROGRESS') {
+            window.isTokiScanning = true;
             if (btn) {
                 if (window.tokiBtnTimeout) { clearTimeout(window.tokiBtnTimeout); window.tokiBtnTimeout = null; }
                 btn.disabled = true;
@@ -838,6 +845,7 @@
                 btn.innerText = `스캔 중... (${msg.current}/${msg.total})`;
             }
         } else if (msg.type === 'DONE') {
+            window.isTokiScanning = false;
             if (msg.count > 0) {
                 TokiUI.toast(`${msg.count}개의 작품에 새로운 회차가 있습니다.`, 'success');
                 if (btn) {
@@ -973,6 +981,8 @@
 
     async function renderFavoritesPage() {
         if (location.pathname !== '/favorites') return;
+        // 스캔 진행 중에는 UI 재렌더링 차단 (버튼 깜빡임 방지)
+        if (window.isTokiScanning) return;
         const mainContainer = document.querySelector('main.container');
         if (!mainContainer) return;
 
@@ -1142,7 +1152,8 @@
             markList.forEach(m => {
                 const badgeHtml = m.hasNewUp ? `<span class="toki-up-badge">UP</span>` : (m.isClr ? `<span class="toki-clr-badge">CLR</span>` : '');
                 const genreHtml = m.genres ? `<div class="toki-genre">${m.genres}</div>` : '';
-                const siteDateText = m.exactUpdatedAt ? `(${formatDateTime(m.exactUpdatedAt)})` : (m.latestDate ? `(${m.latestDate})` : '');
+                const displayTime = m.exactUpdatedAt || m.parsedUpdatedAt;
+                const siteDateText = displayTime ? `(${formatDateTime(displayTime)})` : (m.latestDate ? `(${m.latestDate})` : '');
                 const readDateText = m.lastReadAt ? `(${formatDateTime(m.lastReadAt)})` : '';
                 const statusBadge = m.status === 'completed' 
                     ? `<span style="font-size:10px; background:#e1b12c; color:white; border-radius:4px; padding:2px 5px; margin-right:6px; font-weight:800; vertical-align:middle;">완결</span>` 
