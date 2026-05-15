@@ -1,0 +1,1030 @@
+// ==UserScript==
+// @name         뉴토끼 로컬 트래커 v20.0 (Dynamic SWR & JSON Parser)
+// @namespace    http://tampermonkey.net/
+// @version      19.0
+// @description  SWR 동적 캐싱, 숨겨진 JSON 파싱을 통한 완벽한 UP 뱃지 추적, 상태 기반 동기화
+// @match        *://sbxh1.com/*
+// @match        *://sbxh*.com/*
+// @match        *://newtoki*.com/*
+// @match        *://manatoki*.net/*
+// @match        *://*.com/*
+// @match        *://*.net/*
+// @grant        none
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    const STORAGE_KEY = 'toki_local_bookmarks_v9';
+    const PREF_KEY = 'toki_sort_pref_v9';
+    const PIN_UP_KEY = 'toki_pin_up_v9';
+    const PIN_CLR_KEY = 'toki_pin_clr_v9'; // 기본값 켜짐 유도
+    const SORT_ASC_KEY = 'toki_sort_asc_v9';
+    const PIN_PREF_KEY = 'toki_viewer_pinned';
+    const SCAN_QUEUE_KEY = 'toki_scan_queue_v20'; // 큐 초기화용 키 변경
+
+    const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('toki_update_sync_v20') : null;
+
+    // ==========================================
+    // CSS 인젝션
+    // ==========================================
+    const style = document.createElement('style');
+    style.innerHTML = `
+        @keyframes pulseUP { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 71, 87, 0.7); } 70% { transform: scale(1.05); box-shadow: 0 0 0 4px rgba(255, 71, 87, 0); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 71, 87, 0); } }
+        @keyframes toastFadeIn { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+        @keyframes modalFadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes modalSlideIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .toki-up-badge { display: inline-block; background-color: #ff4757; color: white; border-radius: 4px; padding: 1px 5px; font-size: 11px; font-weight: 900; margin-left: 8px; vertical-align: middle; animation: pulseUP 2s infinite; }
+        .toki-clr-badge { display: inline-block; background-color: #636e72; color: white; border-radius: 4px; padding: 1px 5px; font-size: 11px; font-weight: 900; margin-left: 8px; vertical-align: middle; }
+        .toki-control-bar { display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; padding: 12px 16px; border-radius: 8px; margin: 15px 0 25px 0; border: 1px solid #e9ecef; box-shadow: 0 2px 4px rgba(0,0,0,0.02); flex-wrap: wrap; gap: 10px; }
+        .toki-card { background: #fff; border-radius: 8px; margin-bottom: 12px; padding: 12px; border: 1px solid #eee; box-shadow: 0 1px 3px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 12px; }
+        .toki-card-top { display: flex; text-decoration: none; color: inherit; align-items: center; }
+        .toki-thumb { border-radius: 6px; overflow: hidden; width: 80px; height: 100px; flex-shrink: 0; background: #f1f2f6; }
+        .toki-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .toki-info { width: 100%; padding-left: 15px; display: flex; flex-direction: column; justify-content: center; }
+        .toki-title { font-size: 16px; margin-bottom: 2px; display: flex; align-items: center; font-weight: 800; color: #2d3436; }
+        .toki-genre { font-size: 11.5px; color: #a4b0be; margin-bottom: 8px; font-weight: 500; }
+        .toki-meta-box { display: flex; flex-direction: column; gap: 4px; }
+        .toki-meta-row { font-size: 13px; color: #636e72; display: flex; align-items: center; }
+        .toki-date-sub { font-size: 11px; color: #a4b0be; margin-left: 6px; }
+        .toki-actions { display: flex; gap: 8px; width: 100%; }
+        .toki-btn { padding: 10px 0; border-radius: 6px; font-size: 13px; font-weight: bold; text-align: center; text-decoration: none; cursor: pointer; border: none; transition: filter 0.2s; display: flex; justify-content: center; align-items: center; }
+        .toki-btn:hover { filter: brightness(0.95); color: white; }
+
+        .toki-pin-toggle { font-size:13px; font-weight:800; color:#ff4757; display:flex; align-items:center; gap:4px; cursor:pointer; background:#fff9f9; padding:6px 10px; border-radius:6px; border:1px solid #ffcccc; user-select:none; transition:0.2s; }
+        .toki-pin-toggle:hover { background:#ffe3e3; }
+        .toki-pin-toggle input { cursor: pointer; }
+        .toki-pin-toggle.clr-pin { color:#636e72; background:#f1f2f6; border-color:#dfe6e9; }
+        .toki-pin-toggle.clr-pin:hover { background:#e2e6e9; }
+
+        #toki-toast-container { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+        .toki-toast { background: #2d3436; color: white; padding: 12px 24px; border-radius: 30px; font-size: 14px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: toastFadeIn 0.3s forwards; }
+        .toki-toast.success { background: #00b894; }
+        .toki-toast.error { background: #d63031; }
+
+        .toki-modal-backdrop { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999998; display: flex; align-items: center; justify-content: center; animation: modalFadeIn 0.2s; backdrop-filter: blur(2px); }
+        .toki-modal { background: #fff; border-radius: 12px; width: 320px; max-width: 90%; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); animation: modalSlideIn 0.3s forwards; text-align: center; }
+        .toki-modal-title { font-size: 18px; font-weight: 800; color: #2d3436; margin-bottom: 10px; }
+        .toki-modal-desc { font-size: 14px; color: #636e72; margin-bottom: 20px; line-height: 1.5; }
+        .toki-modal-btns { display: flex; gap: 10px; justify-content: center; }
+        .toki-modal-btn { flex: 1; padding: 10px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; border: none; }
+        .toki-modal-btn.cancel { background: #dfe6e9; color: #2d3436; }
+        .toki-modal-btn.confirm { background: #ff4757; color: white; }
+        
+        .toki-modal-btn.primary { background: #0984e3; color: white; }
+
+        /* V20 Filter UI CSS */
+        .toki-filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+        .toki-filter-btn { padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: bold; cursor: pointer; border: 1px solid #dcdde1; background: #fff; color: #636e72; transition: 0.2s; display: flex; align-items: center; gap: 6px; user-select: none; }
+        .toki-filter-btn:hover { background: #f1f2f6; }
+        .toki-filter-btn.active { background: #0984e3; color: white; border-color: #0984e3; }
+        .toki-filter-btn.reset { background: #ff7675; color: white; border-color: #ff7675; }
+        .toki-filter-btn.reset:hover { background: #d63031; }
+        .toki-dropdown { position: relative; }
+        .toki-dropdown-menu { position: absolute; top: 100%; left: 0; margin-top: 5px; background: white; border: 1px solid #dcdde1; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); width: 600px; max-width: 90vw; max-height: 400px; overflow-y: auto; z-index: 100; display: none; padding: 12px; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
+        .toki-dropdown-menu.show { display: grid; }
+        .toki-genre-item { padding: 6px 8px; font-size: 12px; font-weight: bold; cursor: pointer; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; background: #f8f9fa; border: 1px solid #e9ecef; color: #636e72; transition: 0.15s; }
+        .toki-genre-item:hover { background: #e2e6e9; }
+        .toki-genre-item.active { background: #0984e3; color: white; border-color: #0984e3; }
+        .toki-genre-item.active .chk { display: inline-block; }
+        .toki-genre-item .chk { display: none; margin-right: 2px; }
+        .toki-mode-btn { padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 900; cursor: pointer; border: 1px solid #2d3436; background: #2d3436; color: white; transition: 0.2s; display: flex; align-items: center; gap: 6px; user-select: none; }
+        .toki-mode-btn:hover { background: #636e72; border-color: #636e72; }
+        .toki-mode-btn.or-mode { background: #00b894; border-color: #00b894; }
+        .toki-mode-btn.or-mode:hover { background: #55efc4; border-color: #55efc4; }
+
+    `;
+    document.head.appendChild(style);
+
+    // ==========================================
+    // 커스텀 UI 및 유틸리티
+    // ==========================================
+    const TokiUI = {
+        toast: function(msg, type = 'default') {
+            let container = document.getElementById('toki-toast-container');
+            if (!container) { container = document.createElement('div'); container.id = 'toki-toast-container'; document.body.appendChild(container); }
+            const toast = document.createElement('div'); toast.className = `toki-toast ${type}`; toast.innerText = msg;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(() => toast.remove(), 300); }, 2500);
+        },
+        confirm: function(title, desc = "") {
+            return new Promise(resolve => {
+                const backdrop = document.createElement('div'); backdrop.className = 'toki-modal-backdrop';
+                backdrop.innerHTML = `<div class="toki-modal"><div class="toki-modal-title">${title}</div>${desc ? `<div class="toki-modal-desc">${desc}</div>` : ''}<div class="toki-modal-btns"><button class="toki-modal-btn cancel" id="toki-modal-cancel">취소</button><button class="toki-modal-btn confirm" id="toki-modal-ok">확인</button></div></div>`;
+                document.body.appendChild(backdrop);
+                document.getElementById('toki-modal-ok').onclick = () => { backdrop.remove(); resolve(true); };
+                document.getElementById('toki-modal-cancel').onclick = () => { backdrop.remove(); resolve(false); };
+            });
+        },
+        importDialog: function() {
+            return new Promise(resolve => {
+                const backdrop = document.createElement('div'); backdrop.className = 'toki-modal-backdrop';
+                backdrop.innerHTML = `<div class="toki-modal" style="width:360px;"><div class="toki-modal-title">가져오기 설정</div><div class="toki-modal-desc"><b>병합</b>: 기존 북마크를 유지하며 합침<br><b>덮어쓰기</b>: 기존 북마크를 모두 삭제함</div><div class="toki-modal-btns" style="flex-direction:column;"><button class="toki-modal-btn primary" id="toki-import-merge">기존 데이터에 병합</button><button class="toki-modal-btn confirm" id="toki-import-overwrite">기존 데이터 덮어쓰기</button><button class="toki-modal-btn cancel" id="toki-import-cancel">취소</button></div></div>`;
+                document.body.appendChild(backdrop);
+                document.getElementById('toki-import-merge').onclick = () => { backdrop.remove(); resolve('merge'); };
+                document.getElementById('toki-import-overwrite').onclick = () => { backdrop.remove(); resolve('overwrite'); };
+                document.getElementById('toki-import-cancel').onclick = () => { backdrop.remove(); resolve(null); };
+            });
+        }
+    };
+
+    function getBookmarks() { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
+    function saveBookmarks(data) { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+    function getSortPref() { return localStorage.getItem(PREF_KEY) || 'siteUpdateDesc'; }
+    function saveSortPref(pref) { localStorage.setItem(PREF_KEY, pref); }
+
+    // SWR 동적 캐싱 (Dynamic TTL)
+    function getTTL(m) {
+        let lastUpdated = m.exactUpdatedAt || m.parsedUpdatedAt || m.latestUpdatedAt || m.addedAt;
+        if (!lastUpdated) lastUpdated = Date.now(); // Fallback for NaN error prevention
+        
+        const daysSinceUpdate = (Date.now() - lastUpdated) / (1000 * 60 * 60 * 24);
+        
+        if (m.status === 'completed') {
+            if (daysSinceUpdate <= 90) return 7 * 24 * 60 * 60 * 1000;
+            if (daysSinceUpdate <= 365) return 30 * 24 * 60 * 60 * 1000;
+            return Infinity;
+        }
+        
+        const isReading = m.lastReadEp != null;
+        
+        if (isReading) {
+            if (daysSinceUpdate <= 1) return 1 * 60 * 60 * 1000;
+            if (daysSinceUpdate <= 7) return 6 * 60 * 60 * 1000;
+            return 24 * 60 * 60 * 1000;
+        } else {
+            if (daysSinceUpdate <= 7) return 12 * 60 * 60 * 1000;
+            return 24 * 60 * 60 * 1000;
+        }
+    }
+
+    // JSON 내부 Exact Timestamp 추출
+    function parseExactUpdatedAt(htmlText) {
+        try {
+            // Next.js 이스케이프된 JSON 대응
+            const createdMatch = htmlText.match(/\\"createdAt\\":\\"([^\\"]+)\\"/);
+            if (createdMatch) return new Date(createdMatch[1]).getTime();
+        } catch (e) {}
+        return null;
+    }
+
+    function parseStatus(doc) {
+        const statusEl = doc.querySelector('.hero-v2-badges .pill-status');
+        if (statusEl) {
+            return statusEl.classList.contains('completed') ? 'completed' : 'ongoing';
+        }
+        return 'ongoing';
+    }
+
+    function parseSiteDateToTimestamp(dateStr) {
+        if (!dateStr) return 0;
+        const now = Date.now();
+        if (dateStr.includes('초 전')) return now - parseInt(dateStr) * 1000;
+        if (dateStr.includes('분 전')) return now - parseInt(dateStr) * 60 * 1000;
+        if (dateStr.includes('시간 전')) return now - parseInt(dateStr) * 3600 * 1000;
+        if (dateStr.includes('일 전')) return now - parseInt(dateStr) * 86400 * 1000;
+        if (dateStr.includes('어제')) return now - 86400 * 1000;
+        
+        const parts = dateStr.split(/[\.\-]/);
+        if (parts.length >= 2) {
+            const d = new Date();
+            if (parts.length === 3) {
+                let year = parseInt(parts[0]);
+                if (year < 100) year += 2000;
+                d.setFullYear(year, parseInt(parts[1]) - 1, parseInt(parts[2]));
+            } else {
+                d.setMonth(parseInt(parts[0]) - 1, parseInt(parts[1]));
+            }
+            return d.getTime();
+        }
+        return now;
+    }
+
+    function formatDateTime(ts) {
+        if(!ts) return "";
+        const d = new Date(ts); const pad = n => n.toString().padStart(2, '0');
+        return `${String(d.getFullYear()).slice(2)}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function extractShortEp(text) {
+        if(!text) return "";
+        const match = text.match(/(\d+(?:[\.\-]\d+)?)\s*(화|권)/);
+        return match ? match[1] + match[2] : text.trim().split(' ').pop();
+    }
+
+    window.removeTokiLocalBookmark = async function(id, e) {
+        e.preventDefault();
+        const isConfirmed = await TokiUI.confirm('북마크 삭제', '해당 작품을 로컬 북마크에서 완전히 삭제합니다.');
+        if(isConfirmed) {
+            const marks = getBookmarks(); delete marks[id]; saveBookmarks(marks);
+            TokiUI.toast('작품이 삭제되었습니다.');
+            const wrapper = document.getElementById('my-local-bookmarks');
+            if(wrapper) wrapper.remove();
+        }
+    };
+
+    function exportData() {
+        const data = localStorage.getItem(STORAGE_KEY) || '{}';
+        const blob = new Blob([data], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `toki_bookmarks_${new Date().toISOString().slice(2, 10).replace(/-/g, '')}.json`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        TokiUI.toast('데이터가 백업되었습니다.', 'success');
+    }
+
+    function importData() {
+        const input = document.createElement('input'); input.type = 'file'; input.accept = '.json';
+        input.onchange = e => {
+            const file = e.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                try {
+                    const importedData = JSON.parse(event.target.result);
+                    if (typeof importedData !== 'object' || Array.isArray(importedData)) throw new Error();
+                    const action = await TokiUI.importDialog();
+                    if (!action) return;
+                    if (action === 'overwrite') { saveBookmarks(importedData); TokiUI.toast('데이터 덮어쓰기 완료', 'success'); }
+                    else if (action === 'merge') { saveBookmarks(Object.assign({}, getBookmarks(), importedData)); TokiUI.toast('데이터 병합 완료', 'success'); }
+                    const wrapper = document.getElementById('my-local-bookmarks'); if(wrapper) wrapper.remove();
+                } catch(err) { TokiUI.toast('올바르지 않은 파일입니다.', 'error'); }
+            };
+            reader.readAsText(file);
+        };
+        input.click();
+    }
+
+    // ==========================================
+    // 1. 전역 뷰어 UI 고정 옵저버
+    // ==========================================
+    const globalPinObserver = new MutationObserver((mutations) => {
+        if (localStorage.getItem(PIN_PREF_KEY) !== 'true') return;
+        let shouldStrip = false;
+        for (const m of mutations) {
+            if (m.target.nodeType === 1 && m.target.classList.contains('vw-hidden') && !m.target.classList.contains('vw-bot-mini')) {
+                shouldStrip = true; break;
+            }
+        }
+        if (shouldStrip) {
+            document.querySelectorAll('.vw-hidden').forEach(el => {
+                if (!el.classList.contains('vw-bot-mini')) el.classList.remove('vw-hidden');
+            });
+        }
+    });
+    globalPinObserver.observe(document.body, { subtree: true, attributeFilter: ['class'] });
+
+    // ==========================================
+    // 2. 뷰어 트래킹
+    // ==========================================
+    function injectViewerUI() {
+        if (!location.pathname.match(/^\/manhwa\/\d+\/[^/?#]+/)) return;
+
+        const match = location.pathname.match(/^\/manhwa\/(\d+)\/([^/?#]+)$/);
+        if (match) {
+            const workId = match[1];
+            let marks = getBookmarks();
+
+            if (marks[workId]) {
+                const fullTitle = document.title.split('|')[0].trim();
+                const shortEp = extractShortEp(fullTitle);
+
+                marks[workId].lastReadEp = shortEp;
+                marks[workId].lastReadEpLink = location.pathname;
+                marks[workId].lastReadAt = Date.now(); // 열람 시각 갱신
+
+                const nextBtn = Array.from(document.querySelectorAll('a')).find(a =>
+                    a.innerText.includes('다음화') || a.innerText.includes('다음 화') || a.id === 'goNextBtn' || a.className.includes('btn-next')
+                );
+
+                if (nextBtn && nextBtn.getAttribute('href') && nextBtn.getAttribute('href') !== '#') {
+                    marks[workId].nextEpLink = nextBtn.getAttribute('href');
+                    marks[workId].nextEp = "다음화";
+                } else {
+                    marks[workId].nextEpLink = null;
+                    marks[workId].nextEp = null;
+                }
+                saveBookmarks(marks);
+
+                fetch(`/manhwa/${workId}`).then(res => res.text()).then(text => {
+                    const doc = new DOMParser().parseFromString(text, 'text/html');
+                    const epList = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link'));
+                    const lastIdx = epList.findIndex(el => extractShortEp(el.querySelector('strong').innerText) === shortEp);
+
+                    const updatedMarks = getBookmarks();
+                    if(updatedMarks[workId]) {
+                        if (lastIdx > 0) {
+                            updatedMarks[workId].nextEp = extractShortEp(epList[lastIdx - 1].querySelector('strong').innerText);
+                            updatedMarks[workId].nextEpLink = epList[lastIdx - 1].getAttribute('href');
+                        } else if (lastIdx === 0) {
+                            updatedMarks[workId].nextEp = null;
+                            updatedMarks[workId].nextEpLink = null;
+                        }
+                        saveBookmarks(updatedMarks);
+                    }
+                }).catch(err => console.log("다음화 탐색 중단"));
+            }
+        }
+
+        const topActions = document.querySelector('.vw-top-actions');
+        if (topActions && !document.getElementById('toki-pin-btn-wrap')) {
+            const pinBtnWrap = document.createElement('div');
+            pinBtnWrap.className = 'vw-settings-wrap';
+            pinBtnWrap.id = 'toki-pin-btn-wrap';
+
+            const isPinned = localStorage.getItem(PIN_PREF_KEY) === 'true';
+            pinBtnWrap.innerHTML = `<button class="vw-icon" id="toki-pin-btn" style="color: ${isPinned ? '#ff4757' : 'inherit'};" title="UI 항상 고정">📌</button>`;
+            topActions.prepend(pinBtnWrap);
+
+            if (isPinned) {
+                document.querySelectorAll('.vw-hidden').forEach(el => {
+                    if (!el.classList.contains('vw-bot-mini')) el.classList.remove('vw-hidden');
+                });
+            }
+
+            pinBtnWrap.onclick = () => {
+                const newPin = !(localStorage.getItem(PIN_PREF_KEY) === 'true');
+                localStorage.setItem(PIN_PREF_KEY, newPin);
+                document.getElementById('toki-pin-btn').style.color = newPin ? '#ff4757' : 'inherit';
+
+                if (newPin) {
+                    document.querySelectorAll('.vw-hidden').forEach(el => {
+                        if (!el.classList.contains('vw-bot-mini')) el.classList.remove('vw-hidden');
+                    });
+                }
+                TokiUI.toast(newPin ? 'UI 고정이 활성화되었습니다.' : 'UI 고정이 해제되었습니다.');
+            };
+        }
+
+        const botActions = document.querySelector('.vw-bot-actions');
+        if (botActions && !document.getElementById('toki-go-bookmark')) {
+            const siteBookmarkBtn = Array.from(botActions.children).find(el => el.innerText.includes('책갈피'));
+            if (siteBookmarkBtn) siteBookmarkBtn.remove();
+
+            const favLink = document.createElement('a');
+            favLink.className = 'vw-act';
+            favLink.id = 'toki-go-bookmark';
+            favLink.href = '/favorites';
+            favLink.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>북마크</span>`;
+
+            const listBtn = Array.from(botActions.children).find(el => el.innerText.includes('목록'));
+            if (listBtn) listBtn.after(favLink);
+            else botActions.appendChild(favLink);
+        }
+    }
+
+    // ==========================================
+    // 3. 작품 홈 (북마크 버튼 & 메인버튼 하이재킹)
+    // ==========================================
+    function injectManhwaButton() {
+        if (document.getElementById('my-local-btn')) return;
+        if (!location.pathname.startsWith('/manhwa/')) return;
+        const pathParts = location.pathname.split('/');
+        if (pathParts.length !== 3) return;
+
+        const workId = pathParts[2];
+        const actionBox = document.querySelector('.hero-v2-actions');
+        if (!actionBox) return;
+
+        const mainCtaBtn = actionBox.querySelector('.cta-primary');
+        const marks = getBookmarks();
+        if (mainCtaBtn && marks[workId]) {
+            if (marks[workId].nextEpLink) {
+                mainCtaBtn.setAttribute('href', marks[workId].nextEpLink);
+                const epText = marks[workId].nextEp === '다음화' ? '다음화' : marks[workId].nextEp;
+                mainCtaBtn.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${epText}</span>`;
+            } else if (marks[workId].lastReadEpLink) {
+                mainCtaBtn.setAttribute('href', marks[workId].lastReadEpLink);
+                mainCtaBtn.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${marks[workId].lastReadEp}</span>`;
+            }
+        }
+
+        const originalFav = actionBox.querySelector('.cta-fav');
+        if (originalFav && originalFav.style.display !== 'none') originalFav.style.display = 'none';
+
+        const titleEl = document.querySelector('.hero-v2-title');
+        const title = titleEl ? titleEl.innerText.trim() : document.title;
+        const thumbEl = document.querySelector('.hero-v2-thumb img');
+        const thumb = thumbEl ? thumbEl.src : '';
+        const genreEls = document.querySelectorAll('.hero-v2-tags .hero-v2-tag');
+        const genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
+
+        const latestEpEl = document.querySelector('.ep-list-v2 .ep-row-v2-title strong');
+        const latestEp = latestEpEl ? extractShortEp(latestEpEl.innerText) : '';
+        const latestEpLinkEl = document.querySelector('.ep-list-v2 .ep-row-v2-link');
+        const latestEpLink = latestEpLinkEl ? latestEpLinkEl.getAttribute('href') : '';
+        const latestDateEl = document.querySelector('.ep-list-v2 .ep-row-v2-date');
+        const latestDate = latestDateEl ? latestDateEl.innerText.trim() : '';
+        const firstEpBtn = document.querySelector('.cta-ghost');
+        const firstEpLink = firstEpBtn ? firstEpBtn.getAttribute('href') : '';
+
+        const localBtn = document.createElement('button');
+        localBtn.id = 'my-local-btn';
+        localBtn.type = 'button';
+        localBtn.className = 'cta cta-primary';
+        localBtn.style.border = 'none';
+
+        const updateBtnUI = () => {
+            const _marks = getBookmarks();
+            const isMarked = !!_marks[workId];
+            localBtn.innerHTML = `<span class="ic">${isMarked ? '⭐' : '☆'}</span><span class="t">${isMarked ? '북마크 취소' : '북마크 추가'}</span>`;
+            localBtn.style.backgroundColor = isMarked ? '#ff4757' : '#2d3436';
+            localBtn.style.color = '#ffffff';
+        };
+        updateBtnUI();
+
+        localBtn.onclick = async function() {
+            const _marks = getBookmarks();
+            if (_marks[workId]) {
+                const confirmDelete = await TokiUI.confirm('북마크 해제', '해당 작품을 로컬 북마크에서 제거합니다.');
+                if(confirmDelete) { delete _marks[workId]; TokiUI.toast('작품이 북마크에서 제외되었습니다.'); }
+                else return;
+            } else {
+                const now = Date.now();
+                const exactTime = parseExactUpdatedAt(document.documentElement.innerHTML);
+                _marks[workId] = {
+                    id: workId, title: title, genres: genres, url: location.pathname, thumb: thumb,
+                    latestEp: latestEp, latestEpLink: latestEpLink, latestDate: latestDate, firstEpLink: firstEpLink,
+                    lastReadEp: null, lastReadEpLink: null, lastReadAt: null, nextEp: null, nextEpLink: null,
+                    exactUpdatedAt: exactTime, parsedUpdatedAt: exactTime || parseSiteDateToTimestamp(latestDate),
+                    addedAt: now, latestUpdatedAt: now, status: parseStatus(document)
+                };
+                TokiUI.toast('성공적으로 북마크에 등록되었습니다.', 'success');
+            }
+            saveBookmarks(_marks);
+            updateBtnUI();
+        };
+        actionBox.appendChild(localBtn);
+    }
+
+    // ==========================================
+    // 4. 백그라운드 스캔 (BroadcastChannel, SWR)
+    // ==========================================
+    async function runBackgroundScan(scanType = 'auto') { // 'auto', 'smart', 'force'
+        if (!navigator.locks) {
+            await executeScan(scanType);
+            return;
+        }
+        navigator.locks.request('toki_bg_scan_lock', { ifAvailable: true }, async (lock) => {
+            if (!lock) {
+                if (scanType !== 'auto') TokiUI.toast('다른 탭에서 이미 스캔 중입니다.', 'error');
+                return;
+            }
+            await executeScan(scanType);
+        });
+    }
+
+    async function executeScan(scanType) {
+        const currentMarks = getBookmarks();
+        let queue = JSON.parse(localStorage.getItem(SCAN_QUEUE_KEY) || '[]');
+        
+        if (queue.length === 0) {
+            const now = Date.now();
+            queue = Object.keys(currentMarks).filter(key => {
+                const m = currentMarks[key];
+                if (scanType === 'force') return true;
+                
+                if (scanType === 'smart') {
+                    if (m.status === 'completed') return false;
+                    const isReading = m.lastReadEp != null;
+                    if (isReading) return true; // TTL 무시
+                }
+                
+                const nextScan = (m.lastScannedAt || 0) + getTTL(m);
+                return now >= nextScan;
+            });
+            localStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(queue));
+        }
+
+        const totalKeys = queue.length;
+        if (totalKeys === 0) {
+            dispatchSync({ type: 'DONE', count: 0, force: scanType === 'force' });
+            return;
+        }
+
+        let updateCount = 0;
+        let originalTotal = parseInt(localStorage.getItem('toki_scan_total_v20') || totalKeys);
+        if (queue.length === totalKeys) {
+            localStorage.setItem('toki_scan_total_v20', totalKeys);
+            originalTotal = totalKeys;
+        }
+
+        const processItem = async () => {
+            let q = JSON.parse(localStorage.getItem(SCAN_QUEUE_KEY) || '[]');
+            if (q.length === 0) return;
+            const key = q.shift();
+            localStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(q));
+
+            const m = currentMarks[key];
+            if (!m) return; 
+
+            const scannedIdx = originalTotal - q.length;
+            dispatchSync({ type: 'PROGRESS', current: scannedIdx, total: originalTotal });
+
+            try {
+                const res = await fetch(m.url, { cache: 'no-store' });
+                const text = await res.text();
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(text, 'text/html');
+
+                const epList = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link'));
+                const latestDateEl = doc.querySelector('.ep-list-v2 .ep-row-v2-date');
+                const genreEls = doc.querySelectorAll('.hero-v2-tags .hero-v2-tag');
+                
+                m.status = parseStatus(doc);
+                m.lastScannedAt = Date.now();
+                if (!m.genres && genreEls.length > 0) m.genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
+
+                if (epList.length > 0) {
+                    const fetchedLatestEp = extractShortEp(epList[0].querySelector('strong').innerText);
+                    const fetchedLatestLink = epList[0].getAttribute('href');
+                    const fetchedDate = latestDateEl ? latestDateEl.innerText.trim() : m.latestDate;
+                    
+                    const exactTime = parseExactUpdatedAt(text);
+                    const newParsedDate = exactTime || parseSiteDateToTimestamp(fetchedDate);
+
+                    // 업데이트 시간이나 화수가 갱신된 경우 (또는 exactUpdatedAt 정보가 없는 기존 북마크 갱신)
+                    if (fetchedLatestEp !== m.latestEp || newParsedDate > (m.exactUpdatedAt || m.parsedUpdatedAt || 0) || !m.exactUpdatedAt) {
+                        m.latestEp = fetchedLatestEp;
+                        m.latestEpLink = fetchedLatestLink;
+                        m.latestDate = fetchedDate;
+                        m.exactUpdatedAt = exactTime;
+                        m.parsedUpdatedAt = newParsedDate;
+                        m.latestUpdatedAt = Date.now();
+                        updateCount++;
+                    }
+
+                    if (m.lastReadEp) {
+                        const lastIdx = epList.findIndex(el => extractShortEp(el.querySelector('strong').innerText) === m.lastReadEp);
+                        if (lastIdx > 0) {
+                            m.nextEp = extractShortEp(epList[lastIdx - 1].querySelector('strong').innerText);
+                            m.nextEpLink = epList[lastIdx - 1].getAttribute('href');
+                        } else if (lastIdx === 0) {
+                            m.nextEp = null; m.nextEpLink = null;
+                        }
+                    }
+                }
+            } catch(e) { console.error('체크 실패:', m.title); }
+
+            // 레이트 리밋 방어 강제 딜레이
+            await new Promise(resolve => setTimeout(resolve, 300));
+            saveBookmarks(currentMarks);
+        };
+
+        const enqueue = async () => {
+            let q = JSON.parse(localStorage.getItem(SCAN_QUEUE_KEY) || '[]');
+            if (q.length === 0) return;
+            await processItem();
+            await enqueue();
+        };
+
+        const activePromises = [];
+        for (let i = 0; i < 30; i++) { activePromises.push(enqueue()); }
+        await Promise.all(activePromises);
+
+        let finalQ = JSON.parse(localStorage.getItem(SCAN_QUEUE_KEY) || '[]');
+        if (finalQ.length === 0) {
+            localStorage.removeItem('toki_scan_total_v20');
+            dispatchSync({ type: 'DONE', count: updateCount, force: scanType === 'force' });
+        }
+    }
+
+    // UI 동기화 수신
+    function updateScanUI(msg) {
+        const btn = document.getElementById('checkUpdatesBtn');
+        if (msg.type === 'PROGRESS') {
+            if (btn) {
+                btn.disabled = true;
+                btn.style.background = '#b2bec3';
+                btn.innerText = `스캔 중... (${msg.current}/${msg.total})`;
+            }
+        } else if (msg.type === 'DONE') {
+            if (msg.count > 0) {
+                TokiUI.toast(`${msg.count}개의 작품에 새로운 회차가 있습니다.`, 'success');
+                if (btn) {
+                    btn.innerText = `완료! (${msg.count}건 갱신) 🎉`;
+                    btn.style.background = '#00b894';
+                    setTimeout(() => { const wrapper = document.getElementById('my-local-bookmarks'); if(wrapper) { wrapper.remove(); renderFavoritesPage(); } }, 1500);
+                }
+            } else {
+                if (msg.force) TokiUI.toast('모든 북마크가 최신 상태입니다.');
+                else if (location.pathname !== '/favorites') TokiUI.toast('백그라운드 북마크 스캔 완료 (최신상태 유지중)', 'success');
+                
+                if (btn) {
+                    btn.innerText = '모두 최신입니다 ✨';
+                    btn.style.background = '#0984e3';
+                    setTimeout(() => { btn.innerText = '🔄 스마트 스캔'; btn.disabled = false; }, 3000);
+                }
+            }
+        }
+    }
+
+    function dispatchSync(msg) {
+        updateScanUI(msg);
+        if (syncChannel) syncChannel.postMessage(msg);
+    }
+
+    if (syncChannel) {
+        syncChannel.onmessage = (e) => updateScanUI(e.data);
+    }
+
+    async function executeStressTest(concurrencyLimit) {
+        const marks = Object.values(getBookmarks());
+        if (marks.length === 0) return TokiUI.toast('북마크가 없습니다.', 'error');
+        
+        TokiUI.toast(`스트레스 테스트 시작 (동시 ${concurrencyLimit}개)... 콘솔 확인`, 'success');
+        let q = [...marks];
+        let success = 0, failed = 0;
+        const startTime = Date.now();
+
+        const process = async () => {
+            while (q.length > 0) {
+                const m = q.shift();
+                try {
+                    const r = await fetch(m.url, { cache: 'no-store' });
+                    if (r.ok) success++; else failed++;
+                } catch(e) { failed++; }
+            }
+        };
+
+        const promises = [];
+        for (let i=0; i<concurrencyLimit; i++) promises.push(process());
+        await Promise.all(promises);
+
+        const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
+        console.log(`[스트레스 테스트] 동시: ${concurrencyLimit}, 성공: ${success}, 실패: ${failed}, 시간: ${elapsed}초`);
+        TokiUI.confirm('테스트 완료', `동시 요청: ${concurrencyLimit}\n성공: ${success}\n실패: ${failed}\n소요시간: ${elapsed}초\n\n결과를 바탕으로 적절한 동시성을 설정하세요.`);
+    }
+
+
+    // ==========================================
+    // 5. 북마크 탭 렌더링
+    // ==========================================
+    window.tokiActiveFilters = window.tokiActiveFilters || { states: [], genres: [] };
+    window.tokiFilterMode = window.tokiFilterMode || 'AND';
+
+    function applyFilters() {
+        const cards = document.querySelectorAll('.toki-card');
+        const { states, genres } = window.tokiActiveFilters;
+        
+        let visibleGenres = new Set();
+
+        cards.forEach(card => {
+            const isCompleted = card.dataset.status === 'completed';
+            const isReading = card.dataset.reading === 'true';
+            const isUnread = card.dataset.reading === 'false';
+            const cardGenres = card.dataset.genres ? card.dataset.genres.split(' ') : [];
+            
+            let allFilters = [];
+            states.forEach(s => allFilters.push({type: 'state', val: s}));
+            genres.forEach(g => allFilters.push({type: 'genre', val: g}));
+            
+            let finalMatch = false;
+            if (allFilters.length === 0) {
+                finalMatch = true;
+            } else {
+                let matches = allFilters.map(f => {
+                    if (f.type === 'state') {
+                        if (f.val === 'unread') return isUnread;
+                        if (f.val === 'reading') return isReading;
+                        if (f.val === 'ongoing') return !isCompleted;
+                        if (f.val === 'completed') return isCompleted;
+                    } else if (f.type === 'genre') {
+                        return cardGenres.includes(f.val);
+                    }
+                });
+                
+                if (window.tokiFilterMode === 'AND') {
+                    finalMatch = matches.every(m => m === true);
+                } else {
+                    finalMatch = matches.some(m => m === true);
+                }
+            }
+
+            if (finalMatch) {
+                card.style.display = 'flex';
+                cardGenres.forEach(g => { if(g) visibleGenres.add(g); });
+            } else {
+                card.style.display = 'none';
+            }
+        });
+
+        // 장르 버튼 활성화 UI 표시
+        const btnGenre = document.getElementById('btnFilterGenre');
+        if (genres.length > 0) {
+            btnGenre.classList.add('active');
+            btnGenre.innerHTML = `장르 선택 (${genres.length}) ▾`;
+        } else {
+            btnGenre.classList.remove('active');
+            btnGenre.innerHTML = `장르 선택 ▾`;
+        }
+
+        // Cascading Genre Update
+        document.querySelectorAll('.toki-genre-item').forEach(item => {
+            const val = item.dataset.val;
+            if (!visibleGenres.has(val) && !window.tokiActiveFilters.genres.includes(val)) {
+                item.style.display = 'none';
+            } else {
+                item.style.display = 'flex';
+            }
+        });
+    }
+
+    function renderFavoritesPage() {
+        if (location.pathname !== '/favorites') return;
+        const mainContainer = document.querySelector('main.container');
+        if (!mainContainer) return;
+
+        const emptyState = document.querySelector('.ep-empty');
+        if (emptyState && emptyState.style.display !== 'none') emptyState.style.display = 'none';
+        if (document.getElementById('my-local-bookmarks')) return;
+
+        document.querySelector('.page-top h1').innerHTML = '<span class="em" style="color:#ff4757;">★</span>로컬 북마크';
+        const pageDesc = document.querySelector('.page-top .desc');
+        if(pageDesc) pageDesc.innerText = '개인정보 보호를 위해 기기에 안전하게 저장된 트래커입니다.';
+
+        const wrapper = document.createElement('div');
+        wrapper.id = 'my-local-bookmarks';
+
+        const marks = getBookmarks();
+        let markList = Object.values(marks);
+
+        // [핵심] UP 뱃지 및 CLR 판단 (정확한 시간 사용)
+        markList.forEach(m => {
+            const lastInteraction = m.lastReadAt || m.addedAt || 0;
+            const updateTime = m.exactUpdatedAt || m.parsedUpdatedAt || m.latestUpdatedAt || m.addedAt || 0;
+            m.hasNewUp = updateTime > lastInteraction && m.latestEp !== m.lastReadEp;
+            m.isClr = m.latestEp && m.latestEp === m.lastReadEp && !m.hasNewUp;
+        });
+
+        // [핵심] 멀티 소팅 로직
+        const currentSort = getSortPref();
+        const pinUpMode = localStorage.getItem(PIN_UP_KEY) !== 'false';
+        const clrKeyVal = localStorage.getItem(PIN_CLR_KEY);
+        const pinClrMode = clrKeyVal === null ? true : (clrKeyVal === 'true'); // 기본값 true 유도
+        const sortAsc = localStorage.getItem(SORT_ASC_KEY) === 'true';
+
+        markList.sort((a, b) => {
+            if (pinUpMode) {
+                if (a.hasNewUp && !b.hasNewUp) return -1;
+                if (!a.hasNewUp && b.hasNewUp) return 1;
+            }
+            if (pinClrMode) {
+                if (a.isClr && !b.isClr) return 1;
+                if (!a.isClr && b.isClr) return -1;
+            }
+
+            let cmp = 0;
+            if (currentSort === 'siteUpdateDesc') {
+                const timeA = a.exactUpdatedAt || a.parsedUpdatedAt || a.latestUpdatedAt || a.addedAt || 0;
+                const timeB = b.exactUpdatedAt || b.parsedUpdatedAt || b.latestUpdatedAt || b.addedAt || 0;
+                cmp = timeA - timeB;
+            } else if (currentSort === 'readDesc') {
+                cmp = (a.lastReadAt || 0) - (b.lastReadAt || 0);
+            } else if (currentSort === 'addedDesc') {
+                cmp = (a.addedAt || 0) - (b.addedAt || 0);
+            } else if (currentSort === 'titleAsc') {
+                cmp = b.title.localeCompare(a.title);
+            }
+            return sortAsc ? cmp : -cmp;
+        });
+
+        
+        // 고유 장르 추출
+        const allGenres = new Set();
+        markList.forEach(m => { if(m.genres) m.genres.split(' ').forEach(g => { if(g) allGenres.add(g); }) });
+        const sortedGenres = Array.from(allGenres).sort();
+
+
+        const stats = { total: markList.length, ongoing: 0, completed: 0, unread: 0, reading: 0 };
+        markList.forEach(m => {
+            if (m.status === 'completed') stats.completed++; else stats.ongoing++;
+            if (m.lastReadEp) stats.reading++; else stats.unread++;
+        });
+
+        let html = `
+            <div style="display:flex; gap:15px; margin-bottom:10px; padding:0 5px; font-size:13px; font-weight:800; color:#636e72;">
+                <span>📚 전체: <span style="color:#2d3436">${stats.total}</span></span>
+                <span>▶ 연재중: <span style="color:#0984e3">${stats.ongoing}</span></span>
+                <span>🏁 완결: <span style="color:#e1b12c">${stats.completed}</span></span>
+                <span>📖 읽는중: <span style="color:#00b894">${stats.reading}</span></span>
+                <span>📦 안읽음: <span style="color:#ff7675">${stats.unread}</span></span>
+            </div>
+            <div class="toki-control-bar" style="margin-bottom:10px;">
+                <div class="toki-filter-bar">
+                    <button id="btnFilterReset" class="toki-filter-btn reset">↺ 초기화</button>
+                    <button id="btnFilterMode" class="toki-mode-btn ${window.tokiFilterMode === 'OR' ? 'or-mode' : ''}">${window.tokiFilterMode} 🔄</button>
+                    <div class="toki-dropdown">
+                        <button id="btnFilterGenre" class="toki-filter-btn">장르 선택 ▾</button>
+                        <div id="genreDropdown" class="toki-dropdown-menu">
+                            ${sortedGenres.map(g => `<div class="toki-genre-item" data-val="${g}"><span class="chk">✓</span> ${g}</div>`).join('')}
+                        </div>
+                    </div>
+                    <button class="toki-filter-btn state-toggle" data-val="unread"><div class="chk"></div>안읽음</button>
+                    <button class="toki-filter-btn state-toggle" data-val="reading"><div class="chk"></div>읽는중</button>
+                    <button class="toki-filter-btn state-toggle" data-val="ongoing"><div class="chk"></div>연재</button>
+                    <button class="toki-filter-btn state-toggle" data-val="completed"><div class="chk"></div>완결</button>
+                </div>
+            </div>
+            <div class="toki-control-bar" style="margin-top:0;">
+
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <span style="font-size:14px; font-weight:bold; color:#2d3436;">정렬</span>
+                    <select id="sortSelect" style="padding:6px 10px; border-radius:6px; border:1px solid #dcdde1; font-weight:bold; background:#fff; outline:none; cursor:pointer;">
+                        <option value="siteUpdateDesc" ${currentSort === 'siteUpdateDesc' ? 'selected' : ''}>최근 업데이트순</option>
+                        <option value="readDesc" ${currentSort === 'readDesc' ? 'selected' : ''}>최근 열람순</option>
+                        <option value="addedDesc" ${currentSort === 'addedDesc' ? 'selected' : ''}>최근 등록순</option>
+                        <option value="titleAsc" ${currentSort === 'titleAsc' ? 'selected' : ''}>가나다순</option>
+                    </select>
+                    
+                    <button id="sortDirBtn" class="toki-btn" style="padding:6px 10px; font-size:12px; background:#fff; border:1px solid #dcdde1; color:#2d3436; margin-right:5px;" title="정렬 방향 전환">
+                        ${sortAsc ? '🔼 오름차순' : '🔽 내림차순'}
+                    </button>
+
+                    <label class="toki-pin-toggle">
+                        <input type="checkbox" id="pinUpCheck" ${pinUpMode ? 'checked' : ''}>
+                        📌 UP 최상단 고정
+                    </label>
+                    
+                    <label class="toki-pin-toggle clr-pin">
+                        <input type="checkbox" id="pinClrCheck" ${pinClrMode ? 'checked' : ''}>
+                        ⬇️ CLR 최하단 고정
+                    </label>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button id="importDataBtn" style="padding:8px 12px; background:#636e72; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">가져오기</button>
+                    <button id="exportDataBtn" style="padding:8px 12px; background:#2d3436; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">내보내기</button>
+                    <button id="checkUpdatesBtn" style="padding:8px 16px; background:#0984e3; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; box-shadow:0 2px 5px rgba(9, 132, 227, 0.3);" title="Shift+클릭: 강제 스캔 / Ctrl+Shift+클릭: 테스트">🔄 스마트 스캔</button>
+                </div>
+            </div>
+        `;
+
+        if (markList.length === 0) {
+            html += `<div style="text-align:center; padding:80px 0; background:#f8f9fa; border-radius:12px; border:1px dashed #dcdde1;">
+                <div style="font-size:50px; margin-bottom:15px; opacity:0.5;">📁</div>
+                <div style="font-size:18px; font-weight:bold; color:#636e72;">로컬 북마크가 비어있습니다.</div>
+            </div>`;
+        } else {
+            html += `<div style="display:flex; flex-direction:column;">`;
+            markList.forEach(m => {
+                const badgeHtml = m.hasNewUp ? `<span class="toki-up-badge">UP</span>` : (m.isClr ? `<span class="toki-clr-badge">CLR</span>` : '');
+                const genreHtml = m.genres ? `<div class="toki-genre">${m.genres}</div>` : '';
+                const siteDateText = m.exactUpdatedAt ? `(${formatDateTime(m.exactUpdatedAt)})` : (m.latestDate ? `(${m.latestDate})` : '');
+                const readDateText = m.lastReadAt ? `(${formatDateTime(m.lastReadAt)})` : '';
+                const statusBadge = m.status === 'completed' 
+                    ? `<span style="font-size:10px; background:#e1b12c; color:white; border-radius:4px; padding:2px 5px; margin-right:6px; font-weight:800; vertical-align:middle;">완결</span>` 
+                    : `<span style="font-size:10px; background:#0984e3; color:white; border-radius:4px; padding:2px 5px; margin-right:6px; font-weight:800; vertical-align:middle;">연재</span>`;
+
+                let actionBtns = '';
+                if (!m.lastReadEpLink) {
+                    actionBtns = `<a href="${m.firstEpLink || m.url}" class="toki-btn" style="flex:1; background:#00b894; color:white;">첫화부터 보기</a>`;
+                } else if (m.nextEpLink) {
+                    const nextText = m.nextEp === '다음화' ? '다음화 보기' : `다음화 보기 (${m.nextEp})`;
+                    actionBtns = `
+                        <a href="${m.lastReadEpLink}" class="toki-btn" style="flex:1; background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
+                        <a href="${m.nextEpLink}" class="toki-btn" style="flex:1; background:#ff4757; color:white;">${nextText}</a>
+                    `;
+                } else if (m.latestEp !== m.lastReadEp) {
+                    actionBtns = `
+                        <a href="${m.lastReadEpLink}" class="toki-btn" style="flex:1; background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
+                        <a href="${m.latestEpLink}" class="toki-btn" style="flex:1; background:#ff4757; color:white;">최신화 보기 (${m.latestEp})</a>
+                    `;
+                } else {
+                    actionBtns = `
+                        <a href="${m.lastReadEpLink}" class="toki-btn" style="flex:1; background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
+                        <a href="javascript:void(0);" class="toki-btn" style="flex:1; background:#dfe6e9; color:#636e72; cursor:default;">정주행 완료</a>
+                    `;
+                }
+
+                                html += `
+                <div class="toki-card" id="bookmark-${m.id}" data-status="${m.status}" data-reading="${m.lastReadEp != null}" data-genres="${m.genres}" style="${m.hasNewUp ? 'background:#fff9f9; border-color:#ffcccc;' : ''}">
+                    <a class="toki-card-top" href="${m.url}">
+                        <div class="toki-thumb">
+                            <img src="${m.thumb}" alt="thumb">
+                        </div>
+                        <div class="toki-info">
+                            <div class="toki-title">
+                                ${statusBadge}
+                                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:80%;">${m.title}</span>
+                                ${badgeHtml}
+                            </div>
+                            ${genreHtml}
+                            <div class="toki-meta-box">
+                                <div class="toki-meta-row">📡 업데이트: <strong style="color:#ff4757; margin-left:5px;">${m.latestEp || '없음'}</strong> <span class="toki-date-sub">${siteDateText}</span></div>
+                                <div class="toki-meta-row">👀 마지막 열람: <strong style="color:#00b894; margin-left:5px;">${m.lastReadEp || '기록없음'}</strong> <span class="toki-date-sub">${readDateText}</span></div>
+                            </div>
+                        </div>
+                    </a>
+                    <div class="toki-actions">
+                        ${actionBtns}
+                        <a href="#" onclick="window.removeTokiLocalBookmark('${m.id}', event)" class="toki-btn" style="flex:0.2; background:#f1f2f6; color:#b2bec3;">삭제</a>
+                    </div>
+                </div>`;
+            });
+            html += `</div>`;
+        }
+
+        wrapper.innerHTML = html;
+        mainContainer.appendChild(wrapper);
+
+
+        applyFilters(); // 렌더링 직후 필터 상태 복원
+
+        // 이벤트 바인딩
+        const btnFilterMode = document.getElementById('btnFilterMode');
+        btnFilterMode.addEventListener('click', () => {
+            window.tokiFilterMode = window.tokiFilterMode === 'AND' ? 'OR' : 'AND';
+            btnFilterMode.innerText = `${window.tokiFilterMode} 🔄`;
+            if (window.tokiFilterMode === 'OR') btnFilterMode.classList.add('or-mode');
+            else btnFilterMode.classList.remove('or-mode');
+            applyFilters();
+        });
+
+        document.querySelectorAll('.state-toggle').forEach(btn => {
+            const val = btn.dataset.val;
+            if (window.tokiActiveFilters.states.includes(val)) btn.classList.add('active');
+            btn.addEventListener('click', function() {
+                this.classList.toggle('active');
+                if (this.classList.contains('active')) window.tokiActiveFilters.states.push(val);
+                else window.tokiActiveFilters.states = window.tokiActiveFilters.states.filter(v => v !== val);
+                applyFilters();
+            });
+        });
+
+        const genreDropdown = document.getElementById('genreDropdown');
+        const genreBtn = document.getElementById('btnFilterGenre');
+        genreBtn.addEventListener('click', (e) => { e.stopPropagation(); genreDropdown.classList.toggle('show'); });
+        
+        document.addEventListener('click', (e) => {
+            if (!genreDropdown.contains(e.target) && e.target !== genreBtn) {
+                genreDropdown.classList.remove('show');
+            }
+        });
+
+        document.querySelectorAll('.toki-genre-item').forEach(item => {
+            const val = item.dataset.val;
+            if (window.tokiActiveFilters.genres.includes(val)) item.classList.add('active');
+            
+            item.addEventListener('click', (e) => {
+                e.stopPropagation();
+                item.classList.toggle('active');
+                const isActive = item.classList.contains('active');
+                if (isActive && !window.tokiActiveFilters.genres.includes(val)) window.tokiActiveFilters.genres.push(val);
+                else if (!isActive) window.tokiActiveFilters.genres = window.tokiActiveFilters.genres.filter(v => v !== val);
+                applyFilters();
+            });
+        });
+
+        document.getElementById('btnFilterReset').addEventListener('click', () => {
+            window.tokiActiveFilters = { states: [], genres: [] };
+            document.querySelectorAll('.state-toggle').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.toki-genre-item').forEach(b => b.classList.remove('active'));
+            applyFilters();
+        });
+
+        document.getElementById('sortSelect').addEventListener('change', function() { saveSortPref(this.value); wrapper.remove(); });
+        document.getElementById('sortDirBtn').addEventListener('click', function() { localStorage.setItem(SORT_ASC_KEY, !sortAsc); wrapper.remove(); });
+        document.getElementById('pinUpCheck').addEventListener('change', function() { localStorage.setItem(PIN_UP_KEY, this.checked); wrapper.remove(); });
+        document.getElementById('pinClrCheck').addEventListener('change', function() { localStorage.setItem(PIN_CLR_KEY, this.checked); wrapper.remove(); });
+        document.getElementById('checkUpdatesBtn').addEventListener('click', (e) => {
+            if (e.shiftKey && e.ctrlKey) {
+                const limit = prompt('테스트할 동시 요청 수를 입력하세요 (권장 2~50):', '5');
+                if (limit && !isNaN(limit)) executeStressTest(parseInt(limit));
+                return;
+            }
+            const isForce = e.shiftKey;
+            if (isForce) {
+                localStorage.removeItem(SCAN_QUEUE_KEY);
+                runBackgroundScan('force');
+            } else {
+                localStorage.removeItem(SCAN_QUEUE_KEY);
+                runBackgroundScan('smart');
+            }
+        });
+        document.getElementById('exportDataBtn').addEventListener('click', exportData);
+        document.getElementById('importDataBtn').addEventListener('click', importData);
+    }
+
+    // ==========================================
+    // 6. SPA 라우팅 감시자
+    // ==========================================
+    let currentUrl = location.href;
+    const observer = new MutationObserver(() => {
+        if (location.href !== currentUrl) {
+            currentUrl = location.href;
+            injectViewerUI();
+        }
+        if (location.pathname.startsWith('/manhwa/')) {
+            injectManhwaButton();
+            injectViewerUI();
+        }
+        if (location.pathname === '/favorites') renderFavoritesPage();
+    });
+
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    injectViewerUI();
+    if (location.pathname.startsWith('/manhwa/')) injectManhwaButton();
+    if (location.pathname === '/favorites') renderFavoritesPage();
+
+})();
