@@ -1,14 +1,11 @@
 // ==UserScript==
 // @name         TokiMark
 // @namespace    http://tampermonkey.net/
-// @version      260515233000
-// @description  SWR 동적 캐싱, 숨겨진 JSON 파싱을 통한 완벽한 UP 뱃지 추적, 상태 기반 동기화
-// @match        *://sbxh1.com/*
+// @version      260516043600
+// @description  뉴토끼에서 비로그인으로 북마크를 관리하기 위한 스크립트입니다.
+// @license      MIT
 // @match        *://sbxh*.com/*
-// @match        *://newtoki*.com/*
-// @match        *://manatoki*.net/*
-// @match        *://*.com/*
-// @match        *://*.net/*
+// @icon         https://www.google.com/s2/favicons?sz=64&domain=newtoki.com
 // @grant        none
 // ==/UserScript==
 
@@ -22,12 +19,28 @@
     const SORT_ASC_KEY = 'toki_sort_asc_v9';
     const PIN_PREF_KEY = 'toki_viewer_pinned';
     const SCAN_QUEUE_KEY = 'toki_scan_queue_v20'; // 큐 초기화용 키 변경
+    const SYNC_AT_KEY = 'toki_last_sync_at';
+    const REMOTE_AT_KEY = 'toki_last_remote_at';
 
     const DIRTY_KEY = 'toki_dirty_count';
     const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('toki_update_sync_v20') : null;
 
-    // 모바일 환경 감지 (Android/iOS)
+    // Detection for mobile environments
     const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+
+    /**
+     * Shared Utilities
+     */
+    const TokiUtils = {
+        // [LWW: Last Write Wins] Unified timestamp extraction for conflict resolution
+        getEffectiveTime: (m) => Math.max(m.latestUpdatedAt || 0, m.lastReadAt || 0, m.addedAt || 0),
+
+        formatDateTime: (ts) => {
+            if(!ts) return "";
+            const d = new Date(ts); const pad = n => n.toString().padStart(2, '0');
+            return `${String(d.getFullYear()).slice(2)}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+    };
 
     // ==========================================
     // CSS 인젝션
@@ -291,6 +304,7 @@
                         });
                         const newGist = await createRes.json();
                         this.setCredentials(this.getToken(), newGist.id);
+                        localStorage.setItem(REMOTE_AT_KEY, newGist.updated_at);
                         return true;
                     }
                 }
@@ -299,33 +313,68 @@
                 const data = await res.json();
                 const content = data.files['toki_bookmarks_sync.json'].content;
                 const remoteData = JSON.parse(content);
+                const remoteUpdatedAt = data.updated_at;
 
                 const localData = getBookmarks();
                 let merged = { ...localData };
                 let hasChanges = false;
 
                 for (const [key, remoteItem] of Object.entries(remoteData)) {
-                    if (!localData[key]) { merged[key] = remoteItem; hasChanges = true; }
-                    else {
-                        const localTime = localData[key].latestUpdatedAt || localData[key].addedAt || 0;
-                        const remoteTime = remoteItem.latestUpdatedAt || remoteItem.addedAt || 0;
-                        if (remoteTime > localTime) { merged[key] = remoteItem; hasChanges = true; }
+                    const localItem = localData[key];
+                    if (!localItem) {
+                        // Accept new items from remote
+                        merged[key] = remoteItem;
+                        hasChanges = true;
+                    } else {
+                        // [Conflict Resolution] Prioritize the entry with the most recent user activity
+                        const remoteTime = TokiUtils.getEffectiveTime(remoteItem);
+                        const localTime = TokiUtils.getEffectiveTime(localItem);
+
+                        if (remoteTime > localTime) {
+                            merged[key] = remoteItem;
+                            hasChanges = true;
+                        }
                     }
                 }
                 if (hasChanges) saveBookmarks(merged, { silent: true });
+                
+                localStorage.setItem(REMOTE_AT_KEY, remoteUpdatedAt);
+                localStorage.setItem(SYNC_AT_KEY, Date.now().toString());
                 return true;
             } catch(e) { console.error('Gist Pull Error:', e); return false; }
+        },
+
+        checkNeedPull: async function() {
+            if (!this.getMode() || !this.getToken() || !this.getGistId()) return false;
+            try {
+                // 가벼운 메타데이터 체크 (Gist 자체의 updated_at 확인)
+                const res = await fetch(`https://api.github.com/gists/${this.getGistId()}`, { 
+                    headers: this.headers(),
+                    cache: 'no-store'
+                });
+                if (!res.ok) return false;
+                const data = await res.json();
+                const remoteUpdatedAt = data.updated_at;
+                const lastRemoteAt = localStorage.getItem(REMOTE_AT_KEY);
+                
+                // 리모트 시간이 저장된 시간보다 더 최신이면 PULL 필요
+                return remoteUpdatedAt !== lastRemoteAt;
+            } catch (e) { return false; }
         },
 
         push: async function() {
             if (!this.getMode() || !this.getToken() || !this.getGistId()) return;
             try {
-                await fetch(`https://api.github.com/gists/${this.getGistId()}`, {
+                const res = await fetch(`https://api.github.com/gists/${this.getGistId()}`, {
                     method: 'PATCH',
                     headers: this.headers(),
                     body: JSON.stringify({ files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(getBookmarks()) } } })
                 });
-                localStorage.setItem(DIRTY_KEY, '0');
+                if (res.ok) {
+                    const data = await res.json();
+                    localStorage.setItem(REMOTE_AT_KEY, data.updated_at);
+                    localStorage.setItem(DIRTY_KEY, '0');
+                }
             } catch(e) { console.error('Gist Push Error:', e); }
         },
 
@@ -486,9 +535,7 @@
     }
 
     function formatDateTime(ts) {
-        if(!ts) return "";
-        const d = new Date(ts); const pad = n => n.toString().padStart(2, '0');
-        return `${String(d.getFullYear()).slice(2)}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        return TokiUtils.formatDateTime(ts);
     }
 
     function extractShortEp(text) {
@@ -884,7 +931,7 @@
         };
 
         const activePromises = [];
-        const CONCURRENCY_LIMIT = 5;
+        const CONCURRENCY_LIMIT = 15;
         for (let i = 0; i < CONCURRENCY_LIMIT; i++) { activePromises.push(enqueue()); }
         await Promise.all(activePromises);
 
@@ -942,33 +989,7 @@
         syncChannel.onmessage = (e) => updateScanUI(e.data);
     }
 
-    async function executeStressTest(concurrencyLimit) {
-        const marks = Object.values(getBookmarks());
-        if (marks.length === 0) return TokiUI.toast('북마크가 없습니다.', 'error');
 
-        TokiUI.toast(`스트레스 테스트 시작 (동시 ${concurrencyLimit}개)... 콘솔 확인`, 'success');
-        let q = [...marks];
-        let success = 0, failed = 0;
-        const startTime = Date.now();
-
-        const process = async () => {
-            while (q.length > 0) {
-                const m = q.shift();
-                try {
-                    const r = await fetch(m.url, { cache: 'no-store' });
-                    if (r.ok) success++; else failed++;
-                } catch(e) { failed++; }
-            }
-        };
-
-        const promises = [];
-        for (let i=0; i<concurrencyLimit; i++) promises.push(process());
-        await Promise.all(promises);
-
-        const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
-        console.log(`[스트레스 테스트] 동시: ${concurrencyLimit}, 성공: ${success}, 실패: ${failed}, 시간: ${elapsed}초`);
-        TokiUI.confirm('테스트 완료', `동시 요청: ${concurrencyLimit}\n성공: ${success}\n실패: ${failed}\n소요시간: ${elapsed}초\n\n결과를 바탕으로 적절한 동시성을 설정하세요.`);
-    }
 
 
     // ==========================================
@@ -1054,6 +1075,22 @@
         const emptyState = document.querySelector('.ep-empty');
         if (emptyState && emptyState.style.display !== 'none') emptyState.style.display = 'none';
         if (document.getElementById('toki-sync-loading')) return;
+
+        // [자동 PULL 체크] 북마크 페이지 진입 시 리모트 변경 확인
+        if (GistSync.getMode() && !window.isTokiSyncing) {
+            window.isTokiSyncing = true;
+            const needPull = await GistSync.checkNeedPull();
+            if (needPull) {
+                TokiUI.toast('☁️ 새로운 데이터가 확인되어 동기화합니다...');
+                const success = await GistSync.pull();
+                if (success) {
+                    TokiUI.toast('✅ 동기화 완료!', 'success');
+                    localStorage.setItem(DIRTY_KEY, '1'); // 강제 리렌더링 유도
+                }
+            }
+            window.isTokiSyncing = false;
+        }
+
         const dirtyCount = parseInt(localStorage.getItem(DIRTY_KEY) || '-1');
         if (document.getElementById('my-local-bookmarks') && dirtyCount === 0) {
             localStorage.setItem('toki_fav_last_viewed', Date.now());
@@ -1065,8 +1102,6 @@
         document.querySelector('.page-top h1').innerHTML = '<span class="em" style="color:#ff4757;">★</span>로컬 북마크';
         const pageDesc = document.querySelector('.page-top .desc');
         if(pageDesc) pageDesc.innerText = '개인정보 보호를 위해 기기에 안전하게 저장된 트래커입니다.';
-
-        // GistSync.pull() on initial load removed for performance optimization.
 
         renderFavoritesList();
     }
@@ -1427,11 +1462,6 @@
         document.getElementById('pinClrCheck').addEventListener('change', function() { localStorage.setItem(PIN_CLR_KEY, this.checked); renderFavoritesList(); });
         document.getElementById('syncSettingsBtn').addEventListener('click', () => GistSync.showSettingsModal());
         document.getElementById('checkUpdatesBtn').addEventListener('click', (e) => {
-            if (e.shiftKey && e.ctrlKey) {
-                const limit = prompt('테스트할 동시 요청 수를 입력하세요 (권장 2~50):', '5');
-                if (limit && !isNaN(limit)) executeStressTest(parseInt(limit));
-                return;
-            }
             const isForce = e.shiftKey;
             if (isForce) {
                 localStorage.removeItem(SCAN_QUEUE_KEY);
