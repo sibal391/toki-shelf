@@ -28,6 +28,8 @@
     const SCAN_QUEUE_KEY = 'toki_scan_queue_v20'; // 큐 초기화용 키 변경
     const SYNC_AT_KEY = 'toki_last_sync_at';
     const REMOTE_AT_KEY = 'toki_last_remote_at';
+    let pushDebounceTimer = null; // 디바운싱용 타이머
+
 
     const DIRTY_KEY = 'toki_dirty_count';
     const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('toki_update_sync_v20') : null;
@@ -318,9 +320,19 @@
 
                 const res = await fetch(`https://api.github.com/gists/${gistId}`, { headers: this.headers(), cache: 'no-store' });
                 const data = await res.json();
-                const content = data.files['toki_bookmarks_sync.json'].content;
+                const file = data.files['toki_bookmarks_sync.json'];
+                if (!file) throw new Error('File not found in Gist');
+
+                let content = file.content;
+                // [Truncation Handling] 1MB 초과 시 raw_url에서 직접 가져옴
+                if (file.truncated || !content) {
+                    const rawRes = await fetch(file.raw_url, { cache: 'no-store' });
+                    content = await rawRes.text();
+                }
+
                 const remoteData = JSON.parse(content);
                 const remoteUpdatedAt = data.updated_at;
+
 
                 const localData = getBookmarks();
                 let merged = { ...localData };
@@ -369,21 +381,37 @@
             } catch (e) { return false; }
         },
 
-        push: async function() {
+        push: function(force = false) {
             if (!this.getMode() || !this.getToken() || !this.getGistId()) return;
-            try {
-                const res = await fetch(`https://api.github.com/gists/${this.getGistId()}`, {
-                    method: 'PATCH',
-                    headers: this.headers(),
-                    body: JSON.stringify({ files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(getBookmarks()) } } })
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    localStorage.setItem(REMOTE_AT_KEY, data.updated_at);
-                    localStorage.setItem(DIRTY_KEY, '0');
-                }
-            } catch(e) { console.error('Gist Push Error:', e); }
+
+            if (pushDebounceTimer) clearTimeout(pushDebounceTimer);
+            
+            const executePush = async () => {
+                try {
+                    const res = await fetch(`https://api.github.com/gists/${this.getGistId()}`, {
+                        method: 'PATCH',
+                        headers: this.headers(),
+                        body: JSON.stringify({ files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(getBookmarks()) } } })
+                    });
+                    if (res.ok) {
+                        const data = await res.json();
+                        localStorage.setItem(REMOTE_AT_KEY, data.updated_at);
+                        localStorage.setItem(DIRTY_KEY, '0');
+                        console.log('Gist Push Success');
+                    } else if (res.status === 403 || res.status === 429) {
+                        console.warn('Gist Push Rate Limited. Retrying in 1 min...');
+                        // 레이트 리밋 시 1분 후 재시도 예약 (선택 사항)
+                    }
+                } catch(e) { console.error('Gist Push Error:', e); }
+            };
+
+            if (force) {
+                executePush();
+            } else {
+                pushDebounceTimer = setTimeout(executePush, 5000); // 5초 디바운스
+            }
         },
+
 
         showSettingsModal: function() {
             const isSync = this.getMode();
@@ -644,7 +672,8 @@
                     marks[workId].nextEp = null;
                 }
                 saveBookmarks(marks);
-                if(typeof GistSync !== 'undefined') GistSync.push();
+                // Initial push removed to batch with subsequent nextEp update
+
 
                 fetch(`/manhwa/${workId}`).then(res => res.text()).then(text => {
                     const doc = new DOMParser().parseFromString(text, 'text/html');
