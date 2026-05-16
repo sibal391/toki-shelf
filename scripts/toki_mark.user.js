@@ -2,11 +2,18 @@
 // @name         TokiMark
 // @namespace    http://tampermonkey.net/
 // @version      260516043600
-// @description  뉴토끼에서 비로그인으로 북마크를 관리하기 위한 스크립트입니다.
+// @description  SWR dynamic caching, precise UP badge tracking via JSON parsing, and LWW-based cross-device Gist synchronization.
 // @license      MIT
+// @match        *://sbxh1.com/*
 // @match        *://sbxh*.com/*
+// @match        *://newtoki*.com/*
+// @match        *://manatoki*.net/*
+// @match        *://*.com/*
+// @match        *://*.net/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=newtoki.com
 // @grant        none
+// @downloadURL https://update.greasyfork.org/scripts/578316/TokiMark.user.js
+// @updateURL https://update.greasyfork.org/scripts/578316/TokiMark.meta.js
 // ==/UserScript==
 
 (function() {
