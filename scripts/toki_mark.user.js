@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         TokiMark
+// @name         Toki Mark
 // @namespace    http://tampermonkey.net/
-// @version      260516043600
-// @description  SWR dynamic caching, precise UP badge tracking via JSON parsing, and LWW-based cross-device Gist synchronization.
+// @version      260517163239
+// @description  비로그인으로 뉴토끼 북마크 관리를 가능하게 해주는 스크립트입니다.
 // @license      MIT
 // @match        *://sbxh1.com/*
 // @match        *://sbxh*.com/*
@@ -311,7 +311,15 @@
         disable: () => { localStorage.removeItem('toki_sync_mode'); localStorage.removeItem('toki_gh_token'); localStorage.removeItem('toki_gist_id'); },
 
         headers: function() {
-            return { 'Authorization': `token ${this.getToken()}`, 'Accept': 'application/vnd.github.v3+json', 'Content-Type': 'application/json' };
+            return { 
+                'Authorization': `token ${this.getToken()}`, 
+                'Accept': 'application/vnd.github.v3+json', 
+                'Content-Type': 'application/json',
+                // [Crucial] Force browser to bypass cache for GitHub API requests to ensure accurate auto-sync checks
+                'Cache-Control': 'no-cache, no-store, must-revalidate',
+                'Pragma': 'no-cache',
+                'Expires': '0'
+            };
         },
 
         // GM_xmlhttpRequest Wrapper for CSP Bypass
@@ -377,13 +385,23 @@
                 const localData = getBookmarks();
                 let merged = { ...localData };
                 let hasChanges = false;
+                const lastSyncAt = parseInt(localStorage.getItem(SYNC_AT_KEY) || '0');
 
+                // 1. Process remote updates and additions
                 for (const [key, remoteItem] of Object.entries(remoteData)) {
                     const localItem = localData[key];
                     if (!localItem) {
-                        // Accept new items from remote
-                        merged[key] = remoteItem;
-                        hasChanges = true;
+                        // [Crucial Fix] Check if this was a local deletion since last sync.
+                        // If it existed on remote before lastSyncAt, and is missing locally now, it was deleted locally.
+                        const remoteTime = TokiUtils.getEffectiveTime(remoteItem);
+                        if (lastSyncAt > 0 && remoteTime <= lastSyncAt) {
+                            // Local deletion took place; do not restore!
+                            hasChanges = true;
+                        } else {
+                            // Accept new items from remote
+                            merged[key] = remoteItem;
+                            hasChanges = true;
+                        }
                     } else {
                         // [Conflict Resolution] Prioritize the entry with the most recent user activity
                         const remoteTime = TokiUtils.getEffectiveTime(remoteItem);
@@ -395,6 +413,19 @@
                         }
                     }
                 }
+
+                // 2. Process deletions from remote (LWW Deletion Sync)
+                for (const key of Object.keys(localData)) {
+                    if (!remoteData[key]) {
+                        const localItem = localData[key];
+                        const addedTime = localItem.addedAt || 0;
+                        if (lastSyncAt > 0 && addedTime < lastSyncAt) {
+                            delete merged[key];
+                            hasChanges = true;
+                        }
+                    }
+                }
+
                 if (hasChanges) saveBookmarks(merged, { silent: true });
                 
                 localStorage.setItem(REMOTE_AT_KEY, remoteUpdatedAt);
@@ -435,6 +466,9 @@
                             if (isManual) TokiUI.toast('❌ Gist를 찾거나 생성할 수 없습니다.', 'error');
                             return;
                         }
+                    } else {
+                        // [Crucial] Pull and merge remote changes first to prevent overwriting/resurrecting deleted bookmarks
+                        await self.pull();
                     }
 
                     if (isManual) TokiUI.toast('☁️ 서버에 북마크를 업로드 중...');
@@ -447,6 +481,9 @@
                     localStorage.setItem(REMOTE_AT_KEY, data.updated_at);
                     localStorage.setItem(DIRTY_KEY, '0');
                     localStorage.setItem('toki_last_push_time', Date.now().toString());
+                    // [Crucial] Update sync timestamp on successful push to ensure LWW Deletion Sync functions correctly
+                    localStorage.setItem(SYNC_AT_KEY, Date.now().toString());
+
                     if (isManual) TokiUI.toast('✅ 업로드 완료!', 'success');
                 } catch(e) { 
                     console.error('[TokiMark] Gist Push Error:', e);
@@ -700,10 +737,19 @@
                 try {
                     const importedData = JSON.parse(event.target.result);
                     if (typeof importedData !== 'object' || Array.isArray(importedData)) throw new Error();
+                    
+                    // [Crucial] Sanitize imported data to populate missing addedAt and latestUpdatedAt
+                    const sanitizedData = { ...importedData };
+                    const now = Date.now();
+                    for (const key of Object.keys(sanitizedData)) {
+                        if (!sanitizedData[key].addedAt) sanitizedData[key].addedAt = now;
+                        if (!sanitizedData[key].latestUpdatedAt) sanitizedData[key].latestUpdatedAt = now;
+                    }
+
                     const action = await TokiUI.importDialog();
                     if (!action) return;
-                    if (action === 'overwrite') { saveBookmarks(importedData); TokiUI.toast('데이터 덮어쓰기 완료', 'success'); }
-                    else if (action === 'merge') { saveBookmarks(Object.assign({}, getBookmarks(), importedData)); TokiUI.toast('데이터 병합 완료', 'success'); }
+                    if (action === 'overwrite') { saveBookmarks(sanitizedData); TokiUI.toast('데이터 덮어쓰기 완료', 'success'); }
+                    else if (action === 'merge') { saveBookmarks(Object.assign({}, getBookmarks(), sanitizedData)); TokiUI.toast('데이터 병합 완료', 'success'); }
                     renderFavoritesList(); 
                 } catch(err) { TokiUI.toast('올바르지 않은 파일입니다.', 'error'); }
             };
@@ -1211,6 +1257,8 @@
                 if (success) {
                     TokiUI.toast('✅ 동기화 완료!', 'success');
                     localStorage.setItem(DIRTY_KEY, '1'); // 강제 리렌더링 유도
+                    // [Crucial] Force immediate UI refresh upon successful auto-pull, similar to manual pull button
+                    renderFavoritesList();
                 }
             }
             tokiState.isSyncing = false;
