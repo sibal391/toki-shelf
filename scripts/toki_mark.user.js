@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Toki Mark
 // @namespace    http://tampermonkey.net/
-// @version      260517183500
+// @version      260517192700
 // @description  비로그인으로 뉴토끼 북마크 관리를 가능하게 해주는 스크립트입니다.
 // @license      MIT
 // @match        *://sbxh1.com/*
@@ -22,24 +22,24 @@
     const STORAGE_KEY = 'toki_local_bookmarks_v9';
     const PREF_KEY = 'toki_sort_pref_v9';
     const PIN_UP_KEY = 'toki_pin_up_v9';
-    const PIN_CLR_KEY = 'toki_pin_clr_v9'; // 기본값 켜짐 유도
+    const PIN_CLR_KEY = 'toki_pin_clr_v9'; // Pin clear key
     const SORT_ASC_KEY = 'toki_sort_asc_v9';
     const PIN_PREF_KEY = 'toki_viewer_pinned';
-    const SCAN_QUEUE_KEY = 'toki_scan_queue_v20'; // 큐 초기화용 키 변경
+    const SCAN_QUEUE_KEY = 'toki_scan_queue_v20'; // Reset scan queue key
     const SYNC_AT_KEY = 'toki_last_sync_at';
     const REMOTE_AT_KEY = 'toki_last_remote_at';
-    let pushDebounceTimer = null; // 디바운싱용 타이머
+    let pushDebounceTimer = null; // Timer for sync debouncing
 
 
     const DIRTY_KEY = 'toki_dirty_count';
     const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('toki_update_sync_v20') : null;
 
-    // [New] Constants for UI stability
+    // Constants for UI stability
     const ID_BOOKMARKS_WRAPPER = 'my-local-bookmarks';
     const ID_MANHWA_BTN = 'my-local-btn';
     const ID_VIEWER_UI = 'toki-go-bookmark'; // Using bookmark link as UI presence indicator
 
-    // [New] Encapsulated State
+    // Encapsulated State
     const tokiState = {
         filters: { states: [], genres: [] },
         filterMode: 'AND',
@@ -398,13 +398,33 @@
     }
     function getSortPref() { return localStorage.getItem(PREF_KEY) || 'siteUpdateDesc'; }
 
+    // [TokiCrypt] Obfuscation envelope for secure storage protection
+    const TokiCrypt = {
+        encrypt: function(text) {
+            if (!text) return '';
+            const key = 87;
+            const xor = Array.from(text).map(c => String.fromCharCode(c.charCodeAt(0) ^ key)).join('');
+            try { return btoa(unescape(encodeURIComponent(xor))); } catch(e) { return ''; }
+        },
+        decrypt: function(encoded) {
+            if (!encoded) return '';
+            const key = 87;
+            try {
+                const decoded = decodeURIComponent(escape(atob(encoded)));
+                return Array.from(decoded).map(c => String.fromCharCode(c.charCodeAt(0) ^ key)).join('');
+            } catch(e) {
+                return encoded; // Fallback for raw legacy tokens
+            }
+        }
+    };
+
     const GistSync = {
-        getToken: () => localStorage.getItem('toki_gh_token'),
+        getToken: () => TokiCrypt.decrypt(localStorage.getItem('toki_gh_token')),
         getGistId: () => localStorage.getItem('toki_gist_id'),
         getMode: () => localStorage.getItem('toki_sync_mode') === 'true',
 
         setCredentials: function(token, gistId) {
-            localStorage.setItem('toki_gh_token', token);
+            localStorage.setItem('toki_gh_token', TokiCrypt.encrypt(token));
             if(gistId) localStorage.setItem('toki_gist_id', gistId);
         },
         enable: () => localStorage.setItem('toki_sync_mode', 'true'),
@@ -473,12 +493,18 @@
                 if (!file) throw new Error('File not found in Gist');
 
                 let content = file.content;
-                // [Truncation Handling] 1MB 초과 시 raw_url에서 직접 가져옴
+                // Fetch directly from raw_url if content size exceeds 1MB
                 if (file.truncated || !content) {
                     content = await this.request({ url: file.raw_url });
                 }
 
-                const remoteData = JSON.parse(content);
+                let remoteData = {};
+                try {
+                    remoteData = JSON.parse(content || '{}');
+                } catch(parseErr) {
+                    console.error('[GistSync] Broken JSON parsing failed:', parseErr);
+                    if (typeof TokiUI !== 'undefined') TokiUI.toast('⚠️ 서버 데이터 파싱 실패: 빈 구조로 대체합니다.', 'error');
+                }
                 const remoteUpdatedAt = data.updated_at;
 
 
@@ -491,7 +517,7 @@
                 for (const [key, remoteItem] of Object.entries(remoteData)) {
                     const localItem = localData[key];
                     if (!localItem) {
-                        // [Crucial Fix] Check if this was a local deletion since last sync.
+                        // Check if this was a local deletion since last sync.
                         // If it existed on remote before lastSyncAt, and is missing locally now, it was deleted locally.
                         const remoteTime = TokiUtils.getEffectiveTime(remoteItem);
                         if (lastSyncAt > 0 && remoteTime <= lastSyncAt) {
@@ -503,7 +529,7 @@
                             hasChanges = true;
                         }
                     } else {
-                        // [Conflict Resolution] Prioritize the entry with the most recent user activity
+                        // Prioritize the entry with the most recent user activity
                         const remoteTime = TokiUtils.getEffectiveTime(remoteItem);
                         const localTime = TokiUtils.getEffectiveTime(localItem);
 
@@ -537,14 +563,17 @@
         checkNeedPull: async function() {
             if (!this.getMode() || !this.getToken() || !this.getGistId()) return false;
             try {
-                // 가벼운 메타데이터 체크 (Gist 자체의 updated_at 확인)
+                // Light metadata check via Gist updated_at timestamp
                 const data = await this.request({ url: `https://api.github.com/gists/${this.getGistId()}` });
                 const remoteUpdatedAt = data.updated_at;
                 const lastRemoteAt = localStorage.getItem(REMOTE_AT_KEY);
                 
-                // 리모트 시간이 저장된 시간보다 더 최신이면 PULL 필요
+                // Trigger pull if remote version is newer than last known remote sync timestamp
                 return remoteUpdatedAt !== lastRemoteAt;
-            } catch (e) { return false; }
+            } catch (e) {
+                console.error('[GistSync] checkNeedPull Network/API failure:', e);
+                return false;
+            }
         },
 
         push: function(force = false) {
@@ -1837,22 +1866,13 @@
         });
 
         const btnCloseGenre = document.getElementById('btnCloseGenre');
-        if (btnCloseGenre) {
+         if (btnCloseGenre) {
             btnCloseGenre.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 genreDropdown.classList.remove('show');
             });
         }
-
-        document.addEventListener('click', (e) => {
-            if (genreDropdown && !genreDropdown.contains(e.target) && e.target !== genreBtn) {
-                genreDropdown.classList.remove('show');
-            }
-            if (sortDropdown && !sortDropdown.contains(e.target) && e.target !== sortBtn) {
-                sortDropdown.classList.remove('show');
-            }
-        });
 
         document.querySelectorAll('.toki-genre-item').forEach(item => {
             const val = item.dataset.val;
@@ -1948,6 +1968,21 @@
     });
 
     observer.observe(document.body, { childList: true, subtree: true });
+
+    // Close dropdowns when clicking outside without memory leak
+    document.addEventListener('click', (e) => {
+        const genreDropdown = document.getElementById('genreDropdown');
+        const genreBtn = document.getElementById('btnFilterGenre');
+        const sortDropdown = document.getElementById('sortDropdown');
+        const sortBtn = document.getElementById('btnSortSelect');
+
+        if (genreDropdown && genreBtn && !genreDropdown.contains(e.target) && e.target !== genreBtn) {
+            genreDropdown.classList.remove('show');
+        }
+        if (sortDropdown && sortBtn && !sortDropdown.contains(e.target) && e.target !== sortBtn) {
+            sortDropdown.classList.remove('show');
+        }
+    });
 
     injectViewerUI();
     if (location.pathname.startsWith('/manhwa/')) injectManhwaButton();
