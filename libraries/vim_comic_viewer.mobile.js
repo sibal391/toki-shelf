@@ -2207,159 +2207,7 @@ function BackdropDialog({ onClose, ...props }) {
 		})
 	});
 }
-function KeyBindingsTab() {
-	const [bindings, setBindings] = (0, jotai.useAtom)(keyBindingsAtom);
-	const [editingAction, setEditingAction] = (0, react.useState)(null);
-	const strings = (0, jotai.useAtomValue)(i18nAtom);
-	(0, react.useEffect)(() => {
-		if (!editingAction) return;
-		const handler = (event) => {
-			event.preventDefault();
-			event.stopPropagation();
-			const newKeys = [...bindings[editingAction]];
-			if (!newKeys.includes(event.code)) {
-				newKeys.push(event.code);
-				setBindings({ [editingAction]: newKeys });
-			}
-			setEditingAction(null);
-		};
-		addEventListener("keydown", handler, { capture: true });
-		return () => removeEventListener("keydown", handler, { capture: true });
-	}, [
-		editingAction,
-		bindings,
-		setBindings
-	]);
-	const removeKey = (event, action, keyToRemove) => {
-		event.stopPropagation();
-		const newKeys = bindings[action].filter((k) => k !== keyToRemove);
-		setBindings({ [action]: newKeys });
-	};
-	const resetAction = (event, action) => {
-		event.stopPropagation();
-		setBindings({ [action]: defaultKeyBindings[action] });
-	};
-	const resetAll = (event) => {
-		event.stopPropagation();
-		setBindings(jotai_utils.RESET);
-	};
-	const webtoonMode = (0, jotai.useAtomValue)(webtoonModeAtom);
-	const PAGE_ACTIONS = ["nextPage", "previousPage", "increaseSinglePageCount", "decreaseSinglePageCount", "anchorSinglePageCount"];
-	const WEBTOON_ACTIONS = ["speedUp", "speedDown", "toggleAutoScroll", "increaseWidth", "decreaseWidth"];
-	const COMMON_ACTIONS = ["toggleViewer", "download", "refresh", "nextSeries", "previousSeries"];
-	
-	const filteredActions = [...COMMON_ACTIONS, ...(webtoonMode ? WEBTOON_ACTIONS : PAGE_ACTIONS)];
 
-	return  (0, react_jsx_runtime.jsxs)(Container, { children: [ (0, react_jsx_runtime.jsx)(ActionList, { children: filteredActions.map((action) =>  (0, react_jsx_runtime.jsxs)(ActionRow, { children: [
-		 (0, react_jsx_runtime.jsx)(ActionName, { children: strings[action] ?? action }),
-		 (0, react_jsx_runtime.jsxs)(KeysContainer, { children: [bindings[action].map((key) =>  (0, react_jsx_runtime.jsxs)(KeyBadge, { children: [ (0, react_jsx_runtime.jsx)("kbd", { children: getKeyDisplayName(key) }),  (0, react_jsx_runtime.jsx)(RemoveButton, {
-			onClick: (e) => removeKey(e, action, key),
-			children: "×"
-		})] }, key)), editingAction === action ?  (0, react_jsx_runtime.jsx)(KeyBadge, {
-			css: { background: "#ffffcc" },
-			children: strings.pressKey
-		}) :  (0, react_jsx_runtime.jsx)(AddButton, {
-			onClick: (e) => { e.stopPropagation(); setEditingAction(action); },
-			children: "+"
-		})] }),
-		 (0, react_jsx_runtime.jsx)(ResetActionButton, {
-			onClick: (e) => resetAction(e, action),
-			children: "↺"
-		})
-	] }, action)) }),  (0, react_jsx_runtime.jsx)(ResetAllButton, {
-		onClick: resetAll,
-		children: strings.resetToDefault
-	})] });
-}
-const Container = styled("div", {
-	display: "flex",
-	flexDirection: "column",
-	gap: "1em"
-});
-const ActionList = styled("div", {
-	display: "flex",
-	flexDirection: "column",
-	gap: "0.5em"
-});
-const ActionRow = styled("div", {
-	display: "flex",
-	alignItems: "center",
-	gap: "0.5em",
-	padding: "0.3em 0",
-	borderBottom: "1px solid #eee"
-});
-const ActionName = styled("span", {
-	flex: "0 0 40%",
-	fontSize: "0.9em"
-});
-const KeysContainer = styled("div", {
-	flex: 1,
-	display: "flex",
-	flexWrap: "wrap",
-	gap: "0.3em",
-	alignItems: "center"
-});
-const KeyBadge = styled("span", {
-	display: "inline-flex",
-	alignItems: "center",
-	gap: "0.2em",
-	padding: "0.2em 0.4em",
-	background: "#f0f0f0",
-	border: "1px solid #ccc",
-	borderRadius: "0.3em",
-	fontSize: "0.85em",
-	"& kbd": { fontFamily: "inherit" }
-});
-const RemoveButton = styled("button", {
-	padding: 0,
-	width: "1.2em",
-	height: "1.2em",
-	background: "none",
-	border: "none",
-	borderRadius: "50%",
-	color: "#888",
-	cursor: "pointer",
-	fontSize: "1em",
-	lineHeight: 1,
-	"&:hover": {
-		background: "#ffcccc",
-		color: "#cc0000"
-	}
-});
-const AddButton = styled("button", {
-	padding: "0.2em 0.5em",
-	background: "none",
-	border: "1px dashed #888",
-	borderRadius: "0.3em",
-	color: "#888",
-	cursor: "pointer",
-	fontSize: "0.85em",
-	"&:hover": {
-		background: "#e8f5e9",
-		borderColor: "#4caf50",
-		color: "#4caf50"
-	}
-});
-const ResetActionButton = styled("button", {
-	padding: "0.2em 0.4em",
-	background: "none",
-	border: "none",
-	color: "#888",
-	cursor: "pointer",
-	fontSize: "1em",
-	"&:hover": { color: "#333" }
-});
-const ResetAllButton = styled("button", {
-	padding: "0.4em 0.8em",
-	alignSelf: "flex-start",
-	background: "none",
-	border: "1px solid #f44336",
-	borderRadius: "0.3em",
-	color: "#f44336",
-	cursor: "pointer",
-	fontSize: "0.9em",
-	"&:hover": { background: "#ffebee" }
-});
 const ModeSwitcher = styled("div", {
 	display: "flex",
 	gap: "10px",
@@ -2517,18 +2365,18 @@ function SettingsTab() {
 				children: [
 					strings.webtoonSpeed,
 					": ",
-					webtoonScrollSpeed.toFixed(2),
+					webtoonScrollSpeed.toFixed(1),
 					"x"
 				]
 			}),  (0, react_jsx_runtime.jsx)("input", {
-				type: "number",
-				min: 0.25,
-				max: 5,
-				step: 0.25,
+				type: "range",
+				min: 0.5,
+				max: 3.0,
+				step: 0.1,
 				id: webtoonSpeedInputId,
 				value: webtoonScrollSpeed,
 				onChange: (event) => {
-					setWebtoonScrollSpeed(event.currentTarget.valueAsNumber || 1);
+					setWebtoonScrollSpeed(event.currentTarget.valueAsNumber || 1.0);
 				}
 			})] }),
 			 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsx)("p", { children: strings.webtoonAutoScroll }),  (0, react_jsx_runtime.jsxs)(Toggle, { children: [ (0, react_jsx_runtime.jsx)(HiddenInput, {
@@ -2569,9 +2417,9 @@ function SettingsTab() {
 					webtoonFriction.toFixed(2)
 				]
 			}),  (0, react_jsx_runtime.jsx)("input", {
-				type: "number",
-				min: 0.1,
-				max: 0.99,
+				type: "range",
+				min: 0.50,
+				max: 0.98,
 				step: 0.01,
 				id: webtoonFrictionInputId,
 				value: webtoonFriction,
@@ -2744,19 +2592,7 @@ function ViewerDialog({ onClose }) {
 					children: "×" 
 				}),
 				(0, react_jsx_runtime.jsx)(Dialog, {
-					children: (0, react_jsx_runtime.jsxs)(_headlessui_react.TabGroup, { children: [ (0, react_jsx_runtime.jsxs)(_headlessui_react.TabList, {
-						as: StyledTabList,
-						children: [ (0, react_jsx_runtime.jsx)(_headlessui_react.Tab, {
-							as: PlainTab,
-							children: strings.settings
-						}),  (0, react_jsx_runtime.jsx)(_headlessui_react.Tab, {
-							as: PlainTab,
-							children: strings.keyBindings
-						})]
-					}),  (0, react_jsx_runtime.jsxs)(_headlessui_react.TabPanels, {
-						as: StyledTabPanels,
-						children: [ (0, react_jsx_runtime.jsx)(_headlessui_react.TabPanel, { children:  (0, react_jsx_runtime.jsx)(SettingsTab, {}) }),  (0, react_jsx_runtime.jsx)(_headlessui_react.TabPanel, { children:  (0, react_jsx_runtime.jsx)(KeyBindingsTab, {}) })]
-					})] })
+					children: (0, react_jsx_runtime.jsx)(SettingsTab, {})
 				})
 			]
 		})
@@ -3272,6 +3108,14 @@ const LeftSideHiddenButton = styled("button", {
 				},
 				"& > *": { transform: "none !important" }
 			}
+		},
+		disabled: {
+			true: {
+				opacity: "0.35 !important",
+				filter: "grayscale(1) !important",
+				pointerEvents: "none !important",
+				cursor: "default !important"
+			}
 		}
 	}
 });
@@ -3301,16 +3145,26 @@ const RightSideHiddenButton = styled("button", {
 				},
 				"& > *": { transform: "none !important" }
 			}
+		},
+		disabled: {
+			true: {
+				opacity: "0.35 !important",
+				filter: "grayscale(1) !important",
+				pointerEvents: "none !important",
+				cursor: "default !important"
+			}
 		}
 	}
 });
 function SideSeriesButtons() {
-	const { onNextSeries, onPreviousSeries } = (0, jotai.useAtomValue)(viewerOptionsAtom);
+	const { onNextSeries, onPreviousSeries, hasPreviousSeries, hasNextSeries } = (0, jotai.useAtomValue)(viewerOptionsAtom);
 	const scrollElement = (0, jotai.useAtomValue)(scrollElementAtom);
+	const prevDisabled = hasPreviousSeries === false;
+	const nextDisabled = hasNextSeries === false;
 	const swipeRatio = useHorizontalSwipe({
 		element: scrollElement,
-		onPrevious: onPreviousSeries,
-		onNext: onNextSeries
+		onPrevious: prevDisabled ? undefined : onPreviousSeries,
+		onNext: nextDisabled ? undefined : onNextSeries
 	});
 	const isTouchDevice = navigator.maxTouchPoints > 0;
 	const isMenuOpen = (0, jotai.useAtomValue)(isMobileMenuOpenAtom);
@@ -3323,7 +3177,12 @@ function SideSeriesButtons() {
 		children: [
 			onPreviousSeries && (showOnPC || showOnAndroid) && (0, react_jsx_runtime.jsx)(LeftSideHiddenButton, {
 				isMobile: isAndroid,
-				onClick: (e) => { e.stopPropagation(); onPreviousSeries(); },
+				disabled: prevDisabled,
+				onClick: (e) => { 
+					e.stopPropagation(); 
+					if (prevDisabled) return;
+					onPreviousSeries(); 
+				},
 				onWheel: forwardWheelEvent,
 				touchDevice: isTouchDevice,
 				children: (0, react_jsx_runtime.jsx)(FlexCenter, {
@@ -3336,7 +3195,12 @@ function SideSeriesButtons() {
 			}), 
 			onNextSeries && (showOnPC || showOnAndroid) && (0, react_jsx_runtime.jsx)(RightSideHiddenButton, {
 				isMobile: isAndroid,
-				onClick: (e) => { e.stopPropagation(); onNextSeries(); },
+				disabled: nextDisabled,
+				onClick: (e) => { 
+					e.stopPropagation(); 
+					if (nextDisabled) return;
+					onNextSeries(); 
+				},
 				onWheel: forwardWheelEvent,
 				touchDevice: isTouchDevice,
 				children: (0, react_jsx_runtime.jsx)(FlexCenter, {
@@ -3439,6 +3303,10 @@ function InnerViewer(props) {
 				webtoon: webtoonMode,
 				onClick: (0, jotai.useSetAtom)(navigateAtom),
 				onMouseDown: (0, jotai.useSetAtom)(blockSelectionAtom),
+				style: {
+					...otherProps.style,
+					"--webtoon-width": `${webtoonWidth}%`
+				},
 				...otherProps,
 				children:  (0, react_jsx_runtime.jsx)(Pages, {
 					ltr: pageDirection === "leftToRight" || webtoonMode,

@@ -46,7 +46,7 @@
 // @resource       link:react/jsx-runtime       https://cdn.jsdelivr.net/npm/react@19.0.0/cjs/react-jsx-runtime.production.js
 // @resource       link:scheduler               https://cdn.jsdelivr.net/npm/scheduler@0.23.2/cjs/scheduler.production.min.js
 // @resource       link:vcv-inject-node-env     data:,unsafeWindow.process=%7Benv:%7BNODE_ENV:%22production%22%7D%7D
-// @resource       link:vim_comic_viewer        https://gist.githubusercontent.com/sibal391/898ca7f6dd82cce077093caf5bbd9b88/raw/1045ea2951d070886fc58eb14bb13d9d866f977f/test
+// @resource       link:vim_comic_viewer        https://gist.githubusercontent.com/sibal391/898ca7f6dd82cce077093caf5bbd9b88/raw/7c64f8c9c16b2381fb06f6c6846224fa0b0b513e/test
 // @resource       overlayscrollbars-css        https://cdn.jsdelivr.net/npm/overlayscrollbars@2.10.0/styles/overlayscrollbars.min.css
 // @resource       react-toastify-css           https://cdn.jsdelivr.net/npm/react-toastify@10.0.5/dist/ReactToastify.css
 // ==/UserScript==
@@ -87,10 +87,14 @@ function hookHistoryApi(callback) {
 		removeEventListener("popstate", callback);
 	};
 }
-const commonOptions = {
-	onPreviousSeries: goPreviousEpisode$1,
-	onNextSeries: goNextEpisode$1
-};
+function getSeriesOptions() {
+	return {
+		onPreviousSeries: goPreviousEpisode$1,
+		onNextSeries: goNextEpisode$1,
+		hasPreviousSeries: !!document.querySelector(".vw-act[aria-label='이전화']"),
+		hasNextSeries: !!document.querySelector(".vw-act[aria-label='다음화']")
+	};
+}
 async function tryHookNtk() {
 	if (location.href.includes("newtoki")) {
 		await hookNtk();
@@ -195,7 +199,7 @@ async function hookNtk() {
 			});
 			await viewer.setOptions({
 				source: comicSource$1,
-				...commonOptions
+				...getSeriesOptions()
 			});
 			console.log("[Sena] SPA Navigation detected. Viewer media source updated successfully.");
 		}
@@ -204,7 +208,7 @@ async function hookNtk() {
 async function createViewer() {
 	const viewer = await (0, vim_comic_viewer.initialize)({
 		source: comicSource$1,
-		...commonOptions
+		...getSeriesOptions()
 	});
 	const isManga = location.pathname.includes("manhwa");
 	viewer.setScriptPreferences({
