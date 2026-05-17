@@ -1,0 +1,1762 @@
+<html lang="ko" data-theme="light" class="__variable_71dfc3 __variable_ac16a5"><head><link rel="stylesheet" href="/b1778977398850/_next/static/css/7f73ec8466659b70.css" data-precedence="next"><link rel="stylesheet" href="/b1778977398850/_next/static/css/db92ae5bbb84bb0b.css" data-precedence="next"><link rel="stylesheet" href="/b1778977398850/_next/static/css/1c6d44d9429ec320.css" data-precedence="next"><script src="/b1778977398850/_next/static/chunks/4bd1b696-e356ca5ba0218e27.js" async=""></script><script src="/b1778977398850/_next/static/chunks/3794-334cfada986232da.js" async=""></script><script src="/b1778977398850/_next/static/chunks/main-app-90b5bb17fafc5768.js" async=""></script><script src="/b1778977398850/_next/static/chunks/app/global-error-3ce6c412b70871b9.js" async=""></script><script src="/b1778977398850/_next/static/chunks/8449-56c9f6d650ad857c.js" async=""></script><script src="/b1778977398850/_next/static/chunks/app/layout-290c4770ac09fd85.js" async=""></script><script src="/b1778977398850/_next/static/chunks/3627-6f8e090c328f17d9.js" async=""></script><script type="text/javascript">(function(){var s=document.createElement('script');s.src="/init/theme.js";s.async=false;document.head.appendChild(s);})();</script><script src="/init/theme.js"></script><script type="text/javascript">(function(){var s=document.createElement('script');s.src="/init/fp.js";s.async=false;document.head.appendChild(s);})();</script><script src="/init/fp.js"></script><script type="text/javascript">(function(){var s=document.createElement('script');s.src="/init/pid.js";s.async=false;document.head.appendChild(s);})();</script><script src="/init/pid.js"></script><script type="text/javascript">(function(){var s=document.createElement('script');s.src="/init/block.js";s.async=false;document.head.appendChild(s);})();</script><script src="/init/block.js"></script><script src="/b1778977398850/_next/static/chunks/polyfills-42372ed130431b0a.js" nomodule=""></script><style>
+
+        /* Theme Variables */
+        :root, [data-theme="light"] {
+          --toki-bg: #fff; --toki-bg-sub: #f8f9fa; --toki-bg-input: #fff;
+          --toki-border: #e9ecef; --toki-border-light: #eee; --toki-border-dashed: #dcdde1;
+          --toki-text: #2d3436; --toki-text-sub: #636e72; --toki-text-muted: #a4b0be; --toki-text-label: #b2bec3;
+          --toki-card-shadow: 0 1px 3px rgba(0,0,0,0.04);
+          --toki-highlight-bg: #fff9f9; --toki-highlight-border: #ffcccc;
+          --toki-empty-bg: #f8f9fa; --toki-delete-bg: #f1f2f6;
+          --toki-clr-pin-bg: #f1f2f6; --toki-clr-pin-border: #dfe6e9; --toki-clr-pin-hover: #e2e6e9;
+          --toki-pin-bg: #fff9f9; --toki-pin-hover: #ffe3e3;
+          --toki-genre-bg: #f8f9fa; --toki-genre-border: #e9ecef; --toki-genre-hover: #e2e6e9;
+          --toki-filter-bg: #fff; --toki-filter-border: #dcdde1; --toki-filter-hover: #f1f2f6;
+          --toki-dropdown-bg: white; --toki-dropdown-shadow: 0 4px 12px rgba(0,0,0,0.15);
+          --toki-done-bg: #dfe6e9; --toki-done-text: #636e72;
+          --toki-modal-bg: #fff; --toki-modal-cancel: #dfe6e9;
+        }
+        [data-theme="dark"] {
+          --toki-bg: #1e1e2e; --toki-bg-sub: #181825; --toki-bg-input: #11111b;
+          --toki-border: #313244; --toki-border-light: #313244; --toki-border-dashed: #45475a;
+          --toki-text: #cdd6f4; --toki-text-sub: #a6adc8; --toki-text-muted: #6c7086; --toki-text-label: #585b70;
+          --toki-card-shadow: 0 1px 3px rgba(0,0,0,0.3);
+          --toki-highlight-bg: #302028; --toki-highlight-border: #5a3040;
+          --toki-empty-bg: #181825; --toki-delete-bg: #313244;
+          --toki-clr-pin-bg: #313244; --toki-clr-pin-border: #45475a; --toki-clr-pin-hover: #45475a;
+          --toki-pin-bg: #302028; --toki-pin-hover: #3a2030;
+          --toki-genre-bg: #181825; --toki-genre-border: #313244; --toki-genre-hover: #45475a;
+          --toki-filter-bg: #1e1e2e; --toki-filter-border: #45475a; --toki-filter-hover: #313244;
+          --toki-dropdown-bg: #1e1e2e; --toki-dropdown-shadow: 0 4px 12px rgba(0,0,0,0.5);
+          --toki-done-bg: #313244; --toki-done-text: #a6adc8;
+          --toki-modal-bg: #1e1e2e; --toki-modal-cancel: #313244;
+        }
+
+        @keyframes pulseUP { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 71, 87, 0.7); } 70% { transform: scale(1.05); box-shadow: 0 0 0 4px rgba(255, 71, 87, 0); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 71, 87, 0); } }
+        @keyframes toastFadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes modalFadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes modalSlideIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .toki-up-badge { display: inline-block; background-color: #ff4757; color: white; border-radius: 4px; padding: 1px 5px; font-size: 11px; font-weight: 900; margin-left: 8px; vertical-align: middle; animation: pulseUP 2s infinite; flex-shrink: 0; white-space: nowrap; }
+        .toki-clr-badge { display: inline-block; background-color: #636e72; color: white; border-radius: 4px; padding: 1px 5px; font-size: 11px; font-weight: 900; margin-left: 8px; vertical-align: middle; flex-shrink: 0; white-space: nowrap; }
+        .toki-control-bar { display: flex; justify-content: space-between; align-items: center; background: var(--toki-bg-sub); padding: 12px 16px; border-radius: 8px; margin: 15px 0 25px 0; border: 1px solid var(--toki-border); box-shadow: var(--toki-card-shadow); flex-wrap: wrap; gap: 10px; }
+        .toki-card { background: var(--toki-bg); border-radius: 8px; margin-bottom: 12px; padding: 12px; border: 1px solid var(--toki-border-light); box-shadow: var(--toki-card-shadow); display: flex; flex-direction: column; gap: 12px; }
+        .toki-card-top { display: flex; text-decoration: none; color: inherit; align-items: center; }
+        .toki-thumb { border-radius: 6px; overflow: hidden; width: 80px; height: 100px; flex-shrink: 0; background: var(--toki-delete-bg); }
+        .toki-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .toki-info { width: 100%; padding-left: 15px; display: flex; flex-direction: column; justify-content: center; }
+        .toki-title { font-size: 16px; margin-bottom: 2px; display: flex; align-items: center; font-weight: 800; color: var(--toki-text); }
+        .toki-genre { font-size: 11.5px; color: var(--toki-text-muted); margin-bottom: 8px; font-weight: 500; }
+        .toki-meta-box { display: flex; flex-direction: column; gap: 4px; }
+        .toki-meta-row { font-size: 13px; color: var(--toki-text-sub); display: flex; align-items: center; }
+        .toki-date-sub { font-size: 11px; color: var(--toki-text-muted); margin-left: 6px; }
+        .toki-actions { display: flex; gap: 8px; width: 100%; }
+        .toki-btn { padding: 10px 0; border-radius: 6px; font-size: 13px; font-weight: bold; text-align: center; text-decoration: none; cursor: pointer; border: none; transition: filter 0.2s; display: flex; justify-content: center; align-items: center; }
+        .toki-btn:hover { filter: brightness(0.95); color: white; }
+
+        #toki-toast-container { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 10000001; display: flex; flex-direction: column-reverse; gap: 10px; align-items: center; }
+        .toki-toast { background: rgba(45, 52, 54, 0.95); color: white; padding: 12px 24px; border-radius: 50px; font-size: 14px; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.2); animation: toastFadeIn 0.3s ease-out; pointer-events: none; backdrop-filter: blur(5px); border: 1px solid rgba(255,255,255,0.1); white-space: nowrap; transition: opacity 0.2s, transform 0.2s; width: max-content; min-width: 160px; text-align: center; }
+        .toki-toast.success { background: rgba(0, 184, 148, 0.95); }
+        .toki-toast.error { background: rgba(255, 71, 87, 0.95); }
+        .toki-toast.hiding { opacity: 0; transform: translateY(10px); }
+
+        .toki-modal-backdrop { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000000; display: flex; align-items: center; justify-content: center; animation: modalFadeIn 0.2s; backdrop-filter: blur(2px); }
+        .toki-modal { background: var(--toki-modal-bg); border-radius: 12px; width: 320px; max-width: 90%; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); animation: modalSlideIn 0.3s forwards; text-align: center; }
+        .toki-modal-title { font-size: 18px; font-weight: 800; color: var(--toki-text); margin-bottom: 10px; }
+        .toki-modal-desc { font-size: 14px; color: var(--toki-text-sub); margin-bottom: 20px; line-height: 1.5; }
+        .toki-modal-btns { display: flex; gap: 10px; justify-content: center; }
+        .toki-modal-btn { flex: 1; padding: 10px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; border: none; }
+        .toki-modal-btn.cancel { background: #dfe6e9; color: #2d3436; }
+        .toki-modal-btn.cancel:hover { background: #b2bec3; }
+        .toki-modal-btn.confirm { background: #ff4757; color: white; }
+        .toki-modal-btn.primary { background: #0984e3; color: white; }
+
+        .toki-filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .toki-filter-btn { padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: bold; cursor: pointer; border: 1px solid var(--toki-filter-border); background: var(--toki-filter-bg); color: var(--toki-text-sub); transition: 0.2s; display: flex; align-items: center; gap: 6px; user-select: none; }
+        .toki-filter-btn:hover { background: var(--toki-filter-hover); }
+        .toki-filter-btn.active { background: #0984e3; color: white; border-color: #0984e3; }
+        .toki-filter-btn.reset { background: #ff7675; color: white; border-color: #ff7675; }
+        .toki-filter-btn.reset:hover { background: #d63031; }
+        .toki-dropdown { position: relative; }
+        .toki-dropdown-menu { position: absolute; top: 100%; left: 0; margin-top: 5px; background: var(--toki-dropdown-bg); border: 1px solid var(--toki-filter-border); border-radius: 8px; box-shadow: var(--toki-dropdown-shadow); width: 600px; max-width: 90vw; max-height: 400px; overflow-y: auto; z-index: 100; display: none; padding: 12px; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
+        .toki-dropdown-menu.show { display: grid; }
+        .toki-genre-item { padding: 6px 8px; font-size: 12px; font-weight: bold; cursor: pointer; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--toki-genre-bg); border: 1px solid var(--toki-genre-border); color: var(--toki-text-sub); transition: 0.15s; }
+        .toki-genre-item:hover { background: var(--toki-genre-hover); }
+        .toki-genre-item.active { background: #0984e3; color: white; border-color: #0984e3; }
+        .toki-genre-item.active .chk { display: inline-block; }
+        .toki-genre-item .chk { display: none; margin-right: 2px; }
+        .toki-mode-btn { padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 900; cursor: pointer; border: 1px solid #2d3436; background: #2d3436; color: white; transition: 0.2s; display: flex; align-items: center; gap: 6px; user-select: none; }
+        .toki-mode-btn:hover { background: #636e72; border-color: #636e72; }
+        .toki-mode-btn.or-mode { background: #00b894; border-color: #00b894; }
+        .toki-mode-btn.or-mode:hover { background: #55efc4; border-color: #55efc4; }
+
+        .toki-pin-toggle { font-size:13px; font-weight:800; color:#ff4757; display:flex; align-items:center; gap:4px; cursor:pointer; background:var(--toki-pin-bg); padding:6px 10px; border-radius:6px; border:1px solid var(--toki-highlight-border); user-select:none; transition:0.2s; }
+        .toki-pin-toggle:hover { background:var(--toki-pin-hover); }
+        .toki-pin-toggle input { cursor: pointer; margin: 0; }
+        .toki-pin-toggle.clr-pin { color:var(--toki-text-sub); background:var(--toki-clr-pin-bg); border-color:var(--toki-clr-pin-border); }
+        .toki-pin-toggle.clr-pin:hover { background:var(--toki-clr-pin-hover); }
+        .toki-pin-toggle:has(input:checked) { border-color: #ff4757; background: rgba(255, 71, 87, 0.05); }
+        .toki-pin-toggle.clr-pin:has(input:checked) { border-color: #00b894; background: rgba(0, 184, 148, 0.05); }
+
+        /* [Sync Modal] */
+        .toki-sync-modal-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000001; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); animation: modalFadeIn 0.2s; }
+        .toki-sync-modal-box { position: relative; background: var(--toki-modal-bg); border-radius: 16px; width: 380px; max-width: 90%; padding: 28px; box-shadow: 0 15px 35px rgba(0,0,0,0.3); animation: modalSlideIn 0.3s forwards; }
+        .toki-sync-title { font-size: 20px; font-weight: 900; color: var(--toki-text); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+        .toki-sync-title .status-toggle { font-size: 11px; padding: 4px 12px; border-radius: 20px; background: #dfe6e9; color: #636e72; cursor: pointer; transition: 0.2s; border: 1px solid #b2bec3; user-select: none; }
+        .toki-sync-title .status-toggle:hover { background: #b2bec3; }
+        .toki-sync-title .status-toggle.on { background: #00b894; color: white; border-color: #00b894; }
+        .toki-sync-title .status-toggle.on:hover { background: #00a383; }
+        .toki-sync-desc { font-size: 13.5px; color: var(--toki-text-sub); margin-bottom: 20px; line-height: 1.6; text-align: left; }
+        .toki-sync-input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--toki-filter-border); background: var(--toki-bg-input); color: var(--toki-text); margin-bottom: 20px; font-family: monospace; font-size: 13px; box-sizing: border-box; }
+        .toki-sync-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .toki-sync-btn { padding: 12px 5px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; border: none; transition: 0.2s; background: var(--toki-bg-sub); color: var(--toki-text-sub); border: 1px solid var(--toki-border); }
+        .toki-sync-btn.primary { background: #0984e3; color: white; border-color: #0984e3; }
+        .toki-sync-btn.success { background: #00b894; color: white; border-color: #00b894; }
+        .toki-sync-btn.cancel { background: #f1f2f6; color: #2d3436; border: 1px solid #dfe6e9; }
+        .toki-sync-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .toki-sync-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* [Stats Grid] */
+        .toki-stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 15px; padding: 0 5px; }
+        .toki-stat-item { background: var(--toki-bg-sub); border: 1px solid var(--toki-border); border-radius: 10px; padding: 10px 5px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+        .toki-stat-item .label { font-size: 11px; font-weight: 800; color: var(--toki-text-muted); }
+        .toki-stat-item .value { font-size: 15px; font-weight: 900; color: var(--toki-text); }
+
+        /* [PC Specific Styles] */
+        .toki-pc .toki-card { border-radius: 8px; transition: all 0.2s; }
+        .toki-pc .toki-card:hover { border-color: #0984e3; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .toki-pc .toki-actions { display: flex; gap: 10px; width: 100%; margin-top: 5px; }
+        .toki-pc .toki-btn-main { flex: 1; } /* 첫화부터 보기 / 이어보기(PC) */
+        .toki-pc .toki-btn-sub { flex: 1; }  /* 다음화 / 최신화(PC) */
+        .toki-pc .toki-btn-del { flex: 0 0 85px; background: var(--toki-delete-bg) !important; color: var(--toki-text-sub) !important; }
+        .toki-pc .btn-import, .toki-pc .btn-export { background: #2d3436 !important; color: white !important; }
+        .toki-pc .toki-title .title-text { flex: none; }
+        .toki-pc #sortSelect { height: 32px; font-size: 13px; border-color: var(--toki-filter-border); transition: border-color 0.2s; }
+        .toki-pc #sortSelect:focus { border-color: #0984e3; }
+
+        /* [Mobile Specific Styles] */
+        .toki-mobile .toki-stats-grid { grid-template-columns: repeat(4, 1fr); }
+        .toki-mobile .toki-stat-item.total { grid-column: span 4; flex-direction: row; justify-content: space-between; padding: 12px 20px; }
+        .toki-mobile .toki-control-bar { padding: 14px; margin: 10px 0; flex-direction: column; align-items: stretch; gap: 12px; border-radius: 12px; }
+        .toki-mobile .toki-filter-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .toki-mobile .toki-filter-btn, .toki-mobile .toki-mode-btn, .toki-mobile .toki-dropdown { width: 100%; justify-content: center; padding: 10px 0; font-size: 12px; }
+        .toki-mobile #btnFilterReset { grid-column: span 1; }
+        .toki-mobile #btnFilterMode { grid-column: span 1; }
+        .toki-mobile .toki-dropdown { grid-column: span 2; }
+        .toki-mobile .state-toggle { grid-column: span 1; }
+        .toki-mobile #sortDirBtn .toki-icon-blue { color: #0984e3 !important; font-weight: 900; }
+
+        .toki-mobile .toki-sort-row { display: flex; flex-direction: column; gap: 10px; padding-top: 5px; border-top: 1px dashed var(--toki-border); }
+        .toki-mobile .toki-sort-main { display: flex; gap: 8px; align-items: center; }
+        .toki-mobile #sortSelect { flex: 1; height: 44px; border-radius: 6px; border: 1px solid var(--toki-filter-border); background: var(--toki-bg-input); color: var(--toki-text); font-weight: bold; }
+        .toki-mobile #sortDirBtn { width: 100px; height: 44px; margin-right: 0 !important; }
+        .toki-mobile .toki-pin-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .toki-mobile .toki-pin-toggle { justify-content: center; padding: 12px; height: 48px; font-size: 12px; box-sizing: border-box; border-width: 2px; }
+        .toki-mobile .toki-pin-toggle input { width: 18px; height: 18px; }
+        .toki-mobile .toki-sync-group { display: flex; flex-direction: column; gap: 8px; }
+        .toki-mobile .toki-action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .toki-mobile .toki-action-row button { height: 48px; font-size: 13px; border-radius: 8px; font-weight: 800; border: none; color: white; cursor: pointer; }
+        .toki-mobile .btn-import, .toki-mobile .btn-export { background: #2d3436 !important; }
+        .toki-mobile #syncSettingsBtn { background: #4b6584 !important; }
+        .toki-mobile #checkUpdatesBtn { background: #0984e3 !important; box-shadow: 0 2px 5px rgba(9, 132, 227, 0.3); }
+        .toki-mobile .toki-sync-group button { width: 100%; margin: 0; }
+
+        .toki-mobile .toki-card { padding: 12px; border-radius: 12px; }
+        .toki-mobile .toki-thumb { width: 75px; height: 100px; }
+        .toki-mobile .toki-title { font-size: 16px; line-height: 1.4; }
+        .toki-mobile .toki-actions { display: flex !important; gap: 8px !important; align-items: stretch !important; margin-top: 12px; }
+        .toki-mobile .toki-actions .toki-btn { padding: 14px 0 !important; border-radius: 10px !important; font-size: 12px !important; height: 52px !important; display: flex !important; align-items: center !important; justify-content: center !important; margin: 0 !important; flex: 1 !important; }
+        .toki-mobile .toki-actions .toki-btn[onclick] { flex: 0 0 75px !important; background: #f1f2f6 !important; color: #57606f !important; font-weight: bold; }
+        .toki-mobile .toki-dropdown-menu { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 90%; max-width: 420px; max-height: 85vh; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 24px; border-radius: 24px; z-index: 2000000; box-shadow: 0 0 0 9999px rgba(0,0,0,0.75), 0 25px 50px rgba(0,0,0,0.5); overflow-y: auto; }
+        .toki-mobile .toki-genre-item { padding: 14px 8px; font-size: 14px; border-radius: 10px; }
+        .toki-mobile-close { grid-column: 1 / -1 !important; margin-top: 15px !important; background: #2d3436 !important; color: white !important; padding: 16px !important; border-radius: 12px !important; text-align: center !important; font-weight: 800 !important; font-size: 15px !important; box-shadow: 0 4px 10px rgba(0,0,0,0.2) !important; cursor: pointer; }
+
+        /* [Custom Sort Dropdown] */
+        .toki-sort-item { padding: 10px 15px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--toki-text-sub); border-radius: 6px; transition: 0.2s; }
+        .toki-sort-item:hover { background: var(--toki-bg-sub); color: #0984e3; }
+        .toki-sort-item.active { background: #0984e3; color: white; }
+        .toki-icon-blue { display: none; } /* Hide the custom text icons as we revert to emojis */
+        .toki-title { display: flex; align-items: flex-start; gap: 6px; word-break: keep-all; line-height: 1.4; }
+        .toki-title .title-text { flex: 1; }
+    </style><style></style><style>:root {
+  --toastify-color-light: #fff;
+  --toastify-color-dark: #121212;
+  --toastify-color-info: #3498db;
+  --toastify-color-success: #07bc0c;
+  --toastify-color-warning: #f1c40f;
+  --toastify-color-error: #e74c3c;
+  --toastify-color-transparent: rgba(255, 255, 255, 0.7);
+  --toastify-icon-color-info: var(--toastify-color-info);
+  --toastify-icon-color-success: var(--toastify-color-success);
+  --toastify-icon-color-warning: var(--toastify-color-warning);
+  --toastify-icon-color-error: var(--toastify-color-error);
+  --toastify-toast-width: 320px;
+  --toastify-toast-offset: 16px;
+  --toastify-toast-top: max(var(--toastify-toast-offset), env(safe-area-inset-top));
+  --toastify-toast-right: max(var(--toastify-toast-offset), env(safe-area-inset-right));
+  --toastify-toast-left: max(var(--toastify-toast-offset), env(safe-area-inset-left));
+  --toastify-toast-bottom: max(var(--toastify-toast-offset), env(safe-area-inset-bottom));
+  --toastify-toast-background: #fff;
+  --toastify-toast-min-height: 64px;
+  --toastify-toast-max-height: 800px;
+  --toastify-toast-bd-radius: 6px;
+  --toastify-font-family: sans-serif;
+  --toastify-z-index: 9999;
+  --toastify-text-color-light: #757575;
+  --toastify-text-color-dark: #fff;
+  --toastify-text-color-info: #fff;
+  --toastify-text-color-success: #fff;
+  --toastify-text-color-warning: #fff;
+  --toastify-text-color-error: #fff;
+  --toastify-spinner-color: #616161;
+  --toastify-spinner-color-empty-area: #e0e0e0;
+  --toastify-color-progress-light: linear-gradient(
+    to right,
+    #4cd964,
+    #5ac8fa,
+    #007aff,
+    #34aadc,
+    #5856d6,
+    #ff2d55
+  );
+  --toastify-color-progress-dark: #bb86fc;
+  --toastify-color-progress-info: var(--toastify-color-info);
+  --toastify-color-progress-success: var(--toastify-color-success);
+  --toastify-color-progress-warning: var(--toastify-color-warning);
+  --toastify-color-progress-error: var(--toastify-color-error);
+  --toastify-color-progress-bgo: 0.2;
+}
+
+.Toastify__toast-container {
+  z-index: var(--toastify-z-index);
+  -webkit-transform: translate3d(0, 0, var(--toastify-z-index));
+  position: fixed;
+  padding: 4px;
+  width: var(--toastify-toast-width);
+  box-sizing: border-box;
+  color: #fff;
+}
+.Toastify__toast-container--top-left {
+  top: var(--toastify-toast-top);
+  left: var(--toastify-toast-left);
+}
+.Toastify__toast-container--top-center {
+  top: var(--toastify-toast-top);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.Toastify__toast-container--top-right {
+  top: var(--toastify-toast-top);
+  right: var(--toastify-toast-right);
+}
+.Toastify__toast-container--bottom-left {
+  bottom: var(--toastify-toast-bottom);
+  left: var(--toastify-toast-left);
+}
+.Toastify__toast-container--bottom-center {
+  bottom: var(--toastify-toast-bottom);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.Toastify__toast-container--bottom-right {
+  bottom: var(--toastify-toast-bottom);
+  right: var(--toastify-toast-right);
+}
+
+@media only screen and (max-width : 480px) {
+  .Toastify__toast-container {
+    width: 100vw;
+    padding: 0;
+    left: env(safe-area-inset-left);
+    margin: 0;
+  }
+  .Toastify__toast-container--top-left, .Toastify__toast-container--top-center, .Toastify__toast-container--top-right {
+    top: env(safe-area-inset-top);
+    transform: translateX(0);
+  }
+  .Toastify__toast-container--bottom-left, .Toastify__toast-container--bottom-center, .Toastify__toast-container--bottom-right {
+    bottom: env(safe-area-inset-bottom);
+    transform: translateX(0);
+  }
+  .Toastify__toast-container--rtl {
+    right: env(safe-area-inset-right);
+    left: initial;
+  }
+}
+.Toastify__toast {
+  --y: 0;
+  position: relative;
+  -ms-touch-action: none;
+      touch-action: none;
+  min-height: var(--toastify-toast-min-height);
+  box-sizing: border-box;
+  margin-bottom: 1rem;
+  padding: 8px;
+  border-radius: var(--toastify-toast-bd-radius);
+  box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.1);
+  display: -ms-flexbox;
+  display: flex;
+  -ms-flex-pack: justify;
+      justify-content: space-between;
+  max-height: var(--toastify-toast-max-height);
+  font-family: var(--toastify-font-family);
+  cursor: default;
+  direction: ltr;
+  /* webkit only issue #791 */
+  z-index: 0;
+  overflow: hidden;
+}
+.Toastify__toast--stacked {
+  position: absolute;
+  width: 100%;
+  transform: translate3d(0, var(--y), 0) scale(var(--s));
+  transition: transform 0.3s;
+}
+.Toastify__toast--stacked[data-collapsed] .Toastify__toast-body, .Toastify__toast--stacked[data-collapsed] .Toastify__close-button {
+  transition: opacity 0.1s;
+}
+.Toastify__toast--stacked[data-collapsed=false] {
+  overflow: visible;
+}
+.Toastify__toast--stacked[data-collapsed=true]:not(:last-child) > * {
+  opacity: 0;
+}
+.Toastify__toast--stacked:after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: calc(var(--g) * 1px);
+  bottom: 100%;
+}
+.Toastify__toast--stacked[data-pos=top] {
+  top: 0;
+}
+.Toastify__toast--stacked[data-pos=bot] {
+  bottom: 0;
+}
+.Toastify__toast--stacked[data-pos=bot].Toastify__toast--stacked:before {
+  transform-origin: top;
+}
+.Toastify__toast--stacked[data-pos=top].Toastify__toast--stacked:before {
+  transform-origin: bottom;
+}
+.Toastify__toast--stacked:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  transform: scaleY(3);
+  z-index: -1;
+}
+.Toastify__toast--rtl {
+  direction: rtl;
+}
+.Toastify__toast--close-on-click {
+  cursor: pointer;
+}
+.Toastify__toast-body {
+  margin: auto 0;
+  -ms-flex: 1 1 auto;
+      flex: 1 1 auto;
+  padding: 6px;
+  display: -ms-flexbox;
+  display: flex;
+  -ms-flex-align: center;
+      align-items: center;
+}
+.Toastify__toast-body > div:last-child {
+  word-break: break-word;
+  -ms-flex: 1;
+      flex: 1;
+}
+.Toastify__toast-icon {
+  -webkit-margin-end: 10px;
+          margin-inline-end: 10px;
+  width: 20px;
+  -ms-flex-negative: 0;
+      flex-shrink: 0;
+  display: -ms-flexbox;
+  display: flex;
+}
+
+.Toastify--animate {
+  animation-fill-mode: both;
+  animation-duration: 0.5s;
+}
+
+.Toastify--animate-icon {
+  animation-fill-mode: both;
+  animation-duration: 0.3s;
+}
+
+@media only screen and (max-width : 480px) {
+  .Toastify__toast {
+    margin-bottom: 0;
+    border-radius: 0;
+  }
+}
+.Toastify__toast-theme--dark {
+  background: var(--toastify-color-dark);
+  color: var(--toastify-text-color-dark);
+}
+.Toastify__toast-theme--light {
+  background: var(--toastify-color-light);
+  color: var(--toastify-text-color-light);
+}
+.Toastify__toast-theme--colored.Toastify__toast--default {
+  background: var(--toastify-color-light);
+  color: var(--toastify-text-color-light);
+}
+.Toastify__toast-theme--colored.Toastify__toast--info {
+  color: var(--toastify-text-color-info);
+  background: var(--toastify-color-info);
+}
+.Toastify__toast-theme--colored.Toastify__toast--success {
+  color: var(--toastify-text-color-success);
+  background: var(--toastify-color-success);
+}
+.Toastify__toast-theme--colored.Toastify__toast--warning {
+  color: var(--toastify-text-color-warning);
+  background: var(--toastify-color-warning);
+}
+.Toastify__toast-theme--colored.Toastify__toast--error {
+  color: var(--toastify-text-color-error);
+  background: var(--toastify-color-error);
+}
+
+.Toastify__progress-bar-theme--light {
+  background: var(--toastify-color-progress-light);
+}
+.Toastify__progress-bar-theme--dark {
+  background: var(--toastify-color-progress-dark);
+}
+.Toastify__progress-bar--info {
+  background: var(--toastify-color-progress-info);
+}
+.Toastify__progress-bar--success {
+  background: var(--toastify-color-progress-success);
+}
+.Toastify__progress-bar--warning {
+  background: var(--toastify-color-progress-warning);
+}
+.Toastify__progress-bar--error {
+  background: var(--toastify-color-progress-error);
+}
+.Toastify__progress-bar-theme--colored.Toastify__progress-bar--info, .Toastify__progress-bar-theme--colored.Toastify__progress-bar--success, .Toastify__progress-bar-theme--colored.Toastify__progress-bar--warning, .Toastify__progress-bar-theme--colored.Toastify__progress-bar--error {
+  background: var(--toastify-color-transparent);
+}
+
+.Toastify__close-button {
+  color: #fff;
+  background: transparent;
+  outline: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.7;
+  transition: 0.3s ease;
+  -ms-flex-item-align: start;
+      align-self: flex-start;
+  z-index: 1;
+}
+.Toastify__close-button--light {
+  color: #000;
+  opacity: 0.3;
+}
+.Toastify__close-button > svg {
+  fill: currentColor;
+  height: 16px;
+  width: 14px;
+}
+.Toastify__close-button:hover, .Toastify__close-button:focus {
+  opacity: 1;
+}
+
+@keyframes Toastify__trackProgress {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+.Toastify__progress-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: var(--toastify-z-index);
+  opacity: 0.7;
+  transform-origin: left;
+  border-bottom-left-radius: var(--toastify-toast-bd-radius);
+}
+.Toastify__progress-bar--animated {
+  animation: Toastify__trackProgress linear 1 forwards;
+}
+.Toastify__progress-bar--controlled {
+  transition: transform 0.2s;
+}
+.Toastify__progress-bar--rtl {
+  right: 0;
+  left: initial;
+  transform-origin: right;
+  border-bottom-left-radius: initial;
+  border-bottom-right-radius: var(--toastify-toast-bd-radius);
+}
+.Toastify__progress-bar--wrp {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  border-bottom-left-radius: var(--toastify-toast-bd-radius);
+}
+.Toastify__progress-bar--wrp[data-hidden=true] {
+  opacity: 0;
+}
+.Toastify__progress-bar--bg {
+  opacity: var(--toastify-color-progress-bgo);
+  width: 100%;
+  height: 100%;
+}
+
+.Toastify__spinner {
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 2px solid;
+  border-radius: 100%;
+  border-color: var(--toastify-spinner-color-empty-area);
+  border-right-color: var(--toastify-spinner-color);
+  animation: Toastify__spin 0.65s linear infinite;
+}
+
+@keyframes Toastify__bounceInRight {
+  from, 60%, 75%, 90%, to {
+    animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1);
+  }
+  from {
+    opacity: 0;
+    transform: translate3d(3000px, 0, 0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(-25px, 0, 0);
+  }
+  75% {
+    transform: translate3d(10px, 0, 0);
+  }
+  90% {
+    transform: translate3d(-5px, 0, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes Toastify__bounceOutRight {
+  20% {
+    opacity: 1;
+    transform: translate3d(-20px, var(--y), 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(2000px, var(--y), 0);
+  }
+}
+@keyframes Toastify__bounceInLeft {
+  from, 60%, 75%, 90%, to {
+    animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1);
+  }
+  0% {
+    opacity: 0;
+    transform: translate3d(-3000px, 0, 0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(25px, 0, 0);
+  }
+  75% {
+    transform: translate3d(-10px, 0, 0);
+  }
+  90% {
+    transform: translate3d(5px, 0, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes Toastify__bounceOutLeft {
+  20% {
+    opacity: 1;
+    transform: translate3d(20px, var(--y), 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-2000px, var(--y), 0);
+  }
+}
+@keyframes Toastify__bounceInUp {
+  from, 60%, 75%, 90%, to {
+    animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1);
+  }
+  from {
+    opacity: 0;
+    transform: translate3d(0, 3000px, 0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(0, -20px, 0);
+  }
+  75% {
+    transform: translate3d(0, 10px, 0);
+  }
+  90% {
+    transform: translate3d(0, -5px, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes Toastify__bounceOutUp {
+  20% {
+    transform: translate3d(0, calc(var(--y) - 10px), 0);
+  }
+  40%, 45% {
+    opacity: 1;
+    transform: translate3d(0, calc(var(--y) + 20px), 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -2000px, 0);
+  }
+}
+@keyframes Toastify__bounceInDown {
+  from, 60%, 75%, 90%, to {
+    animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1);
+  }
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -3000px, 0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(0, 25px, 0);
+  }
+  75% {
+    transform: translate3d(0, -10px, 0);
+  }
+  90% {
+    transform: translate3d(0, 5px, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes Toastify__bounceOutDown {
+  20% {
+    transform: translate3d(0, calc(var(--y) - 10px), 0);
+  }
+  40%, 45% {
+    opacity: 1;
+    transform: translate3d(0, calc(var(--y) + 20px), 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 2000px, 0);
+  }
+}
+.Toastify__bounce-enter--top-left, .Toastify__bounce-enter--bottom-left {
+  animation-name: Toastify__bounceInLeft;
+}
+.Toastify__bounce-enter--top-right, .Toastify__bounce-enter--bottom-right {
+  animation-name: Toastify__bounceInRight;
+}
+.Toastify__bounce-enter--top-center {
+  animation-name: Toastify__bounceInDown;
+}
+.Toastify__bounce-enter--bottom-center {
+  animation-name: Toastify__bounceInUp;
+}
+
+.Toastify__bounce-exit--top-left, .Toastify__bounce-exit--bottom-left {
+  animation-name: Toastify__bounceOutLeft;
+}
+.Toastify__bounce-exit--top-right, .Toastify__bounce-exit--bottom-right {
+  animation-name: Toastify__bounceOutRight;
+}
+.Toastify__bounce-exit--top-center {
+  animation-name: Toastify__bounceOutUp;
+}
+.Toastify__bounce-exit--bottom-center {
+  animation-name: Toastify__bounceOutDown;
+}
+
+@keyframes Toastify__zoomIn {
+  from {
+    opacity: 0;
+    transform: scale3d(0.3, 0.3, 0.3);
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes Toastify__zoomOut {
+  from {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+    transform: translate3d(0, var(--y), 0) scale3d(0.3, 0.3, 0.3);
+  }
+  to {
+    opacity: 0;
+  }
+}
+.Toastify__zoom-enter {
+  animation-name: Toastify__zoomIn;
+}
+
+.Toastify__zoom-exit {
+  animation-name: Toastify__zoomOut;
+}
+
+@keyframes Toastify__flipIn {
+  from {
+    transform: perspective(400px) rotate3d(1, 0, 0, 90deg);
+    animation-timing-function: ease-in;
+    opacity: 0;
+  }
+  40% {
+    transform: perspective(400px) rotate3d(1, 0, 0, -20deg);
+    animation-timing-function: ease-in;
+  }
+  60% {
+    transform: perspective(400px) rotate3d(1, 0, 0, 10deg);
+    opacity: 1;
+  }
+  80% {
+    transform: perspective(400px) rotate3d(1, 0, 0, -5deg);
+  }
+  to {
+    transform: perspective(400px);
+  }
+}
+@keyframes Toastify__flipOut {
+  from {
+    transform: translate3d(0, var(--y), 0) perspective(400px);
+  }
+  30% {
+    transform: translate3d(0, var(--y), 0) perspective(400px) rotate3d(1, 0, 0, -20deg);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(0, var(--y), 0) perspective(400px) rotate3d(1, 0, 0, 90deg);
+    opacity: 0;
+  }
+}
+.Toastify__flip-enter {
+  animation-name: Toastify__flipIn;
+}
+
+.Toastify__flip-exit {
+  animation-name: Toastify__flipOut;
+}
+
+@keyframes Toastify__slideInRight {
+  from {
+    transform: translate3d(110%, 0, 0);
+    visibility: visible;
+  }
+  to {
+    transform: translate3d(0, var(--y), 0);
+  }
+}
+@keyframes Toastify__slideInLeft {
+  from {
+    transform: translate3d(-110%, 0, 0);
+    visibility: visible;
+  }
+  to {
+    transform: translate3d(0, var(--y), 0);
+  }
+}
+@keyframes Toastify__slideInUp {
+  from {
+    transform: translate3d(0, 110%, 0);
+    visibility: visible;
+  }
+  to {
+    transform: translate3d(0, var(--y), 0);
+  }
+}
+@keyframes Toastify__slideInDown {
+  from {
+    transform: translate3d(0, -110%, 0);
+    visibility: visible;
+  }
+  to {
+    transform: translate3d(0, var(--y), 0);
+  }
+}
+@keyframes Toastify__slideOutRight {
+  from {
+    transform: translate3d(0, var(--y), 0);
+  }
+  to {
+    visibility: hidden;
+    transform: translate3d(110%, var(--y), 0);
+  }
+}
+@keyframes Toastify__slideOutLeft {
+  from {
+    transform: translate3d(0, var(--y), 0);
+  }
+  to {
+    visibility: hidden;
+    transform: translate3d(-110%, var(--y), 0);
+  }
+}
+@keyframes Toastify__slideOutDown {
+  from {
+    transform: translate3d(0, var(--y), 0);
+  }
+  to {
+    visibility: hidden;
+    transform: translate3d(0, 500px, 0);
+  }
+}
+@keyframes Toastify__slideOutUp {
+  from {
+    transform: translate3d(0, var(--y), 0);
+  }
+  to {
+    visibility: hidden;
+    transform: translate3d(0, -500px, 0);
+  }
+}
+.Toastify__slide-enter--top-left, .Toastify__slide-enter--bottom-left {
+  animation-name: Toastify__slideInLeft;
+}
+.Toastify__slide-enter--top-right, .Toastify__slide-enter--bottom-right {
+  animation-name: Toastify__slideInRight;
+}
+.Toastify__slide-enter--top-center {
+  animation-name: Toastify__slideInDown;
+}
+.Toastify__slide-enter--bottom-center {
+  animation-name: Toastify__slideInUp;
+}
+
+.Toastify__slide-exit--top-left, .Toastify__slide-exit--bottom-left {
+  animation-name: Toastify__slideOutLeft;
+  animation-timing-function: ease-in;
+  animation-duration: 0.3s;
+}
+.Toastify__slide-exit--top-right, .Toastify__slide-exit--bottom-right {
+  animation-name: Toastify__slideOutRight;
+  animation-timing-function: ease-in;
+  animation-duration: 0.3s;
+}
+.Toastify__slide-exit--top-center {
+  animation-name: Toastify__slideOutUp;
+  animation-timing-function: ease-in;
+  animation-duration: 0.3s;
+}
+.Toastify__slide-exit--bottom-center {
+  animation-name: Toastify__slideOutDown;
+  animation-timing-function: ease-in;
+  animation-duration: 0.3s;
+}
+
+@keyframes Toastify__spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/*# sourceMappingURL=ReactToastify.css.map */</style><style>/*! 
+ * OverlayScrollbars
+ * Version: 2.10.0
+ * 
+ * Copyright (c) Rene Haas | KingSora.
+ * https://github.com/KingSora
+ * 
+ * Released under the MIT license.
+ */.os-size-observer,.os-size-observer-listener{box-sizing:border-box;direction:inherit;overflow:hidden;pointer-events:none;scroll-behavior:auto!important;visibility:hidden}.os-size-observer,.os-size-observer-listener,.os-size-observer-listener-item,.os-size-observer-listener-item-final{left:0;position:absolute;top:0;writing-mode:horizontal-tb}.os-size-observer{border:inherit;bottom:0;box-sizing:inherit;contain:strict;display:flex;flex-direction:row;flex-wrap:nowrap;left:0;margin:-133px;padding:inherit;right:0;top:0;transform:scale(.1);z-index:-1}.os-size-observer:before{box-sizing:inherit;content:"";flex:none;height:10px;padding:10px;width:10px}.os-size-observer-appear{animation:os-size-observer-appear-animation 1ms forwards}.os-size-observer-listener{border:inherit;box-sizing:border-box;flex:auto;margin:-133px;padding:inherit;position:relative;transform:scale(10)}.os-size-observer-listener.ltr{margin-left:0;margin-right:-266px}.os-size-observer-listener.rtl{margin-left:-266px;margin-right:0}.os-size-observer-listener:empty:before{content:"";height:100%;width:100%}.os-size-observer-listener:empty:before,.os-size-observer-listener>.os-size-observer-listener-item{border:inherit;box-sizing:content-box;display:block;flex:auto;padding:inherit;position:relative}.os-size-observer-listener-scroll{box-sizing:border-box;display:flex}.os-size-observer-listener-item{bottom:0;direction:ltr;flex:none;overflow:hidden;right:0}.os-size-observer-listener-item-final{transition:none}@keyframes os-size-observer-appear-animation{0%{cursor:auto}to{cursor:none}}.os-trinsic-observer{border:none;box-sizing:border-box;contain:strict;flex:none;height:0;margin:0;max-height:1px;max-width:0;overflow:hidden;padding:0;position:relative;top:calc(100% + 1px);z-index:-1}.os-trinsic-observer:not(:empty){height:calc(100% + 1px);top:-1px}.os-trinsic-observer:not(:empty)>.os-size-observer{height:1000%;min-height:1px;min-width:1px;width:1000%}[data-overlayscrollbars-initialize],[data-overlayscrollbars-viewport~=scrollbarHidden]{scrollbar-width:none!important}[data-overlayscrollbars-initialize]::-webkit-scrollbar,[data-overlayscrollbars-initialize]::-webkit-scrollbar-corner,[data-overlayscrollbars-viewport~=scrollbarHidden]::-webkit-scrollbar,[data-overlayscrollbars-viewport~=scrollbarHidden]::-webkit-scrollbar-corner{-webkit-appearance:none!important;appearance:none!important;display:none!important;height:0!important;width:0!important}[data-overlayscrollbars-initialize]:not([data-overlayscrollbars]):not(html):not(body){overflow:auto}html[data-overlayscrollbars-body]{overflow:hidden}html[data-overlayscrollbars-body],html[data-overlayscrollbars-body]>body{height:100%;margin:0;width:100%}html[data-overlayscrollbars-body]>body{margin:0;overflow:visible}[data-overlayscrollbars]{position:relative}[data-overlayscrollbars-padding],[data-overlayscrollbars~=host]{align-items:stretch!important;display:flex;flex-direction:row!important;flex-wrap:nowrap!important;scroll-behavior:auto!important}[data-overlayscrollbars-padding],[data-overlayscrollbars-viewport]:not([data-overlayscrollbars]){border:none;box-sizing:inherit;flex:auto!important;height:auto;margin:0;min-width:0;padding:0;position:relative;width:100%;z-index:0}[data-overlayscrollbars-viewport]:not([data-overlayscrollbars]){--os-vaw:0;--os-vah:0;outline:none}[data-overlayscrollbars-viewport]:not([data-overlayscrollbars]):focus{outline:none}[data-overlayscrollbars-viewport][data-overlayscrollbars-viewport~=arrange]:before{content:"";height:var(--os-vah);min-height:1px;min-width:1px;pointer-events:none;position:absolute;width:var(--os-vaw);z-index:-1}[data-overlayscrollbars-padding],[data-overlayscrollbars-viewport],[data-overlayscrollbars]{overflow:hidden!important}[data-overlayscrollbars-padding~=noClipping],[data-overlayscrollbars~=noClipping]{overflow:visible!important}[data-overlayscrollbars-viewport~=measuring]{overflow:hidden!important;scroll-behavior:auto!important;scroll-snap-type:none!important}[data-overlayscrollbars-viewport~=overflowXVisible]:not([data-overlayscrollbars-viewport~=measuring]){overflow-x:visible!important}[data-overlayscrollbars-viewport~=overflowXHidden]{overflow-x:hidden!important}[data-overlayscrollbars-viewport~=overflowXScroll]{overflow-x:scroll!important}[data-overlayscrollbars-viewport~=overflowYVisible]:not([data-overlayscrollbars-viewport~=measuring]){overflow-y:visible!important}[data-overlayscrollbars-viewport~=overflowYHidden]{overflow-y:hidden!important}[data-overlayscrollbars-viewport~=overflowYScroll]{overflow-y:scroll!important}[data-overlayscrollbars-viewport~=noContent]:not(#osFakeId){font-size:0!important;line-height:0!important}[data-overlayscrollbars-viewport~=noContent]:not(#osFakeId):after,[data-overlayscrollbars-viewport~=noContent]:not(#osFakeId):before,[data-overlayscrollbars-viewport~=noContent]:not(#osFakeId)>*{clip:rect(0,0,0,0)!important;border-width:0!important;display:none!important;height:1px!important;margin:-1px!important;overflow:hidden!important;padding:0!important;position:absolute!important;white-space:nowrap!important;width:1px!important}[data-overlayscrollbars-viewport~=scrolling]{scroll-behavior:auto!important;scroll-snap-type:none!important}[data-overlayscrollbars-content]{box-sizing:inherit}[data-overlayscrollbars-contents]:not(#osFakeId):not([data-overlayscrollbars-padding]):not([data-overlayscrollbars-viewport]):not([data-overlayscrollbars-content]){display:contents}[data-overlayscrollbars-grid],[data-overlayscrollbars-grid] [data-overlayscrollbars-padding]{display:grid;grid-template:1fr/1fr}[data-overlayscrollbars-grid]>[data-overlayscrollbars-padding],[data-overlayscrollbars-grid]>[data-overlayscrollbars-padding]>[data-overlayscrollbars-viewport],[data-overlayscrollbars-grid]>[data-overlayscrollbars-viewport]{height:auto!important;width:auto!important}@property --os-scroll-percent{syntax:"<number>";inherits:true;initial-value:0}@property --os-viewport-percent{syntax:"<number>";inherits:true;initial-value:0}.os-scrollbar{--os-viewport-percent:0;--os-scroll-percent:0;--os-scroll-direction:0;--os-scroll-percent-directional:calc(var(--os-scroll-percent) - (var(--os-scroll-percent) + (1 - var(--os-scroll-percent))*-1)*var(--os-scroll-direction));contain:size layout;contain:size layout style;opacity:0;pointer-events:none;position:absolute;transition:opacity .15s,visibility .15s,top .15s,right .15s,bottom .15s,left .15s;visibility:hidden}body>.os-scrollbar{position:fixed;z-index:99999}.os-scrollbar-transitionless{transition:none!important}.os-scrollbar-track{border:none!important;padding:0!important;position:relative}.os-scrollbar-handle{position:absolute}.os-scrollbar-handle,.os-scrollbar-track{height:100%;pointer-events:none;width:100%}.os-scrollbar.os-scrollbar-handle-interactive .os-scrollbar-handle,.os-scrollbar.os-scrollbar-track-interactive .os-scrollbar-track{pointer-events:auto;touch-action:none}.os-scrollbar-horizontal{bottom:0;left:0}.os-scrollbar-vertical{right:0;top:0}.os-scrollbar-rtl.os-scrollbar-horizontal{right:0}.os-scrollbar-rtl.os-scrollbar-vertical{left:0;right:auto}.os-scrollbar-visible{opacity:1;visibility:visible}.os-scrollbar-auto-hide.os-scrollbar-auto-hide-hidden{opacity:0;visibility:hidden}.os-scrollbar-interaction.os-scrollbar-visible{opacity:1;visibility:visible}.os-scrollbar-unusable,.os-scrollbar-unusable *,.os-scrollbar-wheel,.os-scrollbar-wheel *{pointer-events:none!important}.os-scrollbar-unusable .os-scrollbar-handle{opacity:0!important;transition:none!important}.os-scrollbar-horizontal .os-scrollbar-handle{bottom:0;left:calc(var(--os-scroll-percent-directional)*100%);transform:translateX(calc(var(--os-scroll-percent-directional)*-100%));width:calc(var(--os-viewport-percent)*100%)}.os-scrollbar-vertical .os-scrollbar-handle{height:calc(var(--os-viewport-percent)*100%);right:0;top:calc(var(--os-scroll-percent-directional)*100%);transform:translateY(calc(var(--os-scroll-percent-directional)*-100%))}@supports (container-type:size){.os-scrollbar-track{container-type:size}.os-scrollbar-horizontal .os-scrollbar-handle{left:auto;transform:translateX(calc(var(--os-scroll-percent-directional)*100cqw + var(--os-scroll-percent-directional)*-100%))}.os-scrollbar-vertical .os-scrollbar-handle{top:auto;transform:translateY(calc(var(--os-scroll-percent-directional)*100cqh + var(--os-scroll-percent-directional)*-100%))}.os-scrollbar-rtl.os-scrollbar-horizontal .os-scrollbar-handle{left:0;right:auto}}.os-scrollbar-rtl.os-scrollbar-vertical .os-scrollbar-handle{left:0;right:auto}.os-scrollbar.os-scrollbar-horizontal.os-scrollbar-cornerless,.os-scrollbar.os-scrollbar-horizontal.os-scrollbar-cornerless.os-scrollbar-rtl{left:0;right:0}.os-scrollbar.os-scrollbar-vertical.os-scrollbar-cornerless,.os-scrollbar.os-scrollbar-vertical.os-scrollbar-cornerless.os-scrollbar-rtl{bottom:0;top:0}@media print{.os-scrollbar{display:none}}.os-scrollbar{--os-size:0;--os-padding-perpendicular:0;--os-padding-axis:0;--os-track-border-radius:0;--os-track-bg:none;--os-track-bg-hover:none;--os-track-bg-active:none;--os-track-border:none;--os-track-border-hover:none;--os-track-border-active:none;--os-handle-border-radius:0;--os-handle-bg:none;--os-handle-bg-hover:none;--os-handle-bg-active:none;--os-handle-border:none;--os-handle-border-hover:none;--os-handle-border-active:none;--os-handle-min-size:33px;--os-handle-max-size:none;--os-handle-perpendicular-size:100%;--os-handle-perpendicular-size-hover:100%;--os-handle-perpendicular-size-active:100%;--os-handle-interactive-area-offset:0}.os-scrollbar-track{background:var(--os-track-bg);border:var(--os-track-border);border-radius:var(--os-track-border-radius);transition:opacity .15s,background-color .15s,border-color .15s}.os-scrollbar-track:hover{background:var(--os-track-bg-hover);border:var(--os-track-border-hover)}.os-scrollbar-track:active{background:var(--os-track-bg-active);border:var(--os-track-border-active)}.os-scrollbar-handle{background:var(--os-handle-bg);border:var(--os-handle-border);border-radius:var(--os-handle-border-radius)}.os-scrollbar-handle:hover{background:var(--os-handle-bg-hover);border:var(--os-handle-border-hover)}.os-scrollbar-handle:active{background:var(--os-handle-bg-active);border:var(--os-handle-border-active)}.os-scrollbar-handle:before,.os-scrollbar-track:before{bottom:0;content:"";display:block;left:0;position:absolute;right:0;top:0}.os-scrollbar-horizontal{height:var(--os-size);padding:var(--os-padding-perpendicular) var(--os-padding-axis);right:var(--os-size)}.os-scrollbar-horizontal.os-scrollbar-rtl{left:var(--os-size);right:0}.os-scrollbar-horizontal .os-scrollbar-track:before{bottom:calc(var(--os-padding-perpendicular)*-1);top:calc(var(--os-padding-perpendicular)*-1)}.os-scrollbar-horizontal .os-scrollbar-handle{height:var(--os-handle-perpendicular-size);max-width:var(--os-handle-max-size);min-width:var(--os-handle-min-size);transition:opacity .15s,background-color .15s,border-color .15s,height .15s}.os-scrollbar-horizontal .os-scrollbar-handle:before{bottom:calc(var(--os-padding-perpendicular)*-1);top:calc((var(--os-padding-perpendicular) + var(--os-handle-interactive-area-offset))*-1)}.os-scrollbar-horizontal:hover .os-scrollbar-handle{height:var(--os-handle-perpendicular-size-hover)}.os-scrollbar-horizontal:active .os-scrollbar-handle{height:var(--os-handle-perpendicular-size-active)}.os-scrollbar-vertical{bottom:var(--os-size);padding:var(--os-padding-axis) var(--os-padding-perpendicular);width:var(--os-size)}.os-scrollbar-vertical .os-scrollbar-track:before{left:calc(var(--os-padding-perpendicular)*-1);right:calc(var(--os-padding-perpendicular)*-1)}.os-scrollbar-vertical .os-scrollbar-handle{max-height:var(--os-handle-max-size);min-height:var(--os-handle-min-size);transition:opacity .15s,background-color .15s,border-color .15s,width .15s;width:var(--os-handle-perpendicular-size)}.os-scrollbar-vertical .os-scrollbar-handle:before{left:calc((var(--os-padding-perpendicular) + var(--os-handle-interactive-area-offset))*-1);right:calc(var(--os-padding-perpendicular)*-1)}.os-scrollbar-vertical.os-scrollbar-rtl .os-scrollbar-handle:before{left:calc(var(--os-padding-perpendicular)*-1);right:calc((var(--os-padding-perpendicular) + var(--os-handle-interactive-area-offset))*-1)}.os-scrollbar-vertical:hover .os-scrollbar-handle{width:var(--os-handle-perpendicular-size-hover)}.os-scrollbar-vertical:active .os-scrollbar-handle{width:var(--os-handle-perpendicular-size-active)}.os-theme-none.os-scrollbar,[data-overlayscrollbars-viewport~=measuring]>.os-scrollbar{display:none!important}.os-theme-dark,.os-theme-light{--os-size:10px;--os-padding-perpendicular:2px;--os-padding-axis:2px;--os-track-border-radius:10px;--os-handle-interactive-area-offset:4px;--os-handle-border-radius:10px;box-sizing:border-box}.os-theme-dark{--os-handle-bg:rgba(0,0,0,.44);--os-handle-bg-hover:rgba(0,0,0,.55);--os-handle-bg-active:rgba(0,0,0,.66)}.os-theme-light{--os-handle-bg:hsla(0,0%,100%,.44);--os-handle-bg-hover:hsla(0,0%,100%,.55);--os-handle-bg-active:hsla(0,0%,100%,.66)}</style><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 - 안코 마이 | 뉴토끼</title><meta name="description" content="전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 (안코 마이)"><meta name="application-name" content="뉴토끼"><meta name="author" content="뉴토끼"><meta name="keywords" content="전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다,안코 마이"><meta name="robots" content="index, follow"><link rel="canonical" href="https://sbxh1.com/manhwa/u-moznd3wf-cxxd"><meta property="og:title" content="전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 - 안코 마이 | 뉴토끼"><meta property="og:description" content="전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 (안코 마이)"><meta property="og:url" content="https://sbxh1.com/manhwa/u-moznd3wf-cxxd"><meta property="og:site_name" content="뉴토끼"><meta property="og:locale" content="ko_KR"><meta property="og:image" content="https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 - 안코 마이"><meta property="og:type" content="book"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 - 안코 마이 | 뉴토끼"><meta name="twitter:description" content="전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 (안코 마이)"><meta name="twitter:image" content="https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg"><link rel="shortcut icon" href="/favicon.ico"><link rel="icon" href="/favicon.ico?603d046c9a6fdfbb" type="image/x-icon" sizes="16x16"><link rel="icon" href="/favicon.ico"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon-16x16.png" sizes="16x16" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" type="image/png"><meta name="next-size-adjust" content=""><script type="text/javascript">(function(){var s=document.createElement('script');s.src="/init/theme.js";s.async=false;document.head.appendChild(s);})();</script><script type="text/javascript">(function(){var s=document.createElement('script');s.src="/init/fp.js";s.async=false;document.head.appendChild(s);})();</script><script type="text/javascript">(function(){var s=document.createElement('script');s.src="/init/pid.js";s.async=false;document.head.appendChild(s);})();</script><script type="text/javascript">(function(){var s=document.createElement('script');s.src="/init/block.js";s.async=false;document.head.appendChild(s);})();</script></head><body><script type="application/ld+json">{"@context":"https://schema.org","@type":"Book","name":"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다","author":{"@type":"Person","name":"안코 마이"},"image":"https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg","url":"https://sbxh1.com/manhwa/u-moznd3wf-cxxd","bookFormat":"https://schema.org/EBook","inLanguage":"ko","genre":[],"numberOfPages":1}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"뉴토끼","item":"https://sbxh1.com/"},{"@type":"ListItem","position":2,"name":"만화","item":"https://sbxh1.com/manhwa"},{"@type":"ListItem","position":3,"name":"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다","item":"https://sbxh1.com/manhwa/u-moznd3wf-cxxd"}]}</script><script type="text/javascript">
+(function(){
+  function modal(){ return document.getElementById('auth-modal'); }
+  function open(tab){
+    var m = modal(); if (!m) return;
+    setTab(tab || 'login');
+    if (typeof m.showModal === 'function') { try { m.showModal(); } catch(_) { m.setAttribute('open',''); } }
+    else m.setAttribute('open','');
+  }
+  function close(){
+    var m = modal(); if (!m) return;
+    if (typeof m.close === 'function') m.close();
+    else m.removeAttribute('open');
+  }
+  function setTab(name){
+    var m = modal(); if (!m) return;
+    m.querySelectorAll('[data-auth-tab]').forEach(function(t){
+      var on = t.getAttribute('data-auth-tab') === name;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    m.querySelectorAll('[data-auth-panel]').forEach(function(p){
+      p.hidden = p.getAttribute('data-auth-panel') !== name;
+    });
+  }
+  // URL ?auth_error=... 처리 — 페이지 첫 진입 시 한 번만
+  if (!window.__authErrChecked) {
+    window.__authErrChecked = true;
+    try {
+      var u = new URL(location.href);
+      var err = u.searchParams.get('auth_error');
+      if (err) {
+        var initTab = (location.hash === '#signup') ? 'signup' : 'login';
+        setTimeout(function(){
+          open(initTab);
+          var m = modal();
+          var panel = m && m.querySelector('[data-auth-panel="' + initTab + '"]');
+          if (panel) {
+            var box = document.createElement('div');
+            box.className = 'auth-error';
+            box.textContent = err;
+            panel.insertBefore(box, panel.firstChild);
+          }
+        }, 50);
+        u.searchParams.delete('auth_error');
+        u.hash = '';
+        history.replaceState(null, '', u.pathname + (u.search || ''));
+      }
+    } catch(_) {}
+  }
+  // 이메일 인증 핸들러 — signup 폼 안의 send/verify 버튼 + 이메일 변경 감지
+  if (!window.__emverifBound) {
+    window.__emverifBound = true;
+    function emForm(){ return document.querySelector('[data-em-form]'); }
+    function emEl(sel){ var f = emForm(); return f ? f.querySelector(sel) : null; }
+    function emStatus(text, kind){
+      var s = emEl('[data-em-status]'); if (!s) return;
+      s.textContent = text || '';
+      s.className = 'auth-status' + (kind ? ' is-' + kind : '');
+    }
+    function emReset(){
+      var code = emEl('[data-em-code]');
+      if (code) { code.value = ''; code.disabled = true; code.placeholder = '먼저 인증코드 받기를 눌러주세요'; }
+      var verify = emEl('[data-em-verify]'); if (verify) verify.disabled = true;
+      var submit = emEl('[data-em-submit]'); if (submit) submit.disabled = true;
+      emStatus('', '');
+    }
+    async function emPost(url, body){
+      try {
+        var res = await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'accept': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        var data = null;
+        try { data = await res.json(); } catch(_) {}
+        return { ok: res.ok, status: res.status, data: data || {} };
+      } catch (_) {
+        return { ok: false, status: 0, data: { error: '네트워크 오류' } };
+      }
+    }
+    document.addEventListener('click', async function(e){
+      var sendBtn = e.target.closest && e.target.closest('[data-em-send]');
+      if (sendBtn) {
+        e.preventDefault();
+        var emailEl = emEl('[data-em-input]');
+        var email = emailEl ? String(emailEl.value || '').trim().toLowerCase() : '';
+        if (!email) { emStatus('이메일을 입력해주세요', 'err'); return; }
+        if (!/^[A-Za-z0-9._%+\-]+@naver\.com$/.test(email)) {
+          emStatus('네이버(@naver.com) 이메일만 사용할 수 있습니다', 'err');
+          return;
+        }
+        sendBtn.disabled = true;
+        emStatus('전송 중...', '');
+        var r = await emPost('/api/auth/send-email-code', { email: email });
+        if (r.ok && r.data.ok) {
+          var codeIn = emEl('[data-em-code]');
+          if (codeIn) { codeIn.disabled = false; codeIn.placeholder = '6자리 숫자'; codeIn.focus(); }
+          var verifyB = emEl('[data-em-verify]'); if (verifyB) verifyB.disabled = false;
+          emStatus('인증 코드를 전송했습니다 (10분 안에 입력)', 'ok');
+          var sec = 60;
+          var orig = sendBtn.textContent;
+          var tick = function(){
+            if (sec <= 0) { sendBtn.disabled = false; sendBtn.textContent = orig; return; }
+            sendBtn.textContent = '재전송 (' + sec + ')';
+            sec -= 1;
+            setTimeout(tick, 1000);
+          };
+          tick();
+        } else {
+          sendBtn.disabled = false;
+          emStatus((r.data && r.data.error) || '전송 실패', 'err');
+        }
+        return;
+      }
+      // 닉네임 중복확인 버튼
+      var nickBtn = e.target.closest && e.target.closest('[data-nick-check]');
+      if (nickBtn) {
+        e.preventDefault();
+        var nickEl = emEl('[data-nick-input]');
+        var statusEl = emEl('[data-nick-status]');
+        var nickname = nickEl ? String(nickEl.value || '').trim() : '';
+        var setNickStatus = function(text, kind){
+          if (!statusEl) return;
+          statusEl.textContent = text || '';
+          statusEl.className = 'auth-status' + (kind ? ' is-' + kind : '');
+        };
+        if (!nickname) { setNickStatus('닉네임을 입력하세요', 'err'); return; }
+        nickBtn.disabled = true;
+        setNickStatus('확인 중...', '');
+        var nr = await emPost('/api/auth/check-nickname', { nickname: nickname });
+        nickBtn.disabled = false;
+        if (nr.ok && nr.data && nr.data.ok) {
+          if (nr.data.available) {
+            setNickStatus('✓ 사용 가능한 닉네임입니다', 'ok');
+          } else {
+            setNickStatus('이미 사용 중인 닉네임입니다', 'err');
+          }
+        } else {
+          setNickStatus((nr.data && nr.data.error) || '확인 실패', 'err');
+        }
+        return;
+      }
+      var verifyBtn = e.target.closest && e.target.closest('[data-em-verify]');
+      if (verifyBtn) {
+        e.preventDefault();
+        var emailEl2 = emEl('[data-em-input]');
+        var codeEl = emEl('[data-em-code]');
+        var email2 = emailEl2 ? String(emailEl2.value || '').trim() : '';
+        var code = String((codeEl && codeEl.value) || '')
+          .replace(/[０-９]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); })
+          .replace(/\D/g, '');
+        if (codeEl) codeEl.value = code;
+        if (!code) { emStatus('인증코드를 입력하세요', 'err'); return; }
+        verifyBtn.disabled = true;
+        emStatus('확인 중...', '');
+        var r2 = await emPost('/api/auth/verify-email-code', { email: email2, code: code });
+        if (r2.ok && r2.data.ok) {
+          emStatus('✓ 인증완료', 'ok');
+          if (codeEl) codeEl.disabled = true;
+          var emEl2 = emEl('[data-em-input]'); if (emEl2) emEl2.readOnly = true;
+          var submit = emEl('[data-em-submit]'); if (submit) submit.disabled = false;
+        } else {
+          verifyBtn.disabled = false;
+          emStatus((r2.data && r2.data.error) || '확인 실패', 'err');
+        }
+        return;
+      }
+    });
+    // 인증코드칸 — 키 입력 단계에서 비숫자 차단
+    document.addEventListener('keydown', function(e){
+      var el = e.target;
+      if (!el || !el.matches || !el.matches('[data-em-code]')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key && e.key.length === 1 && !/^\d$/.test(e.key)) {
+        e.preventDefault();
+      }
+    });
+    // paste / IME / 전각 숫자 등 — 사후 정리
+    document.addEventListener('input', function(e){
+      var el = e.target;
+      if (!el || !el.matches) return;
+      if (el.matches('[data-em-code]')) {
+        var v = String(el.value || '')
+          .replace(/[０-９]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); })
+          .replace(/\D/g, '')
+          .slice(0, 6);
+        if (v !== el.value) el.value = v;
+        return;
+      }
+      if (el.matches('[data-em-input]')) {
+        var emailEl3 = emEl('[data-em-input]');
+        if (emailEl3 && emailEl3.readOnly) {
+          emailEl3.readOnly = false;
+          emReset();
+        }
+      }
+    });
+  }
+  // 글로벌 클릭 핸들러 한 번만 등록
+  if (window.__authBound) return;
+  window.__authBound = true;
+  document.addEventListener('click', function(e){
+    var t = e.target.closest && e.target.closest('[data-auth-open]');
+    if (t) {
+      e.preventDefault();
+      open(t.getAttribute('data-auth-open'));
+      return;
+    }
+    if (e.target.closest && e.target.closest('[data-auth-close]')) {
+      close();
+      return;
+    }
+    var tab = e.target.closest && e.target.closest('[data-auth-tab]');
+    var m = modal();
+    if (tab && m && m.contains(tab)) {
+      setTab(tab.getAttribute('data-auth-tab'));
+      return;
+    }
+    if (m && e.target === m) close();
+  });
+
+  // PIN 입력 — 숫자만 (회원가입 폼의 pin / pinConfirm input). 키보드/붙여넣기/IME 입력 모두 필터.
+  document.addEventListener('input', function(e){
+    var t = e.target;
+    if (!t || !t.matches || !t.matches('[data-pin-input]')) return;
+    var cleaned = String(t.value || '').replace(/\D+/g, '').slice(0, 4);
+    if (t.value !== cleaned) t.value = cleaned;
+  }, true);
+  document.addEventListener('keypress', function(e){
+    var t = e.target;
+    if (!t || !t.matches || !t.matches('[data-pin-input]')) return;
+    if (e.key.length === 1 && !/^\d$/.test(e.key)) e.preventDefault();
+  }, true);
+
+  // ─── 로그인 fetch 화 + PIN 모달 흐름 ───
+  var pendingToken = null;
+  var pendingNext = null;    // "pin-verify" | "pin-setup"
+  var pinBuffer = "";
+  var pinLength = 4;         // 서버 응답의 pinLength 로 동적 설정 (기존 5/6자리 사용자 호환)
+  var setupFirst = null;     // setup 흐름의 1차 PIN
+  var setupStep = "first";   // "first" | "confirm"
+
+  function pinPanel(){ var m = modal(); return m ? m.querySelector('[data-auth-panel="pin"]') : null; }
+  function setPinError(msg){
+    var p = pinPanel(); if (!p) return;
+    var el = p.querySelector('[data-pin-error]');
+    if (el) el.textContent = msg || "";
+  }
+  function setPinTitle(t, d){
+    var p = pinPanel(); if (!p) return;
+    var tt = p.querySelector('[data-pin-title]');
+    var dd = p.querySelector('[data-pin-desc]');
+    if (tt) tt.textContent = t;
+    if (dd) dd.textContent = d;
+  }
+  function renderDots(){
+    var p = pinPanel(); if (!p) return;
+    var holder = p.querySelector('[data-pin-dots]');
+    if (!holder) return;
+    // 기존 dots 모두 제거 후 pinLength 만큼 새로 생성
+    while (holder.firstChild) holder.removeChild(holder.firstChild);
+    for (var i = 0; i < pinLength; i++) {
+      var dot = document.createElement('span');
+      dot.setAttribute('data-pin-dot', '');
+      dot.setAttribute('data-idx', String(i));
+      dot.style.cssText = 'display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--brand, #e63946);background:' + (i < pinBuffer.length ? 'var(--brand, #e63946)' : 'transparent');
+      holder.appendChild(dot);
+    }
+  }
+  function shuffleDigits(){
+    var arr = [0,1,2,3,4,5,6,7,8,9];
+    for (var i = arr.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+  function renderKeys(){
+    var p = pinPanel(); if (!p) return;
+    var digits = shuffleDigits();
+    // 12 슬롯: [0..8] = digits[0..8], [9] = clear, [10] = digits[9], [11] = back
+    p.querySelectorAll('[data-pin-key]').forEach(function(btn){
+      var slot = parseInt(btn.getAttribute('data-slot'), 10);
+      if (slot === 9) { btn.textContent = '전체삭제'; btn.setAttribute('data-action', 'clear'); btn.style.color = 'var(--text-muted, #888)'; btn.style.background = 'var(--surface-2, #f7f7fa)'; }
+      else if (slot === 11) { btn.textContent = '←'; btn.setAttribute('data-action', 'back'); btn.style.color = 'var(--text-muted, #888)'; btn.style.background = 'var(--surface-2, #f7f7fa)'; }
+      else {
+        var idx = slot === 10 ? 9 : slot; // slot 10 → digits[9]
+        var d = digits[idx];
+        btn.textContent = String(d);
+        btn.setAttribute('data-digit', String(d));
+        btn.removeAttribute('data-action');
+        btn.style.color = 'inherit';
+        btn.style.background = 'var(--panel, #fff)';
+      }
+    });
+  }
+  function resetPinUi(){
+    pinBuffer = "";
+    setPinError("");
+    renderDots();
+    renderKeys();
+  }
+  function showPinPanel(next, len){
+    pendingNext = next;
+    pinLength = (len === 4 || len === 5 || len === 6) ? len : 4;
+    setupFirst = null;
+    setupStep = "first";
+    if (next === "pin-setup") {
+      pinLength = 4; // 신규 등록은 4자리 강제
+      setPinTitle("🔐 2차 비밀번호 등록", "처음 로그인이시네요. PIN 4자리를 등록해주세요. 연속된 숫자(1234, 9876) / 같은 숫자 반복(1111)은 사용 불가.");
+    } else {
+      setPinTitle("🔒 2차 비밀번호 입력", "키패드로 PIN(" + pinLength + "자리) 을 입력해주세요.");
+    }
+    resetPinUi();
+    setTab("pin");
+  }
+
+  async function submitVerify(pin){
+    setPinError("");
+    try {
+      var res = await fetch("/api/auth/login-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pendingToken: pendingToken, pin: pin }),
+      });
+      var data = await res.json().catch(function(){ return null; });
+      if (!res.ok || !data || !data.ok) {
+        setPinError((data && data.error) || "PIN 오류");
+        resetPinUi();
+        return;
+      }
+      window.location.reload();
+    } catch (e) {
+      setPinError("네트워크 오류");
+      resetPinUi();
+    }
+  }
+  async function submitSetup(first, second){
+    setPinError("");
+    try {
+      var res = await fetch("/api/auth/setup-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pendingToken: pendingToken, pin: first, pinConfirm: second }),
+      });
+      var data = await res.json().catch(function(){ return null; });
+      if (!res.ok || !data || !data.ok) {
+        setPinError((data && data.error) || "등록 실패");
+        setupFirst = null;
+        setupStep = "first";
+        setPinTitle("🔐 2차 비밀번호 등록", "다시 입력해주세요.");
+        resetPinUi();
+        return;
+      }
+      window.location.reload();
+    } catch (e) {
+      setPinError("네트워크 오류");
+      resetPinUi();
+    }
+  }
+
+  function onPinComplete(pin){
+    if (pendingNext === "pin-verify") {
+      submitVerify(pin);
+    } else if (pendingNext === "pin-setup") {
+      if (setupStep === "first") {
+        setupFirst = pin;
+        setupStep = "confirm";
+        setPinTitle("🔐 2차 비밀번호 등록", "다시 한 번 입력해 확인해주세요");
+        pinBuffer = "";
+        renderDots();
+        renderKeys();
+      } else {
+        submitSetup(setupFirst, pin);
+      }
+    }
+  }
+
+  document.addEventListener('click', function(e){
+    var btn = e.target && e.target.closest && e.target.closest('[data-pin-key]');
+    if (!btn) return;
+    var act = btn.getAttribute('data-action');
+    if (act === 'clear') {
+      pinBuffer = "";
+      renderDots();
+      return;
+    }
+    if (act === 'back') {
+      pinBuffer = pinBuffer.slice(0, -1);
+      renderDots();
+      return;
+    }
+    var d = btn.getAttribute('data-digit');
+    if (d == null) return;
+    if (pinBuffer.length >= pinLength) return;
+    pinBuffer += d;
+    renderDots();
+    if (pinBuffer.length === pinLength) {
+      // 자동 제출 — 사용자별 PIN 길이에 도달하면 호출.
+      setTimeout(function(){ onPinComplete(pinBuffer); }, 80);
+    }
+  });
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-pin-back-to-login]');
+    if (!b) return;
+    pendingToken = null;
+    setTab('login');
+  });
+
+  // 로그인 form intercept — submit 시 fetch 로 처리. 비번 OK + next=pin-* 이면 PIN 패널 표시.
+  document.addEventListener('submit', function(e){
+    var form = e.target && e.target.closest && e.target.closest('[data-auth-panel="login"] form');
+    if (!form) return;
+    e.preventDefault();
+    var fd = new FormData(form);
+    var body = {};
+    fd.forEach(function(v, k){ body[k] = String(v); });
+    fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(body),
+    }).then(function(r){ return r.json().then(function(j){ return { status: r.status, body: j }; }); })
+      .then(function(res){
+        if (res.body && res.body.ok && res.body.next && res.body.pendingToken) {
+          pendingToken = res.body.pendingToken;
+          showPinPanel(res.body.next, res.body.pinLength);
+          return;
+        }
+        // 에러
+        var msg = (res.body && res.body.error) || "로그인 실패";
+        alert(msg);
+      }).catch(function(){ alert("네트워크 오류"); });
+  });
+})();
+        </script><script src="/b1778977398850/_next/static/chunks/webpack-4e4c14d05fdf2b2d.js" id="_R_" async=""></script><script>(self.__next_f=self.__next_f||[]).push([0])</script><script>self.__next_f.push([1,"1:\"$Sreact.fragment\"\n3:I[57121,[],\"\"]\n4:I[74581,[],\"\"]\n6:I[90484,[],\"OutletBoundary\"]\n7:\"$Sreact.suspense\"\na:I[90484,[],\"ViewportBoundary\"]\nc:I[90484,[],\"MetadataBoundary\"]\ne:I[54690,[\"4219\",\"static/chunks/app/global-error-3ce6c412b70871b9.js\"],\"default\"]\n10:I[42593,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"7177\",\"static/chunks/app/layout-290c4770ac09fd85.js\"],\"\"]\n11:I[60830,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"ClientPrefetchProvider\"]\n12:I[12534,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"7177\",\"static/chunks/app/layout-290c4770ac09fd85.js\"],\"BuildIdGuard\"]\n13:I[87460,[\"8039\",\"static/chunks/app/error-d0e534068469578a.js\"],\"default\"]\n14:I[60830,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"AdminOnly\"]\n15:I[93734,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"7177\",\"static/chunks/app/layout-290c4770ac09fd85.js\"],\"AdminBrowserDisguise\"]\n16:I[79762,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"7177\",\"static/chunks/app/layout-290c4770ac09fd85.js\"],\"PointsHistoryModal\"]\n17:I[55546,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"7177\",\"static/chunks/app/layout-290c4770ac09fd85.js\"],\"BlockListModal\"]\n18:I[60830,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"PointsGuideHost\"]\n19:I[1721,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"7177\",\"static/chunks/app/layout-290c4770ac09fd85.js\"],\"BlockCheck\"]\n1a:I[86521,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"7177\",\"static/chunks/app/layout-290c4770ac09fd85.js\"],\"GlobalScrollNav\"]\n1b:I[60830,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"DevToolsBlockerGate\"]\n1c:I[12856,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"7177\",\"static/chunks/app/layout-290c4770ac09fd85.js\"],\"DevToolsBlocker\"]\n1d:I[83205,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"7177\",\"static/chunks/app/layout-290c4770ac09fd85.js\"],\"VisitBeacon\"]\n:HL[\"/b1778977398850/_next/static/media/885f624c3dc18cbe-s.p.woff2\",\"font\",{\"crossOrigin\":\"\",\"type\":\"font/woff2\"}]\n:HL[\"/b1778977398850/_next/static/media/d2c1ffb734f61872-s.p.woff2\",\"font\",{\"crossOrigin\":\"\",\"type\":\"font/woff2\"}]\n:HL[\"/b1778977398850/_next/static/css/7f73ec8466659b70.css\",\"style\"]\n:HL[\"/b1778977398850/_next/static/css/db92ae5bbb84bb0b.css\",\"style\"]\n:HL[\"/b1778977398850/_next/static/css/1c6d44d9429ec320.css\",\"style\"]\n"])</script><script>self.__next_f.push([1,"0:{\"P\":null,\"c\":[\"\",\"manhwa\",\"u-moznd3wf-cxxd\"],\"q\":\"\",\"i\":false,\"f\":[[[\"\",{\"children\":[\"manhwa\",{\"children\":[[\"sourceWorkId\",\"u-moznd3wf-cxxd\",\"d\",null],{\"children\":[\"__PAGE__\",{}]}]}]},\"$undefined\",\"$undefined\",16],[[\"$\",\"$1\",\"c\",{\"children\":[[[\"$\",\"link\",\"0\",{\"rel\":\"stylesheet\",\"href\":\"/b1778977398850/_next/static/css/7f73ec8466659b70.css\",\"precedence\":\"next\",\"crossOrigin\":\"$undefined\",\"nonce\":\"$undefined\"}],[\"$\",\"link\",\"1\",{\"rel\":\"stylesheet\",\"href\":\"/b1778977398850/_next/static/css/db92ae5bbb84bb0b.css\",\"precedence\":\"next\",\"crossOrigin\":\"$undefined\",\"nonce\":\"$undefined\"}],[\"$\",\"link\",\"2\",{\"rel\":\"stylesheet\",\"href\":\"/b1778977398850/_next/static/css/1c6d44d9429ec320.css\",\"precedence\":\"next\",\"crossOrigin\":\"$undefined\",\"nonce\":\"$undefined\"}]],\"$L2\"]}],{\"children\":[[\"$\",\"$1\",\"c\",{\"children\":[null,[\"$\",\"$L3\",null,{\"parallelRouterKey\":\"children\",\"error\":\"$undefined\",\"errorStyles\":\"$undefined\",\"errorScripts\":\"$undefined\",\"template\":[\"$\",\"$L4\",null,{}],\"templateStyles\":\"$undefined\",\"templateScripts\":\"$undefined\",\"notFound\":\"$undefined\",\"forbidden\":\"$undefined\",\"unauthorized\":\"$undefined\"}]]}],{\"children\":[[\"$\",\"$1\",\"c\",{\"children\":[null,[\"$\",\"$L3\",null,{\"parallelRouterKey\":\"children\",\"error\":\"$undefined\",\"errorStyles\":\"$undefined\",\"errorScripts\":\"$undefined\",\"template\":[\"$\",\"$L4\",null,{}],\"templateStyles\":\"$undefined\",\"templateScripts\":\"$undefined\",\"notFound\":\"$undefined\",\"forbidden\":\"$undefined\",\"unauthorized\":\"$undefined\"}]]}],{\"children\":[[\"$\",\"$1\",\"c\",{\"children\":[\"$L5\",null,[\"$\",\"$L6\",null,{\"children\":[\"$\",\"$7\",null,{\"name\":\"Next.MetadataOutlet\",\"children\":\"$@8\"}]}]]}],{},null,false,null]},null,false,\"$@9\"]},null,false,\"$@9\"]},null,false,null],[\"$\",\"$1\",\"h\",{\"children\":[null,[\"$\",\"$La\",null,{\"children\":\"$Lb\"}],[\"$\",\"div\",null,{\"hidden\":true,\"children\":[\"$\",\"$Lc\",null,{\"children\":[\"$\",\"$7\",null,{\"name\":\"Next.Metadata\",\"children\":\"$Ld\"}]}]}],[\"$\",\"meta\",null,{\"name\":\"next-size-adjust\",\"content\":\"\"}]]}],false]],\"m\":\"$undefined\",\"G\":[\"$e\",[]],\"S\":false,\"h\":null,\"s\":\"$undefined\",\"l\":\"$undefined\",\"p\":\"$undefined\",\"d\":\"$undefined\",\"b\":\"b1778977398850\"}\n"])</script><script>self.__next_f.push([1,"f:[]\n9:\"$Wf\"\n"])</script><script>self.__next_f.push([1,"2:[\"$\",\"html\",null,{\"lang\":\"ko\",\"data-theme\":\"light\",\"suppressHydrationWarning\":true,\"className\":\"__variable_71dfc3 __variable_ac16a5\",\"children\":[[\"$\",\"head\",null,{\"children\":[[\"$\",\"script\",null,{\"type\":\"text/javascript\",\"suppressHydrationWarning\":true,\"dangerouslySetInnerHTML\":{\"__html\":\"(function(){var s=document.createElement('script');s.src=\\\"/init/theme.js\\\";s.async=false;document.head.appendChild(s);})();\"}}],[\"$\",\"script\",null,{\"type\":\"text/javascript\",\"suppressHydrationWarning\":true,\"dangerouslySetInnerHTML\":{\"__html\":\"(function(){var s=document.createElement('script');s.src=\\\"/init/fp.js\\\";s.async=false;document.head.appendChild(s);})();\"}}],[\"$\",\"script\",null,{\"type\":\"text/javascript\",\"suppressHydrationWarning\":true,\"dangerouslySetInnerHTML\":{\"__html\":\"(function(){var s=document.createElement('script');s.src=\\\"/init/pid.js\\\";s.async=false;document.head.appendChild(s);})();\"}}],[\"$\",\"script\",null,{\"type\":\"text/javascript\",\"suppressHydrationWarning\":true,\"dangerouslySetInnerHTML\":{\"__html\":\"(function(){var s=document.createElement('script');s.src=\\\"/init/block.js\\\";s.async=false;document.head.appendChild(s);})();\"}}]]}],[\"$\",\"body\",null,{\"suppressHydrationWarning\":true,\"children\":[[\"$\",\"$L10\",null,{\"src\":\"https://whoas.xyz/live/track.js\",\"strategy\":\"afterInteractive\"}],[\"$\",\"$L11\",null,{\"children\":[[\"$\",\"$L12\",null,{}],[\"$\",\"$L3\",null,{\"parallelRouterKey\":\"children\",\"error\":\"$13\",\"errorStyles\":[],\"errorScripts\":[],\"template\":[\"$\",\"$L4\",null,{}],\"templateStyles\":\"$undefined\",\"templateScripts\":\"$undefined\",\"notFound\":[[[\"$\",\"title\",null,{\"children\":\"404: This page could not be found.\"}],[\"$\",\"div\",null,{\"style\":{\"fontFamily\":\"system-ui,\\\"Segoe UI\\\",Roboto,Helvetica,Arial,sans-serif,\\\"Apple Color Emoji\\\",\\\"Segoe UI Emoji\\\"\",\"height\":\"100vh\",\"textAlign\":\"center\",\"display\":\"flex\",\"flexDirection\":\"column\",\"alignItems\":\"center\",\"justifyContent\":\"center\"},\"children\":[\"$\",\"div\",null,{\"children\":[[\"$\",\"style\",null,{\"dangerouslySetInnerHTML\":{\"__html\":\"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}\"}}],[\"$\",\"h1\",null,{\"className\":\"next-error-h1\",\"style\":{\"display\":\"inline-block\",\"margin\":\"0 20px 0 0\",\"padding\":\"0 23px 0 0\",\"fontSize\":24,\"fontWeight\":500,\"verticalAlign\":\"top\",\"lineHeight\":\"49px\"},\"children\":404}],[\"$\",\"div\",null,{\"style\":{\"display\":\"inline-block\"},\"children\":[\"$\",\"h2\",null,{\"style\":{\"fontSize\":14,\"fontWeight\":400,\"lineHeight\":\"49px\",\"margin\":0},\"children\":\"This page could not be found.\"}]}]]}]}]],[]],\"forbidden\":\"$undefined\",\"unauthorized\":\"$undefined\"}],[\"$\",\"$L14\",null,{\"children\":[\"$\",\"$L15\",null,{}]}],[\"$\",\"$L16\",null,{}],[\"$\",\"$L17\",null,{}],[\"$\",\"$L18\",null,{}],[\"$\",\"$L19\",null,{}],[\"$\",\"$L1a\",null,{}],[\"$\",\"$L1b\",null,{\"children\":[\"$\",\"$L1c\",null,{}]}],[\"$\",\"$7\",null,{\"fallback\":null,\"children\":[\"$\",\"$L1d\",null,{}]}]]}]]}]]}]\n"])</script><script>self.__next_f.push([1,"b:[[\"$\",\"meta\",\"0\",{\"charSet\":\"utf-8\"}],[\"$\",\"meta\",\"1\",{\"name\":\"viewport\",\"content\":\"width=device-width, initial-scale=1, viewport-fit=cover\"}]]\n"])</script><script>self.__next_f.push([1,"1e:I[86869,[],\"IconMark\"]\n8:null\n"])</script><script>self.__next_f.push([1,"d:[[\"$\",\"title\",\"0\",{\"children\":\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 - 안코 마이 | 뉴토끼\"}],[\"$\",\"meta\",\"1\",{\"name\":\"description\",\"content\":\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 (안코 마이)\"}],[\"$\",\"meta\",\"2\",{\"name\":\"application-name\",\"content\":\"뉴토끼\"}],[\"$\",\"meta\",\"3\",{\"name\":\"author\",\"content\":\"뉴토끼\"}],[\"$\",\"meta\",\"4\",{\"name\":\"keywords\",\"content\":\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다,안코 마이\"}],[\"$\",\"meta\",\"5\",{\"name\":\"robots\",\"content\":\"index, follow\"}],[\"$\",\"link\",\"6\",{\"rel\":\"canonical\",\"href\":\"https://sbxh1.com/manhwa/u-moznd3wf-cxxd\"}],[\"$\",\"meta\",\"7\",{\"property\":\"og:title\",\"content\":\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 - 안코 마이 | 뉴토끼\"}],[\"$\",\"meta\",\"8\",{\"property\":\"og:description\",\"content\":\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 (안코 마이)\"}],[\"$\",\"meta\",\"9\",{\"property\":\"og:url\",\"content\":\"https://sbxh1.com/manhwa/u-moznd3wf-cxxd\"}],[\"$\",\"meta\",\"10\",{\"property\":\"og:site_name\",\"content\":\"뉴토끼\"}],[\"$\",\"meta\",\"11\",{\"property\":\"og:locale\",\"content\":\"ko_KR\"}],[\"$\",\"meta\",\"12\",{\"property\":\"og:image\",\"content\":\"https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg\"}],[\"$\",\"meta\",\"13\",{\"property\":\"og:image:width\",\"content\":\"1200\"}],[\"$\",\"meta\",\"14\",{\"property\":\"og:image:height\",\"content\":\"630\"}],[\"$\",\"meta\",\"15\",{\"property\":\"og:image:alt\",\"content\":\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 - 안코 마이\"}],[\"$\",\"meta\",\"16\",{\"property\":\"og:type\",\"content\":\"book\"}],[\"$\",\"meta\",\"17\",{\"name\":\"twitter:card\",\"content\":\"summary_large_image\"}],[\"$\",\"meta\",\"18\",{\"name\":\"twitter:title\",\"content\":\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 - 안코 마이 | 뉴토끼\"}],[\"$\",\"meta\",\"19\",{\"name\":\"twitter:description\",\"content\":\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다 (안코 마이)\"}],[\"$\",\"meta\",\"20\",{\"name\":\"twitter:image\",\"content\":\"https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg\"}],[\"$\",\"link\",\"21\",{\"rel\":\"shortcut icon\",\"href\":\"/favicon.ico\"}],[\"$\",\"link\",\"22\",{\"rel\":\"icon\",\"href\":\"/favicon.ico?603d046c9a6fdfbb\",\"type\":\"image/x-icon\",\"sizes\":\"16x16\"}],[\"$\",\"link\",\"23\",{\"rel\":\"icon\",\"href\":\"/favicon.ico\"}],[\"$\",\"link\",\"24\",{\"rel\":\"icon\",\"href\":\"/favicon-32x32.png\",\"sizes\":\"32x32\",\"type\":\"image/png\"}],[\"$\",\"link\",\"25\",{\"rel\":\"icon\",\"href\":\"/favicon-16x16.png\",\"sizes\":\"16x16\",\"type\":\"image/png\"}],[\"$\",\"link\",\"26\",{\"rel\":\"apple-touch-icon\",\"href\":\"/apple-touch-icon.png\",\"sizes\":\"180x180\",\"type\":\"image/png\"}],[\"$\",\"$L1e\",\"27\",{}]]\n"])</script><script>self.__next_f.push([1,"22:I[27643,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"FavoriteButton\"]\n26:I[10447,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"ManhwaManageBar\"]\n2b:I[94158,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"EpisodeList\"]\n2c:I[75295,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"BannerRow\"]\n:HL[\"https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg\",\"image\"]\n"])</script><script>self.__next_f.push([1,"5:[[\"$\",\"script\",null,{\"type\":\"application/ld+json\",\"dangerouslySetInnerHTML\":{\"__html\":\"{\\\"@context\\\":\\\"https://schema.org\\\",\\\"@type\\\":\\\"Book\\\",\\\"name\\\":\\\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다\\\",\\\"author\\\":{\\\"@type\\\":\\\"Person\\\",\\\"name\\\":\\\"안코 마이\\\"},\\\"image\\\":\\\"https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg\\\",\\\"url\\\":\\\"https://sbxh1.com/manhwa/u-moznd3wf-cxxd\\\",\\\"bookFormat\\\":\\\"https://schema.org/EBook\\\",\\\"inLanguage\\\":\\\"ko\\\",\\\"genre\\\":[],\\\"numberOfPages\\\":1}\"}}],[\"$\",\"script\",null,{\"type\":\"application/ld+json\",\"dangerouslySetInnerHTML\":{\"__html\":\"{\\\"@context\\\":\\\"https://schema.org\\\",\\\"@type\\\":\\\"BreadcrumbList\\\",\\\"itemListElement\\\":[{\\\"@type\\\":\\\"ListItem\\\",\\\"position\\\":1,\\\"name\\\":\\\"뉴토끼\\\",\\\"item\\\":\\\"https://sbxh1.com/\\\"},{\\\"@type\\\":\\\"ListItem\\\",\\\"position\\\":2,\\\"name\\\":\\\"만화\\\",\\\"item\\\":\\\"https://sbxh1.com/manhwa\\\"},{\\\"@type\\\":\\\"ListItem\\\",\\\"position\\\":3,\\\"name\\\":\\\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다\\\",\\\"item\\\":\\\"https://sbxh1.com/manhwa/u-moznd3wf-cxxd\\\"}]}\"}}],\"$L1f\",[\"$\",\"section\",null,{\"className\":\"hero-v2 has-bg\",\"style\":{\"--hero-bg\":\"url(https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg)\"},\"children\":[[\"$\",\"div\",null,{\"className\":\"hero-v2-overlay\"}],[\"$\",\"div\",null,{\"className\":\"container hero-v2-inner\",\"children\":[[\"$\",\"div\",null,{\"className\":\"crumb crumb-on-dark\",\"children\":[\"$L20\",\" ·\",\" \",\"$L21\"]}],[\"$\",\"div\",null,{\"className\":\"hero-v2-grid\",\"children\":[[\"$\",\"div\",null,{\"className\":\"hero-v2-thumb is-manhwa\",\"children\":[[\"$\",\"img\",null,{\"src\":\"https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg\",\"alt\":\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다\"}],false,[\"$\",\"$L22\",null,{\"sourceWorkId\":\"u-moznd3wf-cxxd\",\"initialFavorited\":false,\"loggedIn\":false}]]}],[\"$\",\"div\",null,{\"className\":\"hero-v2-meta\",\"children\":[[\"$\",\"div\",null,{\"className\":\"hero-v2-badges\",\"children\":[[\"$\",\"span\",null,{\"className\":\"pill pill-status ongoing\",\"children\":[\"● \",\"연재중\"]}],null]}],[\"$\",\"h1\",null,{\"className\":\"hero-v2-title\",\"children\":\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다\"}],[\"$\",\"div\",null,{\"className\":\"hero-v2-author\",\"children\":[[\"$\",\"span\",\"안코 마이-0\",{\"children\":[\"$L23\",\"\"]}]]}],[\"$\",\"div\",null,{\"className\":\"hero-v2-tags\",\"children\":[\"$L24\",\"$L25\"]}],[\"$\",\"$L26\",null,{\"sourceWorkId\":\"u-moznd3wf-cxxd\",\"canEdit\":false,\"canDelete\":false,\"canAssign\":false,\"initialUploaders\":[]}],null,[\"$\",\"div\",null,{\"className\":\"hero-v2-stats\",\"children\":[[\"$\",\"div\",null,{\"className\":\"stat\",\"children\":[[\"$\",\"div\",null,{\"className\":\"stat-num\",\"children\":\"1\"}],[\"$\",\"div\",null,{\"className\":\"stat-key\",\"children\":\"총 회차\"}]]}],[\"$\",\"div\",null,{\"className\":\"stat\",\"children\":[[\"$\",\"div\",null,{\"className\":\"stat-num\",\"children\":\"6.5천\"}],[\"$\",\"div\",null,{\"className\":\"stat-key\",\"children\":\"누적 조회\"}]]}],false,false,[\"$\",\"div\",null,{\"className\":\"stat\",\"children\":[[\"$\",\"div\",null,{\"className\":\"stat-num\",\"children\":\"281\"}],[\"$\",\"div\",null,{\"className\":\"stat-key\",\"children\":\"북마크\"}]]}]]}],[\"$\",\"div\",null,{\"className\":\"hero-v2-actions\",\"children\":[\"$L27\",\"$L28\",[\"$\",\"$L22\",null,{\"sourceWorkId\":\"u-moznd3wf-cxxd\",\"initialFavorited\":false,\"loggedIn\":false,\"variant\":\"cta\"}]]}]]}]]}]]}]]}],[\"$\",\"main\",null,{\"className\":\"container\",\"children\":[false,false,[\"$\",\"div\",null,{\"className\":\"ep-section\",\"children\":[[\"$\",\"div\",null,{\"className\":\"ep-section-head\",\"children\":[[\"$\",\"div\",null,{\"className\":\"ep-section-title\",\"children\":[[\"$\",\"h2\",null,{\"children\":\"전체 회차\"}],[\"$\",\"span\",null,{\"className\":\"ep-section-count\",\"children\":\"총 1회차\"}]]}],[\"$\",\"div\",null,{\"className\":\"ep-section-actions\",\"children\":[false,[\"$\",\"div\",null,{\"className\":\"ep-sort\",\"children\":[\"$L29\",\"$L2a\"]}]]}]]}],[\"$\",\"$L2b\",null,{\"sourceWorkId\":\"u-moznd3wf-cxxd\",\"workTitle\":\"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다\",\"thumb\":\"https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg\",\"totalEps\":1,\"sortDesc\":true,\"initialCount\":1,\"step\":1,\"canBypassSchedule\":false,\"currentUserId\":null,\"isAdmin\":false,\"readEpNos\":[],\"bookmarkedEp\":null,\"episodes\":[{\"id\":\"2052724\",\"sourceEpisodeId\":\"u-mp86srzc-596t\",\"number\":1,\"title\":\"1화\",\"epLabel\":null,\"publishedAt\":\"2026-05-16T00:00:00.000Z\",\"availableAt\":\"2026-05-16T10:11:58.248Z\",\"createdAt\":\"2026-05-16T10:11:58.254Z\",\"imageCount\":49,\"imagesStatus\":2,\"views\":6486,\"createdByUserId\":\"4004\",\"commentCount\":33,\"avgRating\":4.5,\"isNew\":true}]}],[\"$\",\"$L2c\",null,{\"slot\":\"detail\",\"banners\":[{\"id\":\"31\",\"title\":\"https://zxx.bet/Main?agentCode=7030\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/221935_70d7c926b7d9.png\",\"linkUrl\":\"https://zxx.bet/Main?agentCode=7030\",\"slot\":\"detail\",\"width\":750,\"height\":180},{\"id\":\"25\",\"title\":\"https://eazyb-10.com/EAD0234\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/105604_0d84a3855eae.png\",\"linkUrl\":\"https://eazyb-10.com/EAD0234\",\"slot\":\"detail\",\"width\":750,\"height\":180}],\"placeholder\":{\"line1\":\"광고문의 텔레그램\",\"line2\":\"@newtoki62\",\"linkUrl\":\"https://t.me/newtoki62\"}}],\"$L2d\"]}]]}]]\n"])</script><script>self.__next_f.push([1,"2e:I[79224,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"CommentSection\"]\n2d:[\"$\",\"$L2e\",null,{\"kind\":\"manhwa\",\"refId\":\"38502\",\"page\":1,\"totalPages\":1,\"totalRoots\":0,\"basePath\":\"/manhwa/u-moznd3wf-cxxd\",\"initial\":[],\"currentUserId\":null,\"isAdmin\":false,\"summary\":{\"total\":0,\"avgRating\":null,\"ratingCount\":0,\"ratingDist\":{\"1\":0,\"2\":0,\"3\":0,\"4\":0,\"5\":0}},\"minComment\":15}]\n20:[\"$\",\"a\",null,{\"children\":\"홈\",\"href\":\"/\"}]\n21:[\"$\",\"a\",null,{\"children\":\"만화\",\"href\":\"/manhwa\"}]\n23:[\"$\",\"a\",null,{\"style\":{\"color\":\"inherit\",\"textDecoration\":\"underline\",\"textUnderlineOffset\":2},\"title\":\"작가 \\\"안코 마이\\\" 의 다른 작품 검색\",\"children\":\"안코 마이\",\"href\":\"/search?q=%EC%95%88%EC%BD%94%20%EB%A7%88%EC%9D%B4\u0026kind=manhwa\"}]\n24:[\"$\",\"a\",\"판타지\",{\"className\":\"hero-v2-tag\",\"title\":\"판타지 장르 보기\",\"children\":[\"#\",\"판타지\"],\"href\":\"/manhwa?g=%ED%8C%90%ED%83%80%EC%A7%80\"}]\n25:[\"$\",\"a\",\"라노벨\",{\"className\":\"hero-v2-tag\",\"title\":\"라노벨 장르 보기\",\"children\":[\"#\",\"라노벨\"],\"href\":\"/manhwa?g=%EB%9D%BC%EB%85%B8%EB%B2%A8\"}]\n27:[\"$\",\"a\",null,{\"className\":\"cta cta-primary\",\"children\":[[\"$\",\"span\",null,{\"className\":\"ic\",\"children\":\"▶\"}],[\"$\",\"span\",null,{\"className\":\"t\",\"children\":\"최신화 보기\"}],[\"$\",\"span\",null,{\"className\":\"s\",\"children\":\"1화\"}]],\"href\":\"/manhwa/u-moznd3wf-cxxd/u-mp86srzc-596t\"}]\n28:[\"$\",\"a\",null,{\"className\":\"cta cta-ghost\",\"children\":[[\"$\",\"span\",null,{\"className\":\"ic\",\"children\":\"📖\"}],[\"$\",\"span\",null,{\"className\":\"t\",\"children\":\"첫화부터 정주행\"}]],\"href\":\"/manhwa/u-moznd3wf-cxxd/u-mp86srzc-596t\"}]\n29:[\"$\",\"a\",null,{\"className\":\"active\",\"children\":\"최신순\",\"href\":\"/manhwa/u-moznd3wf-cxxd\"}]\n2a:[\"$\",\"a\",null,{\"className\":\"\",\"children\":\"첫화순\",\"href\":\"/manhwa/u-moznd3wf-cxxd?sort=asc\"}]\n"])</script><script>self.__next_f.push([1,"2f:I[60830,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"HeaderSuperAdminGuard\"]\n30:I[14019,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"ThemeToggle\"]\n33:I[60830,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"HeaderUserArea\"]\n34:I[60830,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"HeaderNotification\"]\n38:I[4760,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"NavManhwaGroup\"]\n3d:I[60830,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"HeaderManhwaManagerLink\"]\n3e:I[63656,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"NavNovelGroup\"]\n43:I[11246,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"NavAnimeGroup\"]\n48:I[43218,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"NavGameGroup\"]\n50:I[88931,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"NavCommunityGroup\"]\n5d:I[60830,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"HeaderAdminLink\"]\n64:I[51728,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"NavSwipeHint\"]\n"])</script><script>self.__next_f.push([1,"1f:[[\"$\",\"div\",null,{\"className\":\"utility\",\"children\":[\"$\",\"div\",null,{\"className\":\"container row\",\"children\":[[\"$\",\"$L2f\",null,{\"initialMe\":{\"authenticated\":false},\"children\":[\"$\",\"span\",null,{\"children\":\"🐰 뉴토끼 — 무료 웹툰의 새로운 기준\"}]}],[\"$\",\"div\",null,{\"className\":\"right\",\"children\":[[\"$\",\"$L30\",null,{\"initial\":\"light\"}],[\"$\",\"span\",null,{\"className\":\"dot\"}],[\"$\",\"a\",null,{\"href\":\"#\",\"children\":\"고객센터\"}],[\"$\",\"span\",null,{\"className\":\"dot\"}],[\"$\",\"a\",null,{\"href\":\"#\",\"children\":\"앱 다운로드\"}],[\"$\",\"span\",null,{\"className\":\"dot\"}],[\"$\",\"a\",null,{\"href\":\"#\",\"children\":\"텔레그램 채널\"}],[\"$\",\"span\",null,{\"className\":\"dot\"}],\"$L31\"]}]]}]}],[\"$\",\"header\",null,{\"className\":\"header\",\"children\":[\"$\",\"div\",null,{\"className\":\"container row\",\"children\":[[\"$\",\"$L2f\",null,{\"initialMe\":\"$1f:0:props:children:props:children:0:props:initialMe\",\"children\":\"$L32\"}],[\"$\",\"form\",null,{\"className\":\"search\",\"action\":\"/search\",\"method\":\"get\",\"children\":[[\"$\",\"input\",null,{\"name\":\"q\",\"type\":\"text\",\"placeholder\":\"작품, 작가, 장르를 검색해 보세요\"}],[\"$\",\"button\",null,{\"type\":\"submit\",\"aria-label\":\"검색\",\"children\":[\"$\",\"svg\",null,{\"aria-hidden\":\"true\",\"focusable\":\"false\",\"width\":\"16\",\"height\":\"16\",\"viewBox\":\"0 0 24 24\",\"fill\":\"none\",\"stroke\":\"currentColor\",\"strokeWidth\":2.5,\"strokeLinecap\":\"round\",\"strokeLinejoin\":\"round\",\"children\":[[\"$\",\"circle\",null,{\"cx\":\"11\",\"cy\":\"11\",\"r\":\"8\"}],[\"$\",\"path\",null,{\"d\":\"m21 21-4.3-4.3\"}]]}]}]]}],[\"$\",\"div\",null,{\"className\":\"right\",\"children\":[[\"$\",\"div\",null,{\"className\":\"mobile-icon-group mobile-only\",\"children\":[[\"$\",\"button\",null,{\"type\":\"button\",\"className\":\"m-icon\",\"data-search-open\":true,\"aria-label\":\"검색\",\"children\":[[\"$\",\"svg\",null,{\"aria-hidden\":\"true\",\"focusable\":\"false\",\"viewBox\":\"0 0 24 24\",\"fill\":\"none\",\"stroke\":\"currentColor\",\"strokeWidth\":2,\"strokeLinecap\":\"round\",\"strokeLinejoin\":\"round\",\"children\":[[\"$\",\"circle\",null,{\"cx\":\"11\",\"cy\":\"11\",\"r\":\"7\"}],[\"$\",\"path\",null,{\"d\":\"m20 20-3.5-3.5\"}]]}],[\"$\",\"span\",null,{\"className\":\"sr-only\",\"children\":\"검색\"}]]}],[\"$\",\"$L30\",null,{\"initial\":\"light\",\"variant\":\"icon\"}],[\"$\",\"$L33\",null,{\"compact\":true,\"initialMe\":\"$1f:0:props:children:props:children:0:props:initialMe\"}]]}],[\"$\",\"$L34\",null,{\"initialMe\":\"$1f:0:props:children:props:children:0:props:initialMe\"}],[\"$\",\"$L33\",null,{\"initialMe\":\"$1f:0:props:children:props:children:0:props:initialMe\"}]]}]]}]}],[\"$\",\"nav\",null,{\"className\":\"nav\",\"children\":[[\"$\",\"div\",null,{\"className\":\"container row\",\"children\":[\"$L35\",\"$L36\",\"$L37\",[\"$\",\"$L38\",null,{\"active\":\"manhwa\",\"children\":[\"$L39\",\"$L3a\",\"$L3b\",\"$L3c\",[\"$\",\"$L3d\",null,{\"active\":\"manhwa\",\"initialMe\":\"$1f:0:props:children:props:children:0:props:initialMe\"}]]}],[\"$\",\"$L3e\",null,{\"active\":\"manhwa\",\"children\":[\"$L3f\",\"$L40\",\"$L41\",\"$L42\"]}],[\"$\",\"$L43\",null,{\"active\":\"manhwa\",\"children\":[\"$L44\",\"$L45\",\"$L46\"]}],\"$L47\",[\"$\",\"$L48\",null,{\"active\":\"manhwa\",\"children\":[\"$L49\",\"$L4a\",\"$L4b\",\"$L4c\",\"$L4d\",\"$L4e\",\"$L4f\"]}],[\"$\",\"$L50\",null,{\"active\":\"manhwa\",\"children\":[\"$L51\",\"$L52\",\"$L53\",\"$L54\",\"$L55\",\"$L56\",\"$L57\",\"$L58\",\"$L59\",\"$L5a\",\"$L5b\",\"$L5c\",[\"$\",\"$L5d\",null,{\"active\":\"manhwa\",\"initialMe\":\"$1f:0:props:children:props:children:0:props:initialMe\"}]]}],\"$L5e\",\"$L5f\",\"$L60\",\"$L61\",\"$L62\",\"$L63\"]}],[\"$\",\"$L64\",null,{}]]}],[\"$\",\"$L2c\",null,{\"slot\":\"header\",\"banners\":[{\"id\":\"5\",\"title\":\"https://lg-3131.com/?code=1005\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/021840_ae68449216ec.png\",\"linkUrl\":\"https://lg-3131.com/?code=1005\",\"slot\":\"header\",\"width\":380,\"height\":100},{\"id\":\"22\",\"title\":\"https://dove02.bet/?referral=1079\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/103945_5fc95558ae36.png\",\"linkUrl\":\"https://dove02.bet/?referral=1079\",\"slot\":\"header\",\"width\":380,\"height\":100},{\"id\":\"9\",\"title\":\"https://gn-1111.com/?code=9992\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/021942_984721ce3a8f.png\",\"linkUrl\":\"https://gn-1111.com/?code=9992\",\"slot\":\"header\",\"width\":380,\"height\":100},{\"id\":\"32\",\"title\":\"https://tting.org/Main?agentCode=7030\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/221958_99fcbd8334e7.jpg\",\"linkUrl\":\"https://tting.org/Main?agentCode=7030\",\"slot\":\"header\",\"width\":380,\"height\":100},{\"id\":\"13\",\"title\":\"https://tg-5555.com/?code=1003\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/022019_aac468f5c6f7.png\",\"linkUrl\":\"https://tg-5555.com/?code=1003\",\"slot\":\"header\",\"width\":380,\"height\":100},{\"id\":\"7\",\"title\":\"http://lp-333.net\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/021907_f0f0b00a8b9b.png\",\"linkUrl\":\"http://lp-333.net\",\"slot\":\"header\",\"width\":380,\"height\":100},{\"id\":\"30\",\"title\":\"https://zxx.bet/Main?agentCode=7030\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/221935_c4fea8824c68.png\",\"linkUrl\":\"https://zxx.bet/Main?agentCode=7030\",\"slot\":\"header\",\"width\":380,\"height\":100},{\"id\":\"24\",\"title\":\"https://eazyb-10.com/EAD0234\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/105604_12d5249c0f5e.png\",\"linkUrl\":\"https://eazyb-10.com/EAD0234\",\"slot\":\"header\",\"width\":375,\"height\":100},{\"id\":\"15\",\"title\":\"https://hbm-999.com/?code=1003\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/022035_51c621c0d844.png\",\"linkUrl\":\"https://hbm-999.com/?code=1003\",\"slot\":\"header\",\"width\":380,\"height\":100},{\"id\":\"20\",\"title\":\"https://daemul-10.com/?code=5768\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/022358_896356c8fec5.png\",\"linkUrl\":\"https://daemul-10.com/?code=5768\",\"slot\":\"header\",\"width\":380,\"height\":100},{\"id\":\"18\",\"title\":\"https://kkr-1777.com/?code=5768\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/022338_3d914b8d06be.png\",\"linkUrl\":\"https://kkr-1777.com/?code=5768\",\"slot\":\"header\",\"width\":380,\"height\":100},{\"id\":\"1\",\"title\":\"https://do-2222.com/?code=1003\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/021054_6469e90330a0.png\",\"linkUrl\":\"https://do-2222.com/?code=1003\",\"slot\":\"header\",\"width\":380,\"height\":100},{\"id\":\"28\",\"title\":\"https://lula.ws/Main?agentCode=7030\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/221848_187656321632.png\",\"linkUrl\":\"https://lula.ws/Main?agentCode=7030\",\"slot\":\"header\",\"width\":380,\"height\":100},{\"id\":\"11\",\"title\":\"http://jg-0018.com\",\"imagePath\":\"https://i.toonflix.app/board_uploads/2026/05/15/022002_d34186bdb7c4.png\",\"linkUrl\":\"http://jg-0018.com\",\"slot\":\"header\",\"width\":380,\"height\":100}],\"placeholder\":{\"line1\":\"광고문의 텔레그램\",\"line2\":\"@newtoki62\",\"linkUrl\":\"https://t.me/newtoki62\"}}],\"$L65\",\"$L66\",\"$L67\"]\n"])</script><script>self.__next_f.push([1,"6e:I[7711,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"SearchModal\"]\n6f:I[21168,[\"8449\",\"static/chunks/8449-56c9f6d650ad857c.js\",\"3627\",\"static/chunks/3627-6f8e090c328f17d9.js\",\"9333\",\"static/chunks/9333-833d405e34d47304.js\",\"9224\",\"static/chunks/9224-b0ce9882e945b31c.js\",\"7155\",\"static/chunks/app/manhwa/%5BsourceWorkId%5D/page-2c54834aa76f2e03.js\"],\"ComingSoon\"]\n:HL[\"/brand/logo-full_newtoki.png\",\"image\"]\n"])</script><script>self.__next_f.push([1,"65:[[\"$\",\"dialog\",null,{\"id\":\"auth-modal\",\"className\":\"auth-modal\",\"children\":[\"$\",\"div\",null,{\"className\":\"auth-card\",\"children\":[[\"$\",\"button\",null,{\"type\":\"button\",\"className\":\"auth-close\",\"aria-label\":\"닫기\",\"data-auth-close\":true,\"children\":\"✕\"}],[\"$\",\"div\",null,{\"className\":\"auth-brand\",\"children\":[[\"$\",\"span\",null,{\"className\":\"mark\",\"children\":\"🐰\"}],[\"$\",\"span\",null,{\"className\":\"ko\",\"children\":[\"뉴\",[\"$\",\"em\",null,{\"children\":\"토끼\"}]]}]]}],[\"$\",\"div\",null,{\"className\":\"auth-tabs\",\"role\":\"tablist\",\"children\":[[\"$\",\"button\",null,{\"type\":\"button\",\"role\":\"tab\",\"data-auth-tab\":\"login\",\"className\":\"auth-tab active\",\"aria-selected\":\"true\",\"children\":\"로그인\"}],[\"$\",\"button\",null,{\"type\":\"button\",\"role\":\"tab\",\"data-auth-tab\":\"signup\",\"className\":\"auth-tab\",\"aria-selected\":\"false\",\"children\":\"회원가입\"}],[\"$\",\"span\",null,{\"className\":\"auth-tab-bar\"}]]}],[\"$\",\"div\",null,{\"className\":\"auth-panel\",\"data-auth-panel\":\"login\",\"children\":[\"$\",\"form\",null,{\"className\":\"auth-form\",\"action\":\"/api/auth/login\",\"method\":\"POST\",\"autoComplete\":\"on\",\"children\":[[\"$\",\"label\",null,{\"className\":\"auth-field\",\"children\":[[\"$\",\"span\",null,{\"className\":\"auth-field-label\",\"children\":\"아이디\"}],[\"$\",\"input\",null,{\"type\":\"text\",\"name\":\"username\",\"required\":true,\"minLength\":3,\"maxLength\":20,\"autoComplete\":\"username\",\"placeholder\":\"아이디 입력\"}]]}],[\"$\",\"label\",null,{\"className\":\"auth-field\",\"children\":[[\"$\",\"span\",null,{\"className\":\"auth-field-label\",\"children\":\"비밀번호\"}],[\"$\",\"input\",null,{\"type\":\"password\",\"name\":\"password\",\"required\":true,\"autoComplete\":\"current-password\",\"placeholder\":\"비밀번호 입력\"}]]}],[\"$\",\"div\",null,{\"className\":\"auth-row\",\"children\":[[\"$\",\"label\",null,{\"className\":\"auth-check\",\"children\":[[\"$\",\"input\",null,{\"type\":\"checkbox\",\"name\":\"remember\",\"defaultChecked\":true}],[\"$\",\"span\",null,{\"children\":\"로그인 유지\"}]]}],[\"$\",\"a\",null,{\"href\":\"/account/forgot\",\"className\":\"auth-link\",\"children\":\"비밀번호 찾기\"}]]}],[\"$\",\"button\",null,{\"type\":\"submit\",\"className\":\"auth-submit\",\"children\":\"로그인\"}]]}]}],[\"$\",\"div\",null,{\"className\":\"auth-panel\",\"data-auth-panel\":\"signup\",\"hidden\":true,\"suppressHydrationWarning\":true,\"children\":[\"$\",\"form\",null,{\"className\":\"auth-form\",\"action\":\"/api/auth/signup\",\"method\":\"POST\",\"autoComplete\":\"on\",\"data-em-form\":true,\"children\":[[\"$\",\"div\",null,{\"className\":\"auth-notice\",\"style\":{\"padding\":\"10px 12px\",\"margin\":\"0 0 12px\",\"borderRadius\":8,\"background\":\"var(--surface-2, #f7f7fa)\",\"border\":\"1px solid var(--line, #e6e8ec)\",\"fontSize\":12.5,\"color\":\"var(--text-muted, #555)\",\"lineHeight\":1.5},\"children\":[\"📌 이메일은 \",[\"$\",\"strong\",null,{\"children\":\"인증 용도로만 사용\"}],\"되며, 사이트에 보관되지 않고 인증 완료 후 폐기됩니다.\"]}],[\"$\",\"label\",null,{\"className\":\"auth-field\",\"children\":[[\"$\",\"span\",null,{\"className\":\"auth-field-label\",\"children\":\"아이디\"}],[\"$\",\"input\",null,{\"type\":\"text\",\"name\":\"username\",\"required\":true,\"minLength\":3,\"maxLength\":20,\"pattern\":\"[A-Za-z0-9_]+\",\"autoComplete\":\"username\",\"placeholder\":\"3~20자 영문/숫자/_\"}]]}],[\"$\",\"label\",null,{\"className\":\"auth-field\",\"children\":[[\"$\",\"span\",null,{\"className\":\"auth-field-label\",\"children\":\"이메일\"}],[\"$\",\"div\",null,{\"className\":\"auth-field-row\",\"children\":[[\"$\",\"input\",null,{\"type\":\"email\",\"name\":\"email\",\"required\":true,\"maxLength\":254,\"autoComplete\":\"email\",\"placeholder\":\"naver.com 이메일만 가능\",\"data-em-input\":true}],[\"$\",\"button\",null,{\"type\":\"button\",\"className\":\"auth-secondary\",\"data-em-send\":true,\"children\":\"인증코드 받기\"}]]}]]}],[\"$\",\"label\",null,{\"className\":\"auth-field\",\"data-em-code-row\":true,\"children\":[[\"$\",\"span\",null,{\"className\":\"auth-field-label\",\"children\":\"인증코드\"}],[\"$\",\"div\",null,{\"className\":\"auth-field-row\",\"children\":[[\"$\",\"input\",null,{\"type\":\"text\",\"inputMode\":\"numeric\",\"pattern\":\"\\\\d{6}\",\"maxLength\":6,\"placeholder\":\"먼저 인증코드 받기를 눌러주세요\",\"data-em-code\":true,\"disabled\":true}],[\"$\",\"button\",null,{\"type\":\"button\",\"className\":\"auth-secondary\",\"data-em-verify\":true,\"disabled\":true,\"children\":\"확인\"}]]}],[\"$\",\"span\",null,{\"className\":\"auth-status\",\"data-em-status\":true}]]}],[\"$\",\"label\",null,{\"className\":\"auth-field\",\"children\":[[\"$\",\"span\",null,{\"className\":\"auth-field-label\",\"children\":\"닉네임\"}],[\"$\",\"div\",null,{\"className\":\"auth-field-row\",\"children\":[[\"$\",\"input\",null,{\"type\":\"text\",\"name\":\"nickname\",\"required\":true,\"minLength\":2,\"maxLength\":9,\"autoComplete\":\"nickname\",\"placeholder\":\"2~9자\",\"data-nick-input\":true}],[\"$\",\"button\",null,{\"type\":\"button\",\"className\":\"auth-secondary\",\"data-nick-check\":true,\"children\":\"중복확인\"}]]}],[\"$\",\"span\",null,{\"className\":\"auth-status\",\"data-nick-status\":true}]]}],[\"$\",\"label\",null,{\"className\":\"auth-field\",\"children\":[[\"$\",\"span\",null,{\"className\":\"auth-field-label\",\"children\":\"비밀번호\"}],[\"$\",\"input\",null,{\"type\":\"password\",\"name\":\"password\",\"required\":true,\"minLength\":8,\"maxLength\":16,\"autoComplete\":\"new-password\",\"placeholder\":\"8~16자, 영문/숫자/특수문자 중 2종 이상\"}],[\"$\",\"span\",null,{\"className\":\"auth-status\",\"style\":{\"fontSize\":11,\"color\":\"var(--text-muted, #888)\"},\"children\":\"8~16자 · 영문/숫자/특수문자 중 2종 이상 조합\"}]]}],\"$L68\",\"$L69\",\"$L6a\",\"$L6b\"]}]}],\"$L6c\"]}]}],\"$L6d\"]\n"])</script><script>self.__next_f.push([1,"66:[\"$\",\"$L6e\",null,{}]\n67:[\"$\",\"$L6f\",null,{}]\n31:[\"$\",\"a\",null,{\"className\":\"\",\"children\":\"이벤트\",\"href\":\"/event\"}]\n32:[\"$\",\"a\",null,{\"className\":\"brand\",\"aria-label\":\"뉴토끼\",\"children\":[\"$\",\"img\",null,{\"src\":\"/brand/logo-full_newtoki.png\",\"alt\":\"뉴토끼\",\"className\":\"brand-text\"}],\"href\":\"/\"}]\n35:[\"$\",\"a\",null,{\"className\":\"\",\"children\":\"홈\",\"href\":\"/\"}]\n36:[\"$\",\"a\",null,{\"className\":\"\",\"children\":[\"웹툰\",[\"$\",\"span\",null,{\"className\":\"new\",\"children\":\"N\"}]],\"href\":\"/ing\"}]\n37:[\"$\",\"a\",null,{\"className\":\"\",\"children\":\"완결웹툰\",\"href\":\"/end\"}]\n39:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🆕\"}],\"업데이트\"],\"href\":\"/manhwa/updates\"}]\n3a:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"active\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"📖\"}],\"만화\"],\"href\":\"/manhwa\"}]\n3b:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"✅\"}],\"완결만화\"],\"href\":\"/manhwa-end\"}]\n3c:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"📕\"}],\"동인지/망가\"],\"href\":\"/manga\"}]\n3f:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🆕\"}],\"소설 업데이트\"],\"href\":\"/novel/updates\"}]\n40:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"📖\"}],\"소설\"],\"href\":\"/novel\"}]\n41:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"✅\"}],\"완결소설\"],\"href\":\"/novel-end\"}]\n42:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"✍️\"}],\"소설 등록하기\"],\"href\":\"/novel/new\"}]\n44:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🆕\"}],\"업데이트\"],\"href\":\"/anime/updates\"}]\n45:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"📺\"}],\"애니\"],\"href\":\"/anime\"}]\n46:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🔞\"}],\"성인애니\"],\"href\":\"/anime-adult\"}]\n47:[\"$\",\"a\",null,{\"className\":\"\",\"children\":\"랭킹\",\"href\":\"/rank\"}]\n49:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"⛏\"}],\"포인트광산\"],\"href\":\"/game/mining\"}]\n4a:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🎴\"}],\"영웅카드\"],\"href\":\"/game/cards\"}]\n4b:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"⚔️\"}],\"방치 RPG\"],\"href\":\"/game/cards/rpg\"}]\n4c:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🚀\"}],\"크래시\"],\"href\":\"/game/crash\"}]\n4d:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🃏\"}],\"바카라\"],\"href\":\"/game/baccarat\"}]\n4e:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🪜\"}],\"사다리\"],\"href\":\"/ladder\"}]\n4f:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🎟\"}],\"포인트 로또\"],\"href\":\"/lottery\"}]\n51:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"💬\"}],\"자유게시판\"],\"href\":\"/board\"}]\n52:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🎮\"}],\"게임게시판\"],\"href\":\"/game-board\"}]\n53:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"📚\"}],\"마나게시판\"],\"href\":\"/manhwa-board\"}]\n54:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"classNam"])</script><script>self.__next_f.push([1,"e\":\"nd-ico\",\"children\":\"🎬\"}],\"애니게시판\"],\"href\":\"/anime-board\"}]\n55:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"😂\"}],\"유머게시판\"],\"href\":\"/humor-board\"}]\n56:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🌸\"}],\"BL/GL게시판\"],\"href\":\"/bl-board\"}]\n57:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"💗\"}],\"로/롶게시판\"],\"href\":\"/rom-board\"}]\n58:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"📖\"}],\"소설게시판\"],\"href\":\"/novel-board\"}]\n59:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🔤\"}],\"역식자게시판\"],\"href\":\"/trans-board\"}]\n5a:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🛠\"}],\"작품 수정/요청\"],\"href\":\"/request-board\"}]\n5b:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"📮\"}],\"건의게시판\"],\"href\":\"/suggest\"}]\n5c:[\"$\",\"a\",null,{\"role\":\"menuitem\",\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nd-ico\",\"children\":\"🛍\"}],\"포인트스토어\"],\"href\":\"/shop\"}]\n5e:[\"$\",\"a\",null,{\"className\":\"\",\"children\":\"북마크\",\"href\":\"/favorites\"}]\n5f:[\"$\",\"a\",null,{\"className\":\"\",\"children\":\"최근본작품\",\"href\":\"/recent\"}]\n60:[\"$\",\"a\",null,{\"className\":\"nav-right-start \",\"children\":[[\"$\",\"span\",null,{\"className\":\"nav-ico\",\"aria-hidden\":true,\"children\":\"🏆\"}],\"포인트랭킹\"],\"href\":\"/point-rank\"}]\n61:[\"$\",\"a\",null,{\"children\":[[\"$\",\"span\",null,{\"className\":\"nav-ico\",\"aria-hidden\":true,\"children\":\"🔧\"}],\"패치노트\"],\"href\":\"/patch-notes\"}]\n62:[\"$\",\"a\",null,{\"className\":\"\",\"children\":[[\"$\",\"span\",null,{\"className\":\"nav-ico\",\"aria-hidden\":true,\"children\":\"📢\"}],\"공지사항\"],\"href\":\"/notice\"}]\n63:[\"$\",\"a\",null,{\"className\":\"mobile-only \",\"children\":[[\"$\",\"span\",null,{\"className\":\"nav-ico\",\"aria-hidden\":true,\"children\":\"🎁\"}],\"이벤트\"],\"href\":\"/event\"}]\n"])</script><script>self.__next_f.push([1,"68:[\"$\",\"label\",null,{\"className\":\"auth-field\",\"children\":[[\"$\",\"span\",null,{\"className\":\"auth-field-label\",\"children\":\"비밀번호 확인\"}],[\"$\",\"input\",null,{\"type\":\"password\",\"name\":\"passwordConfirm\",\"required\":true,\"minLength\":8,\"maxLength\":16,\"autoComplete\":\"new-password\",\"placeholder\":\"다시 입력\"}]]}]\n69:[\"$\",\"label\",null,{\"className\":\"auth-field\",\"children\":[[\"$\",\"span\",null,{\"className\":\"auth-field-label\",\"children\":\"2차 비밀번호 (PIN)\"}],[\"$\",\"input\",null,{\"type\":\"text\",\"name\":\"pin\",\"required\":true,\"inputMode\":\"numeric\",\"pattern\":\"\\\\d{4}\",\"minLength\":4,\"maxLength\":4,\"autoComplete\":\"off\",\"placeholder\":\"4자리 숫자\",\"data-pin-input\":true}],[\"$\",\"span\",null,{\"className\":\"auth-status\",\"style\":{\"fontSize\":11,\"color\":\"var(--text-muted, #888)\"},\"children\":\"로그인 시 비밀번호 입력 후 한 번 더 묻습니다. 연속 숫자(1234) / 같은 숫자 반복(1111) 은 사용 불가.\"}]]}]\n6a:[\"$\",\"label\",null,{\"className\":\"auth-field\",\"children\":[[\"$\",\"span\",null,{\"className\":\"auth-field-label\",\"children\":\"PIN 확인\"}],[\"$\",\"input\",null,{\"type\":\"text\",\"name\":\"pinConfirm\",\"required\":true,\"inputMode\":\"numeric\",\"pattern\":\"\\\\d{4}\",\"minLength\":4,\"maxLength\":4,\"autoComplete\":\"off\",\"placeholder\":\"다시 입력\",\"data-pin-input\":true}]]}]\n6b:[\"$\",\"button\",null,{\"type\":\"submit\",\"className\":\"auth-submit\",\"data-em-submit\":true,\"disabled\":true,\"children\":\"회원가입\"}]\n"])</script><script>self.__next_f.push([1,"6c:[\"$\",\"div\",null,{\"className\":\"auth-panel\",\"data-auth-panel\":\"pin\",\"hidden\":true,\"suppressHydrationWarning\":true,\"children\":[[\"$\",\"div\",null,{\"style\":{\"textAlign\":\"center\",\"padding\":\"4px 0 8px\"},\"children\":[[\"$\",\"h3\",null,{\"data-pin-title\":true,\"style\":{\"margin\":\"0 0 3px\",\"fontSize\":15},\"children\":\"2차 비밀번호 입력\"}],[\"$\",\"p\",null,{\"data-pin-desc\":true,\"style\":{\"margin\":0,\"fontSize\":11.5,\"color\":\"var(--text-muted, #888)\",\"lineHeight\":1.4},\"children\":\"키패드로 PIN(4자리) 을 입력해주세요.\"}]]}],[\"$\",\"div\",null,{\"data-pin-dots\":true,\"style\":{\"display\":\"flex\",\"justifyContent\":\"center\",\"gap\":10,\"margin\":\"6px 0 10px\",\"userSelect\":\"none\"},\"aria-live\":\"polite\",\"children\":[[\"$\",\"span\",\"0\",{\"data-pin-dot\":true,\"data-idx\":0,\"style\":{\"display\":\"inline-block\",\"width\":12,\"height\":12,\"borderRadius\":\"50%\",\"border\":\"2px solid var(--brand, #e63946)\",\"background\":\"transparent\"}}],[\"$\",\"span\",\"1\",{\"data-pin-dot\":true,\"data-idx\":1,\"style\":{\"display\":\"inline-block\",\"width\":12,\"height\":12,\"borderRadius\":\"50%\",\"border\":\"2px solid var(--brand, #e63946)\",\"background\":\"transparent\"}}],[\"$\",\"span\",\"2\",{\"data-pin-dot\":true,\"data-idx\":2,\"style\":{\"display\":\"inline-block\",\"width\":12,\"height\":12,\"borderRadius\":\"50%\",\"border\":\"2px solid var(--brand, #e63946)\",\"background\":\"transparent\"}}],[\"$\",\"span\",\"3\",{\"data-pin-dot\":true,\"data-idx\":3,\"style\":{\"display\":\"inline-block\",\"width\":12,\"height\":12,\"borderRadius\":\"50%\",\"border\":\"2px solid var(--brand, #e63946)\",\"background\":\"transparent\"}}]]}],[\"$\",\"div\",null,{\"data-pin-grid\":true,\"role\":\"group\",\"aria-label\":\"숫자 키패드\",\"style\":{\"display\":\"grid\",\"gridTemplateColumns\":\"repeat(3, 1fr)\",\"gap\":6,\"maxWidth\":220,\"margin\":\"0 auto\"},\"children\":[[\"$\",\"button\",\"0\",{\"type\":\"button\",\"data-pin-key\":true,\"data-slot\":0,\"className\":\"pin-key\",\"style\":{\"padding\":\"10px 0\",\"fontSize\":18,\"fontWeight\":700,\"borderRadius\":8,\"border\":\"1px solid var(--line, #ddd)\",\"background\":\"var(--panel, #fff)\",\"color\":\"inherit\",\"cursor\":\"pointer\"}}],[\"$\",\"button\",\"1\",{\"type\":\"button\",\"data-pin-key\":true,\"data-slot\":1,\"className\":\"pin-key\",\"style\":{\"padding\":\"10px 0\",\"fontSize\":18,\"fontWeight\":700,\"borderRadius\":8,\"border\":\"1px solid var(--line, #ddd)\",\"background\":\"var(--panel, #fff)\",\"color\":\"inherit\",\"cursor\":\"pointer\"}}],[\"$\",\"button\",\"2\",{\"type\":\"button\",\"data-pin-key\":true,\"data-slot\":2,\"className\":\"pin-key\",\"style\":{\"padding\":\"10px 0\",\"fontSize\":18,\"fontWeight\":700,\"borderRadius\":8,\"border\":\"1px solid var(--line, #ddd)\",\"background\":\"var(--panel, #fff)\",\"color\":\"inherit\",\"cursor\":\"pointer\"}}],[\"$\",\"button\",\"3\",{\"type\":\"button\",\"data-pin-key\":true,\"data-slot\":3,\"className\":\"pin-key\",\"style\":{\"padding\":\"10px 0\",\"fontSize\":18,\"fontWeight\":700,\"borderRadius\":8,\"border\":\"1px solid var(--line, #ddd)\",\"background\":\"var(--panel, #fff)\",\"color\":\"inherit\",\"cursor\":\"pointer\"}}],[\"$\",\"button\",\"4\",{\"type\":\"button\",\"data-pin-key\":true,\"data-slot\":4,\"className\":\"pin-key\",\"style\":{\"padding\":\"10px 0\",\"fontSize\":18,\"fontWeight\":700,\"borderRadius\":8,\"border\":\"1px solid var(--line, #ddd)\",\"background\":\"var(--panel, #fff)\",\"color\":\"inherit\",\"cursor\":\"pointer\"}}],[\"$\",\"button\",\"5\",{\"type\":\"button\",\"data-pin-key\":true,\"data-slot\":5,\"className\":\"pin-key\",\"style\":{\"padding\":\"10px 0\",\"fontSize\":18,\"fontWeight\":700,\"borderRadius\":8,\"border\":\"1px solid var(--line, #ddd)\",\"background\":\"var(--panel, #fff)\",\"color\":\"inherit\",\"cursor\":\"pointer\"}}],[\"$\",\"button\",\"6\",{\"type\":\"button\",\"data-pin-key\":true,\"data-slot\":6,\"className\":\"pin-key\",\"style\":{\"padding\":\"10px 0\",\"fontSize\":18,\"fontWeight\":700,\"borderRadius\":8,\"border\":\"1px solid var(--line, #ddd)\",\"background\":\"var(--panel, #fff)\",\"color\":\"inherit\",\"cursor\":\"pointer\"}}],[\"$\",\"button\",\"7\",{\"type\":\"button\",\"data-pin-key\":true,\"data-slot\":7,\"className\":\"pin-key\",\"style\":{\"padding\":\"10px 0\",\"fontSize\":18,\"fontWeight\":700,\"borderRadius\":8,\"border\":\"1px solid var(--line, #ddd)\",\"background\":\"var(--panel, #fff)\",\"color\":\"inherit\",\"cursor\":\"pointer\"}}],[\"$\",\"button\",\"8\",{\"type\":\"button\",\"data-pin-key\":true,\"data-slot\":8,\"className\":\"pin-key\",\"style\":{\"padding\":\"10px 0\",\"fontSize\":18,\"fontWeight\":700,\"borderRadius\":8,\"border\":\"1px solid var(--line, #ddd)\",\"background\":\"var(--panel, #fff)\",\"color\":\"inherit\",\"cursor\":\"pointer\"}}],[\"$\",\"button\",\"9\",{\"type\":\"button\",\"data-pin-key\":true,\"data-slot\":9,\"className\":\"pin-key\",\"style\":{\"padding\":\"10px 0\",\"fontSize\":18,\"fontWeight\":700,\"borderRadius\":8,\"border\":\"1px solid var(--line, #ddd)\",\"background\":\"var(--panel, #fff)\",\"color\":\"inherit\",\"cursor\":\"pointer\"}}],[\"$\",\"button\",\"10\",{\"type\":\"button\",\"data-pin-key\":true,\"data-slot\":10,\"className\":\"pin-key\",\"style\":{\"padding\":\"10px 0\",\"fontSize\":18,\"fontWeight\":700,\"borderRadius\":8,\"border\":\"1px solid var(--line, #ddd)\",\"background\":\"var(--panel, #fff)\",\"color\":\"inherit\",\"cursor\":\"pointer\"}}],\"$L70\"]}],\"$L71\"]}]\n"])</script><script>self.__next_f.push([1,"72:T439b,"])</script><script>self.__next_f.push([1,"\n(function(){\n  function modal(){ return document.getElementById('auth-modal'); }\n  function open(tab){\n    var m = modal(); if (!m) return;\n    setTab(tab || 'login');\n    if (typeof m.showModal === 'function') { try { m.showModal(); } catch(_) { m.setAttribute('open',''); } }\n    else m.setAttribute('open','');\n  }\n  function close(){\n    var m = modal(); if (!m) return;\n    if (typeof m.close === 'function') m.close();\n    else m.removeAttribute('open');\n  }\n  function setTab(name){\n    var m = modal(); if (!m) return;\n    m.querySelectorAll('[data-auth-tab]').forEach(function(t){\n      var on = t.getAttribute('data-auth-tab') === name;\n      t.classList.toggle('active', on);\n      t.setAttribute('aria-selected', on ? 'true' : 'false');\n    });\n    m.querySelectorAll('[data-auth-panel]').forEach(function(p){\n      p.hidden = p.getAttribute('data-auth-panel') !== name;\n    });\n  }\n  // URL ?auth_error=... 처리 — 페이지 첫 진입 시 한 번만\n  if (!window.__authErrChecked) {\n    window.__authErrChecked = true;\n    try {\n      var u = new URL(location.href);\n      var err = u.searchParams.get('auth_error');\n      if (err) {\n        var initTab = (location.hash === '#signup') ? 'signup' : 'login';\n        setTimeout(function(){\n          open(initTab);\n          var m = modal();\n          var panel = m \u0026\u0026 m.querySelector('[data-auth-panel=\"' + initTab + '\"]');\n          if (panel) {\n            var box = document.createElement('div');\n            box.className = 'auth-error';\n            box.textContent = err;\n            panel.insertBefore(box, panel.firstChild);\n          }\n        }, 50);\n        u.searchParams.delete('auth_error');\n        u.hash = '';\n        history.replaceState(null, '', u.pathname + (u.search || ''));\n      }\n    } catch(_) {}\n  }\n  // 이메일 인증 핸들러 — signup 폼 안의 send/verify 버튼 + 이메일 변경 감지\n  if (!window.__emverifBound) {\n    window.__emverifBound = true;\n    function emForm(){ return document.querySelector('[data-em-form]'); }\n    function emEl(sel){ var f = emForm(); return f ? f.querySelector(sel) : null; }\n    function emStatus(text, kind){\n      var s = emEl('[data-em-status]'); if (!s) return;\n      s.textContent = text || '';\n      s.className = 'auth-status' + (kind ? ' is-' + kind : '');\n    }\n    function emReset(){\n      var code = emEl('[data-em-code]');\n      if (code) { code.value = ''; code.disabled = true; code.placeholder = '먼저 인증코드 받기를 눌러주세요'; }\n      var verify = emEl('[data-em-verify]'); if (verify) verify.disabled = true;\n      var submit = emEl('[data-em-submit]'); if (submit) submit.disabled = true;\n      emStatus('', '');\n    }\n    async function emPost(url, body){\n      try {\n        var res = await fetch(url, {\n          method: 'POST',\n          headers: { 'content-type': 'application/json', 'accept': 'application/json' },\n          body: JSON.stringify(body),\n        });\n        var data = null;\n        try { data = await res.json(); } catch(_) {}\n        return { ok: res.ok, status: res.status, data: data || {} };\n      } catch (_) {\n        return { ok: false, status: 0, data: { error: '네트워크 오류' } };\n      }\n    }\n    document.addEventListener('click', async function(e){\n      var sendBtn = e.target.closest \u0026\u0026 e.target.closest('[data-em-send]');\n      if (sendBtn) {\n        e.preventDefault();\n        var emailEl = emEl('[data-em-input]');\n        var email = emailEl ? String(emailEl.value || '').trim().toLowerCase() : '';\n        if (!email) { emStatus('이메일을 입력해주세요', 'err'); return; }\n        if (!/^[A-Za-z0-9._%+\\-]+@naver\\.com$/.test(email)) {\n          emStatus('네이버(@naver.com) 이메일만 사용할 수 있습니다', 'err');\n          return;\n        }\n        sendBtn.disabled = true;\n        emStatus('전송 중...', '');\n        var r = await emPost('/api/auth/send-email-code', { email: email });\n        if (r.ok \u0026\u0026 r.data.ok) {\n          var codeIn = emEl('[data-em-code]');\n          if (codeIn) { codeIn.disabled = false; codeIn.placeholder = '6자리 숫자'; codeIn.focus(); }\n          var verifyB = emEl('[data-em-verify]'); if (verifyB) verifyB.disabled = false;\n          emStatus('인증 코드를 전송했습니다 (10분 안에 입력)', 'ok');\n          var sec = 60;\n          var orig = sendBtn.textContent;\n          var tick = function(){\n            if (sec \u003c= 0) { sendBtn.disabled = false; sendBtn.textContent = orig; return; }\n            sendBtn.textContent = '재전송 (' + sec + ')';\n            sec -= 1;\n            setTimeout(tick, 1000);\n          };\n          tick();\n        } else {\n          sendBtn.disabled = false;\n          emStatus((r.data \u0026\u0026 r.data.error) || '전송 실패', 'err');\n        }\n        return;\n      }\n      // 닉네임 중복확인 버튼\n      var nickBtn = e.target.closest \u0026\u0026 e.target.closest('[data-nick-check]');\n      if (nickBtn) {\n        e.preventDefault();\n        var nickEl = emEl('[data-nick-input]');\n        var statusEl = emEl('[data-nick-status]');\n        var nickname = nickEl ? String(nickEl.value || '').trim() : '';\n        var setNickStatus = function(text, kind){\n          if (!statusEl) return;\n          statusEl.textContent = text || '';\n          statusEl.className = 'auth-status' + (kind ? ' is-' + kind : '');\n        };\n        if (!nickname) { setNickStatus('닉네임을 입력하세요', 'err'); return; }\n        nickBtn.disabled = true;\n        setNickStatus('확인 중...', '');\n        var nr = await emPost('/api/auth/check-nickname', { nickname: nickname });\n        nickBtn.disabled = false;\n        if (nr.ok \u0026\u0026 nr.data \u0026\u0026 nr.data.ok) {\n          if (nr.data.available) {\n            setNickStatus('✓ 사용 가능한 닉네임입니다', 'ok');\n          } else {\n            setNickStatus('이미 사용 중인 닉네임입니다', 'err');\n          }\n        } else {\n          setNickStatus((nr.data \u0026\u0026 nr.data.error) || '확인 실패', 'err');\n        }\n        return;\n      }\n      var verifyBtn = e.target.closest \u0026\u0026 e.target.closest('[data-em-verify]');\n      if (verifyBtn) {\n        e.preventDefault();\n        var emailEl2 = emEl('[data-em-input]');\n        var codeEl = emEl('[data-em-code]');\n        var email2 = emailEl2 ? String(emailEl2.value || '').trim() : '';\n        var code = String((codeEl \u0026\u0026 codeEl.value) || '')\n          .replace(/[０-９]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); })\n          .replace(/\\D/g, '');\n        if (codeEl) codeEl.value = code;\n        if (!code) { emStatus('인증코드를 입력하세요', 'err'); return; }\n        verifyBtn.disabled = true;\n        emStatus('확인 중...', '');\n        var r2 = await emPost('/api/auth/verify-email-code', { email: email2, code: code });\n        if (r2.ok \u0026\u0026 r2.data.ok) {\n          emStatus('✓ 인증완료', 'ok');\n          if (codeEl) codeEl.disabled = true;\n          var emEl2 = emEl('[data-em-input]'); if (emEl2) emEl2.readOnly = true;\n          var submit = emEl('[data-em-submit]'); if (submit) submit.disabled = false;\n        } else {\n          verifyBtn.disabled = false;\n          emStatus((r2.data \u0026\u0026 r2.data.error) || '확인 실패', 'err');\n        }\n        return;\n      }\n    });\n    // 인증코드칸 — 키 입력 단계에서 비숫자 차단\n    document.addEventListener('keydown', function(e){\n      var el = e.target;\n      if (!el || !el.matches || !el.matches('[data-em-code]')) return;\n      if (e.ctrlKey || e.metaKey || e.altKey) return;\n      if (e.key \u0026\u0026 e.key.length === 1 \u0026\u0026 !/^\\d$/.test(e.key)) {\n        e.preventDefault();\n      }\n    });\n    // paste / IME / 전각 숫자 등 — 사후 정리\n    document.addEventListener('input', function(e){\n      var el = e.target;\n      if (!el || !el.matches) return;\n      if (el.matches('[data-em-code]')) {\n        var v = String(el.value || '')\n          .replace(/[０-９]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); })\n          .replace(/\\D/g, '')\n          .slice(0, 6);\n        if (v !== el.value) el.value = v;\n        return;\n      }\n      if (el.matches('[data-em-input]')) {\n        var emailEl3 = emEl('[data-em-input]');\n        if (emailEl3 \u0026\u0026 emailEl3.readOnly) {\n          emailEl3.readOnly = false;\n          emReset();\n        }\n      }\n    });\n  }\n  // 글로벌 클릭 핸들러 한 번만 등록\n  if (window.__authBound) return;\n  window.__authBound = true;\n  document.addEventListener('click', function(e){\n    var t = e.target.closest \u0026\u0026 e.target.closest('[data-auth-open]');\n    if (t) {\n      e.preventDefault();\n      open(t.getAttribute('data-auth-open'));\n      return;\n    }\n    if (e.target.closest \u0026\u0026 e.target.closest('[data-auth-close]')) {\n      close();\n      return;\n    }\n    var tab = e.target.closest \u0026\u0026 e.target.closest('[data-auth-tab]');\n    var m = modal();\n    if (tab \u0026\u0026 m \u0026\u0026 m.contains(tab)) {\n      setTab(tab.getAttribute('data-auth-tab'));\n      return;\n    }\n    if (m \u0026\u0026 e.target === m) close();\n  });\n\n  // PIN 입력 — 숫자만 (회원가입 폼의 pin / pinConfirm input). 키보드/붙여넣기/IME 입력 모두 필터.\n  document.addEventListener('input', function(e){\n    var t = e.target;\n    if (!t || !t.matches || !t.matches('[data-pin-input]')) return;\n    var cleaned = String(t.value || '').replace(/\\D+/g, '').slice(0, 4);\n    if (t.value !== cleaned) t.value = cleaned;\n  }, true);\n  document.addEventListener('keypress', function(e){\n    var t = e.target;\n    if (!t || !t.matches || !t.matches('[data-pin-input]')) return;\n    if (e.key.length === 1 \u0026\u0026 !/^\\d$/.test(e.key)) e.preventDefault();\n  }, true);\n\n  // ─── 로그인 fetch 화 + PIN 모달 흐름 ───\n  var pendingToken = null;\n  var pendingNext = null;    // \"pin-verify\" | \"pin-setup\"\n  var pinBuffer = \"\";\n  var pinLength = 4;         // 서버 응답의 pinLength 로 동적 설정 (기존 5/6자리 사용자 호환)\n  var setupFirst = null;     // setup 흐름의 1차 PIN\n  var setupStep = \"first\";   // \"first\" | \"confirm\"\n\n  function pinPanel(){ var m = modal(); return m ? m.querySelector('[data-auth-panel=\"pin\"]') : null; }\n  function setPinError(msg){\n    var p = pinPanel(); if (!p) return;\n    var el = p.querySelector('[data-pin-error]');\n    if (el) el.textContent = msg || \"\";\n  }\n  function setPinTitle(t, d){\n    var p = pinPanel(); if (!p) return;\n    var tt = p.querySelector('[data-pin-title]');\n    var dd = p.querySelector('[data-pin-desc]');\n    if (tt) tt.textContent = t;\n    if (dd) dd.textContent = d;\n  }\n  function renderDots(){\n    var p = pinPanel(); if (!p) return;\n    var holder = p.querySelector('[data-pin-dots]');\n    if (!holder) return;\n    // 기존 dots 모두 제거 후 pinLength 만큼 새로 생성\n    while (holder.firstChild) holder.removeChild(holder.firstChild);\n    for (var i = 0; i \u003c pinLength; i++) {\n      var dot = document.createElement('span');\n      dot.setAttribute('data-pin-dot', '');\n      dot.setAttribute('data-idx', String(i));\n      dot.style.cssText = 'display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--brand, #e63946);background:' + (i \u003c pinBuffer.length ? 'var(--brand, #e63946)' : 'transparent');\n      holder.appendChild(dot);\n    }\n  }\n  function shuffleDigits(){\n    var arr = [0,1,2,3,4,5,6,7,8,9];\n    for (var i = arr.length - 1; i \u003e 0; i--){\n      var j = Math.floor(Math.random() * (i + 1));\n      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;\n    }\n    return arr;\n  }\n  function renderKeys(){\n    var p = pinPanel(); if (!p) return;\n    var digits = shuffleDigits();\n    // 12 슬롯: [0..8] = digits[0..8], [9] = clear, [10] = digits[9], [11] = back\n    p.querySelectorAll('[data-pin-key]').forEach(function(btn){\n      var slot = parseInt(btn.getAttribute('data-slot'), 10);\n      if (slot === 9) { btn.textContent = '전체삭제'; btn.setAttribute('data-action', 'clear'); btn.style.color = 'var(--text-muted, #888)'; btn.style.background = 'var(--surface-2, #f7f7fa)'; }\n      else if (slot === 11) { btn.textContent = '←'; btn.setAttribute('data-action', 'back'); btn.style.color = 'var(--text-muted, #888)'; btn.style.background = 'var(--surface-2, #f7f7fa)'; }\n      else {\n        var idx = slot === 10 ? 9 : slot; // slot 10 → digits[9]\n        var d = digits[idx];\n        btn.textContent = String(d);\n        btn.setAttribute('data-digit', String(d));\n        btn.removeAttribute('data-action');\n        btn.style.color = 'inherit';\n        btn.style.background = 'var(--panel, #fff)';\n      }\n    });\n  }\n  function resetPinUi(){\n    pinBuffer = \"\";\n    setPinError(\"\");\n    renderDots();\n    renderKeys();\n  }\n  function showPinPanel(next, len){\n    pendingNext = next;\n    pinLength = (len === 4 || len === 5 || len === 6) ? len : 4;\n    setupFirst = null;\n    setupStep = \"first\";\n    if (next === \"pin-setup\") {\n      pinLength = 4; // 신규 등록은 4자리 강제\n      setPinTitle(\"🔐 2차 비밀번호 등록\", \"처음 로그인이시네요. PIN 4자리를 등록해주세요. 연속된 숫자(1234, 9876) / 같은 숫자 반복(1111)은 사용 불가.\");\n    } else {\n      setPinTitle(\"🔒 2차 비밀번호 입력\", \"키패드로 PIN(\" + pinLength + \"자리) 을 입력해주세요.\");\n    }\n    resetPinUi();\n    setTab(\"pin\");\n  }\n\n  async function submitVerify(pin){\n    setPinError(\"\");\n    try {\n      var res = await fetch(\"/api/auth/login-pin\", {\n        method: \"POST\",\n        headers: { \"Content-Type\": \"application/json\" },\n        body: JSON.stringify({ pendingToken: pendingToken, pin: pin }),\n      });\n      var data = await res.json().catch(function(){ return null; });\n      if (!res.ok || !data || !data.ok) {\n        setPinError((data \u0026\u0026 data.error) || \"PIN 오류\");\n        resetPinUi();\n        return;\n      }\n      window.location.reload();\n    } catch (e) {\n      setPinError(\"네트워크 오류\");\n      resetPinUi();\n    }\n  }\n  async function submitSetup(first, second){\n    setPinError(\"\");\n    try {\n      var res = await fetch(\"/api/auth/setup-pin\", {\n        method: \"POST\",\n        headers: { \"Content-Type\": \"application/json\" },\n        body: JSON.stringify({ pendingToken: pendingToken, pin: first, pinConfirm: second }),\n      });\n      var data = await res.json().catch(function(){ return null; });\n      if (!res.ok || !data || !data.ok) {\n        setPinError((data \u0026\u0026 data.error) || \"등록 실패\");\n        setupFirst = null;\n        setupStep = \"first\";\n        setPinTitle(\"🔐 2차 비밀번호 등록\", \"다시 입력해주세요.\");\n        resetPinUi();\n        return;\n      }\n      window.location.reload();\n    } catch (e) {\n      setPinError(\"네트워크 오류\");\n      resetPinUi();\n    }\n  }\n\n  function onPinComplete(pin){\n    if (pendingNext === \"pin-verify\") {\n      submitVerify(pin);\n    } else if (pendingNext === \"pin-setup\") {\n      if (setupStep === \"first\") {\n        setupFirst = pin;\n        setupStep = \"confirm\";\n        setPinTitle(\"🔐 2차 비밀번호 등록\", \"다시 한 번 입력해 확인해주세요\");\n        pinBuffer = \"\";\n        renderDots();\n        renderKeys();\n      } else {\n        submitSetup(setupFirst, pin);\n      }\n    }\n  }\n\n  document.addEventListener('click', function(e){\n    var btn = e.target \u0026\u0026 e.target.closest \u0026\u0026 e.target.closest('[data-pin-key]');\n    if (!btn) return;\n    var act = btn.getAttribute('data-action');\n    if (act === 'clear') {\n      pinBuffer = \"\";\n      renderDots();\n      return;\n    }\n    if (act === 'back') {\n      pinBuffer = pinBuffer.slice(0, -1);\n      renderDots();\n      return;\n    }\n    var d = btn.getAttribute('data-digit');\n    if (d == null) return;\n    if (pinBuffer.length \u003e= pinLength) return;\n    pinBuffer += d;\n    renderDots();\n    if (pinBuffer.length === pinLength) {\n      // 자동 제출 — 사용자별 PIN 길이에 도달하면 호출.\n      setTimeout(function(){ onPinComplete(pinBuffer); }, 80);\n    }\n  });\n  document.addEventListener('click', function(e){\n    var b = e.target \u0026\u0026 e.target.closest \u0026\u0026 e.target.closest('[data-pin-back-to-login]');\n    if (!b) return;\n    pendingToken = null;\n    setTab('login');\n  });\n\n  // 로그인 form intercept — submit 시 fetch 로 처리. 비번 OK + next=pin-* 이면 PIN 패널 표시.\n  document.addEventListener('submit', function(e){\n    var form = e.target \u0026\u0026 e.target.closest \u0026\u0026 e.target.closest('[data-auth-panel=\"login\"] form');\n    if (!form) return;\n    e.preventDefault();\n    var fd = new FormData(form);\n    var body = {};\n    fd.forEach(function(v, k){ body[k] = String(v); });\n    fetch(\"/api/auth/login\", {\n      method: \"POST\",\n      headers: { \"Content-Type\": \"application/json\", \"Accept\": \"application/json\" },\n      body: JSON.stringify(body),\n    }).then(function(r){ return r.json().then(function(j){ return { status: r.status, body: j }; }); })\n      .then(function(res){\n        if (res.body \u0026\u0026 res.body.ok \u0026\u0026 res.body.next \u0026\u0026 res.body.pendingToken) {\n          pendingToken = res.body.pendingToken;\n          showPinPanel(res.body.next, res.body.pinLength);\n          return;\n        }\n        // 에러\n        var msg = (res.body \u0026\u0026 res.body.error) || \"로그인 실패\";\n        alert(msg);\n      }).catch(function(){ alert(\"네트워크 오류\"); });\n  });\n})();\n        "])</script><script>self.__next_f.push([1,"6d:[\"$\",\"script\",null,{\"type\":\"text/javascript\",\"suppressHydrationWarning\":true,\"dangerouslySetInnerHTML\":{\"__html\":\"$72\"}}]\n"])</script><script>self.__next_f.push([1,"70:[\"$\",\"button\",\"11\",{\"type\":\"button\",\"data-pin-key\":true,\"data-slot\":11,\"className\":\"pin-key\",\"style\":{\"padding\":\"10px 0\",\"fontSize\":18,\"fontWeight\":700,\"borderRadius\":8,\"border\":\"1px solid var(--line, #ddd)\",\"background\":\"var(--panel, #fff)\",\"color\":\"inherit\",\"cursor\":\"pointer\"}}]\n71:[\"$\",\"div\",null,{\"style\":{\"marginTop\":8},\"children\":[[\"$\",\"p\",null,{\"data-pin-error\":true,\"className\":\"auth-status\",\"style\":{\"color\":\"#dc2626\",\"textAlign\":\"center\",\"fontSize\":12,\"minHeight\":16,\"margin\":0}}],[\"$\",\"button\",null,{\"type\":\"button\",\"data-pin-back-to-login\":true,\"className\":\"auth-link\",\"style\":{\"display\":\"block\",\"margin\":\"6px auto 0\",\"background\":\"transparent\",\"border\":0,\"color\":\"var(--brand, #e63946)\",\"fontSize\":11,\"cursor\":\"pointer\"},\"children\":\"로그인 다시하기\"}]]}]\n"])</script><script defer="" src="https://static.cloudflareinsights.com/beacon.min.js/v833ccba57c9e4d2798f2e76cebdd09a11778172276447" integrity="sha512-57MDmcccJXYtNnH+ZiBwzC4jb2rvgVCEokYN+L/nLlmO8rfYT/gIpW2A569iJ/3b+0UEasghjuZH/ma3wIs/EQ==" data-cf-beacon="{&quot;version&quot;:&quot;2024.11.0&quot;,&quot;token&quot;:&quot;af43b055f88e4fcf97f64cac3fcb5329&quot;,&quot;r&quot;:1,&quot;server_timing&quot;:{&quot;name&quot;:{&quot;cfCacheStatus&quot;:true,&quot;cfEdge&quot;:true,&quot;cfExtPri&quot;:true,&quot;cfL4&quot;:true,&quot;cfOrigin&quot;:true,&quot;cfSpeedBrain&quot;:true},&quot;location_startswith&quot;:null}}" crossorigin="anonymous"></script><div hidden=""></div><script type="application/ld+json">{"@context":"https://schema.org","@type":"Book","name":"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다","author":{"@type":"Person","name":"안코 마이"},"image":"https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg","url":"https://sbxh1.com/manhwa/u-moznd3wf-cxxd","bookFormat":"https://schema.org/EBook","inLanguage":"ko","genre":[],"numberOfPages":1}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"뉴토끼","item":"https://sbxh1.com/"},{"@type":"ListItem","position":2,"name":"만화","item":"https://sbxh1.com/manhwa"},{"@type":"ListItem","position":3,"name":"전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다","item":"https://sbxh1.com/manhwa/u-moznd3wf-cxxd"}]}</script><div class="utility"><div class="container row"><span>🐰 뉴토끼 — 무료 웹툰의 새로운 기준</span><div class="right"><button type="button" class="theme-toggle" title="다크 모드로 전환" aria-label="테마 전환"><span class="theme-ic theme-ic-light">🌙</span><span class="theme-ic theme-ic-dark">☀️</span><span>다크</span></button><span class="dot"></span><a href="#">고객센터</a><span class="dot"></span><a href="#">앱 다운로드</a><span class="dot"></span><a href="#">텔레그램 채널</a><span class="dot"></span><a class="" href="/event">이벤트</a></div></div></div><header class="header"><div class="container row"><a class="brand" aria-label="뉴토끼" href="/"><img alt="뉴토끼" class="brand-text" src="/brand/logo-full_newtoki.png"></a><form class="search" action="/search" method="get"><input placeholder="작품, 작가, 장르를 검색해 보세요" type="text" name="q"><button type="submit" aria-label="검색"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></button></form><div class="right"><div class="mobile-icon-group mobile-only"><button type="button" class="m-icon" data-search-open="true" aria-label="검색"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span class="sr-only">검색</span></button><button type="button" class="m-icon theme-mini" aria-label="테마 전환" title="다크 모드"><span class="theme-ic theme-ic-light" style="font-size: 16px;">🌙</span><span class="theme-ic theme-ic-dark" style="font-size: 16px;">☀️</span></button><a href="#login" data-auth-open="login" class="m-icon" aria-label="로그인" title="로그인"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><title>로그인</title><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span class="sr-only">로그인</span></a><a href="#signup" data-auth-open="signup" class="m-icon m-icon--brand" aria-label="회원가입" title="회원가입"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><title>회원가입</title><path d="M19 8v6"></path><path d="M22 11h-6"></path><path d="M14 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="8" cy="7" r="4"></circle></svg><span class="sr-only">회원가입</span></a></div><a href="#login" data-auth-open="login" class="btn btn--ghost desktop-only">로그인</a><a href="#signup" data-auth-open="signup" class="btn btn--primary desktop-only">회원가입</a></div></div></header><nav class="nav"><div class="container row"><a class="" href="/">홈</a><a class="" href="/ing">웹툰<span class="new">N</span></a><a class="" href="/end">완결웹툰</a><div class="nav-group"><button type="button" class="active" aria-haspopup="menu" aria-expanded="false">만화<svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></button></div><div class="nav-group"><button type="button" class="" aria-haspopup="menu" aria-expanded="false">소설<span class="new">N</span><svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></button></div><div class="nav-group"><button type="button" class="" aria-haspopup="menu" aria-expanded="false">애니<svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></button></div><a class="" href="/rank">랭킹</a><div class="nav-group"><button type="button" class="" aria-haspopup="menu" aria-expanded="false">게임<svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></button></div><div class="nav-group"><button type="button" class="" aria-haspopup="menu" aria-expanded="false">커뮤니티<svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></button></div><a class="" href="/favorites">북마크</a><a class="" href="/recent">최근본작품</a><a class="nav-right-start " href="/point-rank"><span class="nav-ico" aria-hidden="true">🏆</span>포인트랭킹</a><a href="/patch-notes"><span class="nav-ico" aria-hidden="true">🔧</span>패치노트</a><a class="" href="/notice"><span class="nav-ico" aria-hidden="true">📢</span>공지사항</a><a class="mobile-only " href="/event"><span class="nav-ico" aria-hidden="true">🎁</span>이벤트</a></div></nav><div class="banner-row banner-row--header" aria-label="배너 광고"><a href="https://lg-3131.com/?code=1005" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://lg-3131.com/?code=1005"><img alt="https://lg-3131.com/?code=1005" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/021840_ae68449216ec.png"></a><a href="https://dove02.bet/?referral=1079" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://dove02.bet/?referral=1079"><img alt="https://dove02.bet/?referral=1079" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/103945_5fc95558ae36.png"></a><a href="https://gn-1111.com/?code=9992" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://gn-1111.com/?code=9992"><img alt="https://gn-1111.com/?code=9992" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/021942_984721ce3a8f.png"></a><a href="https://tting.org/Main?agentCode=7030" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://tting.org/Main?agentCode=7030"><img alt="https://tting.org/Main?agentCode=7030" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/221958_99fcbd8334e7.jpg"></a><a href="https://tg-5555.com/?code=1003" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://tg-5555.com/?code=1003"><img alt="https://tg-5555.com/?code=1003" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/022019_aac468f5c6f7.png"></a><a href="http://lp-333.net" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="http://lp-333.net"><img alt="http://lp-333.net" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/021907_f0f0b00a8b9b.png"></a><a href="https://zxx.bet/Main?agentCode=7030" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://zxx.bet/Main?agentCode=7030"><img alt="https://zxx.bet/Main?agentCode=7030" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/221935_c4fea8824c68.png"></a><a href="https://eazyb-10.com/EAD0234" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://eazyb-10.com/EAD0234"><img alt="https://eazyb-10.com/EAD0234" width="375" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/105604_12d5249c0f5e.png"></a><a href="https://hbm-999.com/?code=1003" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://hbm-999.com/?code=1003"><img alt="https://hbm-999.com/?code=1003" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/022035_51c621c0d844.png"></a><a href="https://daemul-10.com/?code=5768" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://daemul-10.com/?code=5768"><img alt="https://daemul-10.com/?code=5768" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/022358_896356c8fec5.png"></a><a href="https://kkr-1777.com/?code=5768" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://kkr-1777.com/?code=5768"><img alt="https://kkr-1777.com/?code=5768" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/022338_3d914b8d06be.png"></a><a href="https://do-2222.com/?code=1003" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://do-2222.com/?code=1003"><img alt="https://do-2222.com/?code=1003" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/021054_6469e90330a0.png"></a><a href="https://lula.ws/Main?agentCode=7030" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://lula.ws/Main?agentCode=7030"><img alt="https://lula.ws/Main?agentCode=7030" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/221848_187656321632.png"></a><a href="http://jg-0018.com" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="http://jg-0018.com"><img alt="http://jg-0018.com" width="380" height="100" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/022002_d34186bdb7c4.png"></a><a href="https://t.me/newtoki62" target="_blank" rel="noopener noreferrer nofollow" class="banner-placeholder banner-placeholder--ad" aria-label="광고문의 텔레그램 @newtoki62"><svg class="banner-placeholder-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19l-9.5 6L3.62 12.05c-.89-.26-.89-.87.2-1.3l16.59-6.4c.74-.27 1.45.18 1.16 1.3l-2.83 13.33c-.2.91-.74 1.13-1.5.71l-4.13-3.06-1.99 1.93c-.23.23-.42.42-.84.42z"></path></svg><span class="banner-placeholder-text"><span class="banner-placeholder-line1">광고문의 텔레그램</span><span class="banner-placeholder-line2">@newtoki62</span></span></a><a href="https://t.me/newtoki62" target="_blank" rel="noopener noreferrer nofollow" class="banner-placeholder banner-placeholder--ad" aria-label="광고문의 텔레그램 @newtoki62"><svg class="banner-placeholder-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19l-9.5 6L3.62 12.05c-.89-.26-.89-.87.2-1.3l16.59-6.4c.74-.27 1.45.18 1.16 1.3l-2.83 13.33c-.2.91-.74 1.13-1.5.71l-4.13-3.06-1.99 1.93c-.23.23-.42.42-.84.42z"></path></svg><span class="banner-placeholder-text"><span class="banner-placeholder-line1">광고문의 텔레그램</span><span class="banner-placeholder-line2">@newtoki62</span></span></a></div><dialog id="auth-modal" class="auth-modal"><div class="auth-card"><button type="button" class="auth-close" aria-label="닫기" data-auth-close="true">✕</button><div class="auth-brand"><span class="mark">🐰</span><span class="ko">뉴<em>토끼</em></span></div><div class="auth-tabs" role="tablist"><button type="button" role="tab" data-auth-tab="login" class="auth-tab active" aria-selected="true">로그인</button><button type="button" role="tab" data-auth-tab="signup" class="auth-tab" aria-selected="false">회원가입</button><span class="auth-tab-bar"></span></div><div class="auth-panel" data-auth-panel="login"><form class="auth-form" action="/api/auth/login" method="POST" autocomplete="on"><label class="auth-field"><span class="auth-field-label">아이디</span><input required="" minlength="3" maxlength="20" autocomplete="username" placeholder="아이디 입력" type="text" name="username"></label><label class="auth-field"><span class="auth-field-label">비밀번호</span><input required="" autocomplete="current-password" placeholder="비밀번호 입력" type="password" name="password"></label><div class="auth-row"><label class="auth-check"><input type="checkbox" checked="" name="remember"><span>로그인 유지</span></label><a href="/account/forgot" class="auth-link">비밀번호 찾기</a></div><button type="submit" class="auth-submit">로그인</button></form></div><div class="auth-panel" data-auth-panel="signup" hidden=""><form class="auth-form" action="/api/auth/signup" method="POST" autocomplete="on" data-em-form="true"><div class="auth-notice" style="padding: 10px 12px; margin: 0px 0px 12px; border-radius: 8px; background: var(--surface-2, #f7f7fa); border: 1px solid var(--line, #e6e8ec); font-size: 12.5px; color: var(--text-muted, #555); line-height: 1.5;">📌 이메일은 <strong>인증 용도로만 사용</strong>되며, 사이트에 보관되지 않고 인증 완료 후 폐기됩니다.</div><label class="auth-field"><span class="auth-field-label">아이디</span><input required="" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" autocomplete="username" placeholder="3~20자 영문/숫자/_" type="text" name="username"></label><label class="auth-field"><span class="auth-field-label">이메일</span><div class="auth-field-row"><input required="" maxlength="254" autocomplete="email" placeholder="naver.com 이메일만 가능" data-em-input="true" type="email" name="email"><button type="button" class="auth-secondary" data-em-send="true">인증코드 받기</button></div></label><label class="auth-field" data-em-code-row="true"><span class="auth-field-label">인증코드</span><div class="auth-field-row"><input inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="먼저 인증코드 받기를 눌러주세요" data-em-code="true" disabled="" type="text"><button type="button" class="auth-secondary" data-em-verify="true" disabled="">확인</button></div><span class="auth-status" data-em-status="true"></span></label><label class="auth-field"><span class="auth-field-label">닉네임</span><div class="auth-field-row"><input required="" minlength="2" maxlength="9" autocomplete="nickname" placeholder="2~9자" data-nick-input="true" type="text" name="nickname"><button type="button" class="auth-secondary" data-nick-check="true">중복확인</button></div><span class="auth-status" data-nick-status="true"></span></label><label class="auth-field"><span class="auth-field-label">비밀번호</span><input required="" minlength="8" maxlength="16" autocomplete="new-password" placeholder="8~16자, 영문/숫자/특수문자 중 2종 이상" type="password" name="password"><span class="auth-status" style="font-size: 11px; color: var(--text-muted, #888);">8~16자 · 영문/숫자/특수문자 중 2종 이상 조합</span></label><label class="auth-field"><span class="auth-field-label">비밀번호 확인</span><input required="" minlength="8" maxlength="16" autocomplete="new-password" placeholder="다시 입력" type="password" name="passwordConfirm"></label><label class="auth-field"><span class="auth-field-label">2차 비밀번호 (PIN)</span><input required="" inputmode="numeric" pattern="\d{4}" minlength="4" maxlength="4" autocomplete="off" placeholder="4자리 숫자" data-pin-input="true" type="text" name="pin"><span class="auth-status" style="font-size: 11px; color: var(--text-muted, #888);">로그인 시 비밀번호 입력 후 한 번 더 묻습니다. 연속 숫자(1234) / 같은 숫자 반복(1111) 은 사용 불가.</span></label><label class="auth-field"><span class="auth-field-label">PIN 확인</span><input required="" inputmode="numeric" pattern="\d{4}" minlength="4" maxlength="4" autocomplete="off" placeholder="다시 입력" data-pin-input="true" type="text" name="pinConfirm"></label><button type="submit" class="auth-submit" data-em-submit="true" disabled="">회원가입</button></form></div><div class="auth-panel" data-auth-panel="pin" hidden=""><div style="text-align: center; padding: 4px 0px 8px;"><h3 data-pin-title="true" style="margin: 0px 0px 3px; font-size: 15px;">2차 비밀번호 입력</h3><p data-pin-desc="true" style="margin: 0px; font-size: 11.5px; color: var(--text-muted, #888); line-height: 1.4;">키패드로 PIN(4자리) 을 입력해주세요.</p></div><div data-pin-dots="true" aria-live="polite" style="display: flex; justify-content: center; gap: 10px; margin: 6px 0px 10px; user-select: none;"><span data-pin-dot="true" data-idx="0" style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--brand, #e63946); background: transparent;"></span><span data-pin-dot="true" data-idx="1" style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--brand, #e63946); background: transparent;"></span><span data-pin-dot="true" data-idx="2" style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--brand, #e63946); background: transparent;"></span><span data-pin-dot="true" data-idx="3" style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--brand, #e63946); background: transparent;"></span></div><div data-pin-grid="true" role="group" aria-label="숫자 키패드" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 220px; margin: 0px auto;"><button type="button" data-pin-key="true" data-slot="0" class="pin-key" style="padding: 10px 0px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: inherit; cursor: pointer;"></button><button type="button" data-pin-key="true" data-slot="1" class="pin-key" style="padding: 10px 0px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: inherit; cursor: pointer;"></button><button type="button" data-pin-key="true" data-slot="2" class="pin-key" style="padding: 10px 0px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: inherit; cursor: pointer;"></button><button type="button" data-pin-key="true" data-slot="3" class="pin-key" style="padding: 10px 0px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: inherit; cursor: pointer;"></button><button type="button" data-pin-key="true" data-slot="4" class="pin-key" style="padding: 10px 0px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: inherit; cursor: pointer;"></button><button type="button" data-pin-key="true" data-slot="5" class="pin-key" style="padding: 10px 0px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: inherit; cursor: pointer;"></button><button type="button" data-pin-key="true" data-slot="6" class="pin-key" style="padding: 10px 0px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: inherit; cursor: pointer;"></button><button type="button" data-pin-key="true" data-slot="7" class="pin-key" style="padding: 10px 0px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: inherit; cursor: pointer;"></button><button type="button" data-pin-key="true" data-slot="8" class="pin-key" style="padding: 10px 0px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: inherit; cursor: pointer;"></button><button type="button" data-pin-key="true" data-slot="9" class="pin-key" style="padding: 10px 0px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: inherit; cursor: pointer;"></button><button type="button" data-pin-key="true" data-slot="10" class="pin-key" style="padding: 10px 0px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: inherit; cursor: pointer;"></button><button type="button" data-pin-key="true" data-slot="11" class="pin-key" style="padding: 10px 0px; font-size: 18px; font-weight: 700; border-radius: 8px; border: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: inherit; cursor: pointer;"></button></div><div style="margin-top: 8px;"><p data-pin-error="true" class="auth-status" style="color: rgb(220, 38, 38); text-align: center; font-size: 12px; min-height: 16px; margin: 0px;"></p><button type="button" data-pin-back-to-login="true" class="auth-link" style="display: block; margin: 6px auto 0px; background: transparent; border: 0px; color: var(--brand, #e63946); font-size: 11px; cursor: pointer;">로그인 다시하기</button></div></div></div></dialog><script type="text/javascript">
+(function(){
+  function modal(){ return document.getElementById('auth-modal'); }
+  function open(tab){
+    var m = modal(); if (!m) return;
+    setTab(tab || 'login');
+    if (typeof m.showModal === 'function') { try { m.showModal(); } catch(_) { m.setAttribute('open',''); } }
+    else m.setAttribute('open','');
+  }
+  function close(){
+    var m = modal(); if (!m) return;
+    if (typeof m.close === 'function') m.close();
+    else m.removeAttribute('open');
+  }
+  function setTab(name){
+    var m = modal(); if (!m) return;
+    m.querySelectorAll('[data-auth-tab]').forEach(function(t){
+      var on = t.getAttribute('data-auth-tab') === name;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    m.querySelectorAll('[data-auth-panel]').forEach(function(p){
+      p.hidden = p.getAttribute('data-auth-panel') !== name;
+    });
+  }
+  // URL ?auth_error=... 처리 — 페이지 첫 진입 시 한 번만
+  if (!window.__authErrChecked) {
+    window.__authErrChecked = true;
+    try {
+      var u = new URL(location.href);
+      var err = u.searchParams.get('auth_error');
+      if (err) {
+        var initTab = (location.hash === '#signup') ? 'signup' : 'login';
+        setTimeout(function(){
+          open(initTab);
+          var m = modal();
+          var panel = m && m.querySelector('[data-auth-panel="' + initTab + '"]');
+          if (panel) {
+            var box = document.createElement('div');
+            box.className = 'auth-error';
+            box.textContent = err;
+            panel.insertBefore(box, panel.firstChild);
+          }
+        }, 50);
+        u.searchParams.delete('auth_error');
+        u.hash = '';
+        history.replaceState(null, '', u.pathname + (u.search || ''));
+      }
+    } catch(_) {}
+  }
+  // 이메일 인증 핸들러 — signup 폼 안의 send/verify 버튼 + 이메일 변경 감지
+  if (!window.__emverifBound) {
+    window.__emverifBound = true;
+    function emForm(){ return document.querySelector('[data-em-form]'); }
+    function emEl(sel){ var f = emForm(); return f ? f.querySelector(sel) : null; }
+    function emStatus(text, kind){
+      var s = emEl('[data-em-status]'); if (!s) return;
+      s.textContent = text || '';
+      s.className = 'auth-status' + (kind ? ' is-' + kind : '');
+    }
+    function emReset(){
+      var code = emEl('[data-em-code]');
+      if (code) { code.value = ''; code.disabled = true; code.placeholder = '먼저 인증코드 받기를 눌러주세요'; }
+      var verify = emEl('[data-em-verify]'); if (verify) verify.disabled = true;
+      var submit = emEl('[data-em-submit]'); if (submit) submit.disabled = true;
+      emStatus('', '');
+    }
+    async function emPost(url, body){
+      try {
+        var res = await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'accept': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        var data = null;
+        try { data = await res.json(); } catch(_) {}
+        return { ok: res.ok, status: res.status, data: data || {} };
+      } catch (_) {
+        return { ok: false, status: 0, data: { error: '네트워크 오류' } };
+      }
+    }
+    document.addEventListener('click', async function(e){
+      var sendBtn = e.target.closest && e.target.closest('[data-em-send]');
+      if (sendBtn) {
+        e.preventDefault();
+        var emailEl = emEl('[data-em-input]');
+        var email = emailEl ? String(emailEl.value || '').trim().toLowerCase() : '';
+        if (!email) { emStatus('이메일을 입력해주세요', 'err'); return; }
+        if (!/^[A-Za-z0-9._%+\-]+@naver\.com$/.test(email)) {
+          emStatus('네이버(@naver.com) 이메일만 사용할 수 있습니다', 'err');
+          return;
+        }
+        sendBtn.disabled = true;
+        emStatus('전송 중...', '');
+        var r = await emPost('/api/auth/send-email-code', { email: email });
+        if (r.ok && r.data.ok) {
+          var codeIn = emEl('[data-em-code]');
+          if (codeIn) { codeIn.disabled = false; codeIn.placeholder = '6자리 숫자'; codeIn.focus(); }
+          var verifyB = emEl('[data-em-verify]'); if (verifyB) verifyB.disabled = false;
+          emStatus('인증 코드를 전송했습니다 (10분 안에 입력)', 'ok');
+          var sec = 60;
+          var orig = sendBtn.textContent;
+          var tick = function(){
+            if (sec <= 0) { sendBtn.disabled = false; sendBtn.textContent = orig; return; }
+            sendBtn.textContent = '재전송 (' + sec + ')';
+            sec -= 1;
+            setTimeout(tick, 1000);
+          };
+          tick();
+        } else {
+          sendBtn.disabled = false;
+          emStatus((r.data && r.data.error) || '전송 실패', 'err');
+        }
+        return;
+      }
+      // 닉네임 중복확인 버튼
+      var nickBtn = e.target.closest && e.target.closest('[data-nick-check]');
+      if (nickBtn) {
+        e.preventDefault();
+        var nickEl = emEl('[data-nick-input]');
+        var statusEl = emEl('[data-nick-status]');
+        var nickname = nickEl ? String(nickEl.value || '').trim() : '';
+        var setNickStatus = function(text, kind){
+          if (!statusEl) return;
+          statusEl.textContent = text || '';
+          statusEl.className = 'auth-status' + (kind ? ' is-' + kind : '');
+        };
+        if (!nickname) { setNickStatus('닉네임을 입력하세요', 'err'); return; }
+        nickBtn.disabled = true;
+        setNickStatus('확인 중...', '');
+        var nr = await emPost('/api/auth/check-nickname', { nickname: nickname });
+        nickBtn.disabled = false;
+        if (nr.ok && nr.data && nr.data.ok) {
+          if (nr.data.available) {
+            setNickStatus('✓ 사용 가능한 닉네임입니다', 'ok');
+          } else {
+            setNickStatus('이미 사용 중인 닉네임입니다', 'err');
+          }
+        } else {
+          setNickStatus((nr.data && nr.data.error) || '확인 실패', 'err');
+        }
+        return;
+      }
+      var verifyBtn = e.target.closest && e.target.closest('[data-em-verify]');
+      if (verifyBtn) {
+        e.preventDefault();
+        var emailEl2 = emEl('[data-em-input]');
+        var codeEl = emEl('[data-em-code]');
+        var email2 = emailEl2 ? String(emailEl2.value || '').trim() : '';
+        var code = String((codeEl && codeEl.value) || '')
+          .replace(/[０-９]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); })
+          .replace(/\D/g, '');
+        if (codeEl) codeEl.value = code;
+        if (!code) { emStatus('인증코드를 입력하세요', 'err'); return; }
+        verifyBtn.disabled = true;
+        emStatus('확인 중...', '');
+        var r2 = await emPost('/api/auth/verify-email-code', { email: email2, code: code });
+        if (r2.ok && r2.data.ok) {
+          emStatus('✓ 인증완료', 'ok');
+          if (codeEl) codeEl.disabled = true;
+          var emEl2 = emEl('[data-em-input]'); if (emEl2) emEl2.readOnly = true;
+          var submit = emEl('[data-em-submit]'); if (submit) submit.disabled = false;
+        } else {
+          verifyBtn.disabled = false;
+          emStatus((r2.data && r2.data.error) || '확인 실패', 'err');
+        }
+        return;
+      }
+    });
+    // 인증코드칸 — 키 입력 단계에서 비숫자 차단
+    document.addEventListener('keydown', function(e){
+      var el = e.target;
+      if (!el || !el.matches || !el.matches('[data-em-code]')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key && e.key.length === 1 && !/^\d$/.test(e.key)) {
+        e.preventDefault();
+      }
+    });
+    // paste / IME / 전각 숫자 등 — 사후 정리
+    document.addEventListener('input', function(e){
+      var el = e.target;
+      if (!el || !el.matches) return;
+      if (el.matches('[data-em-code]')) {
+        var v = String(el.value || '')
+          .replace(/[０-９]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); })
+          .replace(/\D/g, '')
+          .slice(0, 6);
+        if (v !== el.value) el.value = v;
+        return;
+      }
+      if (el.matches('[data-em-input]')) {
+        var emailEl3 = emEl('[data-em-input]');
+        if (emailEl3 && emailEl3.readOnly) {
+          emailEl3.readOnly = false;
+          emReset();
+        }
+      }
+    });
+  }
+  // 글로벌 클릭 핸들러 한 번만 등록
+  if (window.__authBound) return;
+  window.__authBound = true;
+  document.addEventListener('click', function(e){
+    var t = e.target.closest && e.target.closest('[data-auth-open]');
+    if (t) {
+      e.preventDefault();
+      open(t.getAttribute('data-auth-open'));
+      return;
+    }
+    if (e.target.closest && e.target.closest('[data-auth-close]')) {
+      close();
+      return;
+    }
+    var tab = e.target.closest && e.target.closest('[data-auth-tab]');
+    var m = modal();
+    if (tab && m && m.contains(tab)) {
+      setTab(tab.getAttribute('data-auth-tab'));
+      return;
+    }
+    if (m && e.target === m) close();
+  });
+
+  // PIN 입력 — 숫자만 (회원가입 폼의 pin / pinConfirm input). 키보드/붙여넣기/IME 입력 모두 필터.
+  document.addEventListener('input', function(e){
+    var t = e.target;
+    if (!t || !t.matches || !t.matches('[data-pin-input]')) return;
+    var cleaned = String(t.value || '').replace(/\D+/g, '').slice(0, 4);
+    if (t.value !== cleaned) t.value = cleaned;
+  }, true);
+  document.addEventListener('keypress', function(e){
+    var t = e.target;
+    if (!t || !t.matches || !t.matches('[data-pin-input]')) return;
+    if (e.key.length === 1 && !/^\d$/.test(e.key)) e.preventDefault();
+  }, true);
+
+  // ─── 로그인 fetch 화 + PIN 모달 흐름 ───
+  var pendingToken = null;
+  var pendingNext = null;    // "pin-verify" | "pin-setup"
+  var pinBuffer = "";
+  var pinLength = 4;         // 서버 응답의 pinLength 로 동적 설정 (기존 5/6자리 사용자 호환)
+  var setupFirst = null;     // setup 흐름의 1차 PIN
+  var setupStep = "first";   // "first" | "confirm"
+
+  function pinPanel(){ var m = modal(); return m ? m.querySelector('[data-auth-panel="pin"]') : null; }
+  function setPinError(msg){
+    var p = pinPanel(); if (!p) return;
+    var el = p.querySelector('[data-pin-error]');
+    if (el) el.textContent = msg || "";
+  }
+  function setPinTitle(t, d){
+    var p = pinPanel(); if (!p) return;
+    var tt = p.querySelector('[data-pin-title]');
+    var dd = p.querySelector('[data-pin-desc]');
+    if (tt) tt.textContent = t;
+    if (dd) dd.textContent = d;
+  }
+  function renderDots(){
+    var p = pinPanel(); if (!p) return;
+    var holder = p.querySelector('[data-pin-dots]');
+    if (!holder) return;
+    // 기존 dots 모두 제거 후 pinLength 만큼 새로 생성
+    while (holder.firstChild) holder.removeChild(holder.firstChild);
+    for (var i = 0; i < pinLength; i++) {
+      var dot = document.createElement('span');
+      dot.setAttribute('data-pin-dot', '');
+      dot.setAttribute('data-idx', String(i));
+      dot.style.cssText = 'display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--brand, #e63946);background:' + (i < pinBuffer.length ? 'var(--brand, #e63946)' : 'transparent');
+      holder.appendChild(dot);
+    }
+  }
+  function shuffleDigits(){
+    var arr = [0,1,2,3,4,5,6,7,8,9];
+    for (var i = arr.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+  function renderKeys(){
+    var p = pinPanel(); if (!p) return;
+    var digits = shuffleDigits();
+    // 12 슬롯: [0..8] = digits[0..8], [9] = clear, [10] = digits[9], [11] = back
+    p.querySelectorAll('[data-pin-key]').forEach(function(btn){
+      var slot = parseInt(btn.getAttribute('data-slot'), 10);
+      if (slot === 9) { btn.textContent = '전체삭제'; btn.setAttribute('data-action', 'clear'); btn.style.color = 'var(--text-muted, #888)'; btn.style.background = 'var(--surface-2, #f7f7fa)'; }
+      else if (slot === 11) { btn.textContent = '←'; btn.setAttribute('data-action', 'back'); btn.style.color = 'var(--text-muted, #888)'; btn.style.background = 'var(--surface-2, #f7f7fa)'; }
+      else {
+        var idx = slot === 10 ? 9 : slot; // slot 10 → digits[9]
+        var d = digits[idx];
+        btn.textContent = String(d);
+        btn.setAttribute('data-digit', String(d));
+        btn.removeAttribute('data-action');
+        btn.style.color = 'inherit';
+        btn.style.background = 'var(--panel, #fff)';
+      }
+    });
+  }
+  function resetPinUi(){
+    pinBuffer = "";
+    setPinError("");
+    renderDots();
+    renderKeys();
+  }
+  function showPinPanel(next, len){
+    pendingNext = next;
+    pinLength = (len === 4 || len === 5 || len === 6) ? len : 4;
+    setupFirst = null;
+    setupStep = "first";
+    if (next === "pin-setup") {
+      pinLength = 4; // 신규 등록은 4자리 강제
+      setPinTitle("🔐 2차 비밀번호 등록", "처음 로그인이시네요. PIN 4자리를 등록해주세요. 연속된 숫자(1234, 9876) / 같은 숫자 반복(1111)은 사용 불가.");
+    } else {
+      setPinTitle("🔒 2차 비밀번호 입력", "키패드로 PIN(" + pinLength + "자리) 을 입력해주세요.");
+    }
+    resetPinUi();
+    setTab("pin");
+  }
+
+  async function submitVerify(pin){
+    setPinError("");
+    try {
+      var res = await fetch("/api/auth/login-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pendingToken: pendingToken, pin: pin }),
+      });
+      var data = await res.json().catch(function(){ return null; });
+      if (!res.ok || !data || !data.ok) {
+        setPinError((data && data.error) || "PIN 오류");
+        resetPinUi();
+        return;
+      }
+      window.location.reload();
+    } catch (e) {
+      setPinError("네트워크 오류");
+      resetPinUi();
+    }
+  }
+  async function submitSetup(first, second){
+    setPinError("");
+    try {
+      var res = await fetch("/api/auth/setup-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pendingToken: pendingToken, pin: first, pinConfirm: second }),
+      });
+      var data = await res.json().catch(function(){ return null; });
+      if (!res.ok || !data || !data.ok) {
+        setPinError((data && data.error) || "등록 실패");
+        setupFirst = null;
+        setupStep = "first";
+        setPinTitle("🔐 2차 비밀번호 등록", "다시 입력해주세요.");
+        resetPinUi();
+        return;
+      }
+      window.location.reload();
+    } catch (e) {
+      setPinError("네트워크 오류");
+      resetPinUi();
+    }
+  }
+
+  function onPinComplete(pin){
+    if (pendingNext === "pin-verify") {
+      submitVerify(pin);
+    } else if (pendingNext === "pin-setup") {
+      if (setupStep === "first") {
+        setupFirst = pin;
+        setupStep = "confirm";
+        setPinTitle("🔐 2차 비밀번호 등록", "다시 한 번 입력해 확인해주세요");
+        pinBuffer = "";
+        renderDots();
+        renderKeys();
+      } else {
+        submitSetup(setupFirst, pin);
+      }
+    }
+  }
+
+  document.addEventListener('click', function(e){
+    var btn = e.target && e.target.closest && e.target.closest('[data-pin-key]');
+    if (!btn) return;
+    var act = btn.getAttribute('data-action');
+    if (act === 'clear') {
+      pinBuffer = "";
+      renderDots();
+      return;
+    }
+    if (act === 'back') {
+      pinBuffer = pinBuffer.slice(0, -1);
+      renderDots();
+      return;
+    }
+    var d = btn.getAttribute('data-digit');
+    if (d == null) return;
+    if (pinBuffer.length >= pinLength) return;
+    pinBuffer += d;
+    renderDots();
+    if (pinBuffer.length === pinLength) {
+      // 자동 제출 — 사용자별 PIN 길이에 도달하면 호출.
+      setTimeout(function(){ onPinComplete(pinBuffer); }, 80);
+    }
+  });
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-pin-back-to-login]');
+    if (!b) return;
+    pendingToken = null;
+    setTab('login');
+  });
+
+  // 로그인 form intercept — submit 시 fetch 로 처리. 비번 OK + next=pin-* 이면 PIN 패널 표시.
+  document.addEventListener('submit', function(e){
+    var form = e.target && e.target.closest && e.target.closest('[data-auth-panel="login"] form');
+    if (!form) return;
+    e.preventDefault();
+    var fd = new FormData(form);
+    var body = {};
+    fd.forEach(function(v, k){ body[k] = String(v); });
+    fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(body),
+    }).then(function(r){ return r.json().then(function(j){ return { status: r.status, body: j }; }); })
+      .then(function(res){
+        if (res.body && res.body.ok && res.body.next && res.body.pendingToken) {
+          pendingToken = res.body.pendingToken;
+          showPinPanel(res.body.next, res.body.pinLength);
+          return;
+        }
+        // 에러
+        var msg = (res.body && res.body.error) || "로그인 실패";
+        alert(msg);
+      }).catch(function(){ alert("네트워크 오류"); });
+  });
+})();
+        </script><dialog id="search-modal" class="search-modal"><div class="search-modal-card"><button type="button" class="search-modal-close" aria-label="닫기" data-search-close="true">✕</button><form action="/search" method="get" class="search-modal-form"><svg class="search-modal-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input placeholder="작품, 작가, 장르를 검색" autocomplete="off" required="" type="search" name="q"><button type="submit" class="btn btn--primary">검색</button></form></div></dialog><div id="coming-toast" class="coming-toast" role="alert" aria-live="polite"><span class="coming-icon">🛠️</span><span class="coming-text">준비 중인 기능입니다</span></div><section class="hero-v2 has-bg" style="--hero-bg: url(https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg);"><div class="hero-v2-overlay"></div><div class="container hero-v2-inner"><div class="crumb crumb-on-dark"><a href="/">홈</a> · <a href="/manhwa">만화</a></div><div class="hero-v2-grid"><div class="hero-v2-thumb is-manhwa"><img alt="전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다" src="https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg"><button type="button" class="fav-heart  " aria-pressed="false" aria-label="북마크 추가" title="북마크 추가"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></button></div><div class="hero-v2-meta"><div class="hero-v2-badges"><span class="pill pill-status ongoing">● 연재중</span></div><h1 class="hero-v2-title">전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다</h1><div class="hero-v2-author"><span><a title="작가 &quot;안코 마이&quot; 의 다른 작품 검색" href="/search?q=%EC%95%88%EC%BD%94%20%EB%A7%88%EC%9D%B4&amp;kind=manhwa" style="color: inherit; text-decoration: underline; text-underline-offset: 2px;">안코 마이</a></span></div><div class="hero-v2-tags"><a class="hero-v2-tag" title="판타지 장르 보기" href="/manhwa?g=%ED%8C%90%ED%83%80%EC%A7%80">#판타지</a><a class="hero-v2-tag" title="라노벨 장르 보기" href="/manhwa?g=%EB%9D%BC%EB%85%B8%EB%B2%A8">#라노벨</a></div><div class="hero-v2-stats"><div class="stat"><div class="stat-num">1</div><div class="stat-key">총 회차</div></div><div class="stat"><div class="stat-num">6.5천</div><div class="stat-key">누적 조회</div></div><div class="stat"><div class="stat-num">281</div><div class="stat-key">북마크</div></div></div><div class="hero-v2-actions"><a class="cta cta-primary" href="/manhwa/u-moznd3wf-cxxd/u-mp86srzc-596t"><span class="ic">▶</span><span class="t">최신화 보기</span><span class="s">1화</span></a><a class="cta cta-ghost" href="/manhwa/u-moznd3wf-cxxd/u-mp86srzc-596t"><span class="ic">📖</span><span class="t">첫화부터 정주행</span></a><button type="button" class="cta cta-fav  " aria-pressed="false" aria-label="북마크 추가" title="북마크 추가" style="display: none;"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></span><span class="t">북마크</span></button><button id="my-local-btn" type="button" class="cta cta-primary" style="border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background-color: rgb(45, 52, 54); color: rgb(255, 255, 255);"><span class="ic">☆</span><span class="t">북마크 추가</span></button></div></div></div></div></section><main class="container"><div class="ep-section"><div class="ep-section-head"><div class="ep-section-title"><h2>전체 회차</h2><span class="ep-section-count">총 1회차</span></div><div class="ep-section-actions"><div class="ep-sort"><a class="active" href="/manhwa/u-moznd3wf-cxxd">최신순</a><a class="" href="/manhwa/u-moznd3wf-cxxd?sort=asc">첫화순</a></div></div></div><ul class="ep-list-v2"><li class="ep-row-v2 ep-row-v2--ready ep-row-v2--read"><a class="ep-row-v2-link" href="/manhwa/u-moznd3wf-cxxd/u-mp86srzc-596t"><div class="ep-row-v2-thumb"><img alt="" loading="lazy" decoding="async" src="https://i.toonflix.app/board_uploads/2026/05/16/101506_59a9284ca7e6.jpg"><span class="ep-row-v2-no">1</span></div><div class="ep-row-v2-body"><div class="ep-row-v2-title"><span class="ep-badge-new">NEW</span><strong>1화</strong></div><div class="ep-row-v2-meta"><span class="ep-row-v2-date">26.05.16</span><span class="ep-stat-rating" title="평균 평점"><svg class="ep-stat-ic" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.9 7.5.6-5.7 4.9 1.7 7.3L12 17.8 5.6 21.7l1.7-7.3L1.6 9.5l7.5-.6L12 2z"></path></svg><span class="ep-stat-val">4.5</span></span><span class="ep-stat-comments" title="댓글 33건"><svg class="ep-stat-ic" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg><span class="ep-stat-val">33</span></span><span class="ep-row-v2-views" title="6,486 조회">👁 6.5천</span></div></div><div class="ep-row-v2-arrow">›</div></a></li></ul><div class="banner-row banner-row--detail" aria-label="배너 광고"><a href="https://zxx.bet/Main?agentCode=7030" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://zxx.bet/Main?agentCode=7030"><img alt="https://zxx.bet/Main?agentCode=7030" width="750" height="180" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/221935_70d7c926b7d9.png"></a><a href="https://eazyb-10.com/EAD0234" target="_blank" rel="noopener noreferrer nofollow" class="banner-slot" aria-label="https://eazyb-10.com/EAD0234"><img alt="https://eazyb-10.com/EAD0234" width="750" height="180" loading="lazy" src="https://i.toonflix.app/board_uploads/2026/05/15/105604_0d84a3855eae.png"></a></div><section id="comments-anchor" class="cs-section"><header class="cs-head-v2"><div class="cs-title"><h2><span aria-hidden="true">💬</span> 댓글 <span class="cs-title-count">0</span>개</h2><div class="cs-counts"></div></div></header><div class="cs-login"><p>댓글을 작성하려면 로그인이 필요합니다.</p><a href="#login" data-auth-open="login" class="btn btn--primary">로그인</a><a href="#signup" data-auth-open="signup" class="btn btn--outline">회원가입</a></div><div class="cs-empty">아직 댓글이 없어요. 첫 댓글을 남겨보세요!</div></section></div></main><div class="vw-bot-mini vw-bot-mini--global vw-hidden" aria-hidden="true"><button type="button" class="vw-mini-icon" aria-label="댓글로 이동" title="댓글"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></button><button type="button" class="vw-mini-icon" aria-label="최상단으로" title="최상단"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg></button><button type="button" class="vw-mini-icon" aria-label="최하단으로" title="최하단"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg></button></div><script src="https://whoas.xyz/live/track.js" data-nscript="afterInteractive"></script><next-route-announcer style="position: absolute;"><template shadowrootmode="open"><div aria-live="assertive" id="__next-route-announcer__" role="alert" style="position: absolute; border: 0px; height: 1px; margin: -1px; padding: 0px; width: 1px; clip: rect(0px, 0px, 0px, 0px); overflow: hidden; white-space: nowrap; overflow-wrap: normal;"></div></template></next-route-announcer></body></html>

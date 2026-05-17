@@ -43,6 +43,7 @@
     const tokiState = {
         filters: { states: [], genres: [] },
         filterMode: 'AND',
+        searchQuery: '',
         isScanning: false,
         isSyncing: false,
         btnTimeout: null,
@@ -250,6 +251,81 @@
         .toki-icon-blue { display: none; } /* Hide the custom text icons as we revert to emojis */
         .toki-title { display: flex; align-items: flex-start; gap: 6px; word-break: keep-all; line-height: 1.4; }
         .toki-title .title-text { flex: 1; }
+
+        /* Search Bar Styles */
+        .toki-search-wrap {
+          position: relative;
+          display: flex;
+          align-items: center;
+          background: var(--toki-bg-input);
+          border: 1px solid var(--toki-filter-border);
+          border-radius: 6px;
+          padding: 0 10px;
+          height: 34px;
+          transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .toki-search-wrap:focus-within {
+          border-color: #0984e3;
+          box-shadow: 0 0 0 3px rgba(9, 132, 227, 0.15);
+        }
+        .toki-search-icon {
+          font-size: 13px;
+          color: var(--toki-text-muted);
+          margin-right: 8px;
+          user-select: none;
+        }
+        #toki-search-input {
+          border: none;
+          background: transparent;
+          color: var(--toki-text);
+          font-size: 13px;
+          font-weight: 600;
+          outline: none;
+          width: 180px;
+          padding: 0;
+          height: 100%;
+        }
+        #toki-search-input::placeholder {
+          color: var(--toki-text-muted);
+          font-weight: 500;
+        }
+        .toki-search-clear {
+          border: none;
+          background: transparent;
+          color: var(--toki-text-muted);
+          font-size: 12px;
+          font-weight: bold;
+          cursor: pointer;
+          padding: 0 4px;
+          margin-left: 6px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: color 0.2s;
+        }
+        .toki-search-clear:hover {
+          color: #ff4757;
+        }
+
+        /* Mobile Search Bar Overrides */
+        .toki-mobile .toki-search-wrap {
+          height: 44px;
+          border-radius: 8px;
+          margin-bottom: 8px;
+          width: 100%;
+          box-sizing: border-box;
+        }
+        .toki-mobile #toki-search-input {
+          font-size: 14px;
+          width: 100%;
+        }
+        .toki-mobile .toki-search-icon {
+          font-size: 15px;
+        }
+        .toki-mobile .toki-search-clear {
+          font-size: 14px;
+          padding: 0 8px;
+        }
     `;
     document.head.appendChild(style);
 
@@ -1173,6 +1249,10 @@
         const cards = document.querySelectorAll('.toki-card');
         const { states, genres } = tokiState.filters;
 
+        // 대소문자 및 공백 제거 정규화 유틸리티
+        const normalizeString = (str) => (str || '').toLowerCase().replace(/\s+/g, '');
+        const searchQueryNormalized = normalizeString(tokiState.searchQuery);
+
         let visibleGenres = new Set();
 
         cards.forEach(card => {
@@ -1180,6 +1260,10 @@
             const isReading = card.dataset.reading === 'true';
             const isUnread = card.dataset.reading === 'false';
             const cardGenres = card.dataset.genres ? card.dataset.genres.split(' ') : [];
+
+            // 제목 일치성 확인
+            const cardTitleNormalized = normalizeString(card.dataset.title);
+            const matchesSearch = !searchQueryNormalized || cardTitleNormalized.includes(searchQueryNormalized);
 
             let allFilters = [];
             states.forEach(s => allFilters.push({type: 'state', val: s}));
@@ -1207,7 +1291,7 @@
                 }
             }
 
-            if (finalMatch) {
+            if (finalMatch && matchesSearch) {
                 card.style.display = 'flex';
                 cardGenres.forEach(g => { if(g) visibleGenres.add(g); });
             } else {
@@ -1376,6 +1460,11 @@
             // [Mobile UI Template]
             html += `
                 <div class="toki-control-bar" style="margin-bottom:10px;">
+                    <div class="toki-search-wrap">
+                        <span class="toki-search-icon">🔍</span>
+                        <input type="text" id="toki-search-input" placeholder="제목 검색..." value="${tokiState.searchQuery || ''}" autocomplete="off">
+                        <button id="toki-search-clear" class="toki-search-clear" style="display: ${tokiState.searchQuery ? 'flex' : 'none'};">✕</button>
+                    </div>
                     <div class="toki-filter-bar">
                         <button id="btnFilterReset" class="toki-filter-btn reset">↺ 초기화</button>
                         <button id="btnFilterMode" class="toki-mode-btn ${tokiState.filterMode === 'OR' ? 'or-mode' : ''}">${tokiState.filterMode} 🔄</button>
@@ -1441,6 +1530,12 @@
                         <button class="toki-filter-btn state-toggle" data-val="reading"><div class="chk"></div>읽는중</button>
                         <button class="toki-filter-btn state-toggle" data-val="ongoing"><div class="chk"></div>연재</button>
                         <button class="toki-filter-btn state-toggle" data-val="completed"><div class="chk"></div>완결</button>
+                    </div>
+                    <div style="flex-grow:1"></div>
+                    <div class="toki-search-wrap">
+                        <span class="toki-search-icon">🔍</span>
+                        <input type="text" id="toki-search-input" placeholder="제목 검색..." value="${tokiState.searchQuery || ''}" autocomplete="off">
+                        <button id="toki-search-clear" class="toki-search-clear" style="display: ${tokiState.searchQuery ? 'flex' : 'none'};">✕</button>
                     </div>
                 </div>
                 <div class="toki-control-bar" style="margin-top:0;">
@@ -1514,7 +1609,7 @@
                 }
 
                                 html += `
-                <div class="toki-card" id="bookmark-${m.id}" data-status="${m.status}" data-reading="${m.lastReadEp != null}" data-genres="${m.genres}" style="${m.hasNewUp ? 'background:var(--toki-highlight-bg); border-color:var(--toki-highlight-border);' : ''}">
+                <div class="toki-card" id="bookmark-${m.id}" data-title="${m.title.replace(/"/g, '&quot;')}" data-status="${m.status}" data-reading="${m.lastReadEp != null}" data-genres="${m.genres}" style="${m.hasNewUp ? 'background:var(--toki-highlight-bg); border-color:var(--toki-highlight-border);' : ''}">
                     <a class="toki-card-top" href="${m.url}">
                         <div class="toki-thumb">
                             <img src="${m.thumb}" alt="thumb">
@@ -1556,6 +1651,32 @@
         }
 
         applyFilters(); // 렌더링 직후 필터 상태 복원
+
+        // [New] Search Bar Event Handlers
+        const searchInput = document.getElementById('toki-search-input');
+        const searchClear = document.getElementById('toki-search-clear');
+
+        if (searchInput && searchClear) {
+            searchInput.addEventListener('input', (e) => {
+                tokiState.searchQuery = e.target.value;
+                searchClear.style.display = tokiState.searchQuery ? 'flex' : 'none';
+                applyFilters();
+            });
+
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.target.blur(); // 모바일 가상 키패드 닫기
+                }
+            });
+
+            searchClear.addEventListener('click', () => {
+                searchInput.value = '';
+                tokiState.searchQuery = '';
+                searchClear.style.display = 'none';
+                applyFilters();
+                if (!isMobile) searchInput.focus();
+            });
+        }
 
         // 이벤트 바인딩
         const btnFilterMode = document.getElementById('btnFilterMode');
@@ -1619,6 +1740,11 @@
 
         document.getElementById('btnFilterReset').addEventListener('click', () => {
             tokiState.filters = { states: [], genres: [] };
+            tokiState.searchQuery = '';
+            const sInput = document.getElementById('toki-search-input');
+            const sClear = document.getElementById('toki-search-clear');
+            if (sInput) sInput.value = '';
+            if (sClear) sClear.style.display = 'none';
             document.querySelectorAll('.state-toggle').forEach(b => b.classList.remove('active'));
             document.querySelectorAll('.toki-genre-item').forEach(b => b.classList.remove('active'));
             applyFilters();
