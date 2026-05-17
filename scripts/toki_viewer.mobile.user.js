@@ -46,7 +46,7 @@
 // @resource       link:react/jsx-runtime       https://cdn.jsdelivr.net/npm/react@19.0.0/cjs/react-jsx-runtime.production.js
 // @resource       link:scheduler               https://cdn.jsdelivr.net/npm/scheduler@0.23.2/cjs/scheduler.production.min.js
 // @resource       link:vcv-inject-node-env     data:,unsafeWindow.process=%7Benv:%7BNODE_ENV:%22production%22%7D%7D
-// @resource       link:vim_comic_viewer        https://gist.githubusercontent.com/sibal391/898ca7f6dd82cce077093caf5bbd9b88/raw/7c64f8c9c16b2381fb06f6c6846224fa0b0b513e/test
+// @resource       link:vim_comic_viewer        https://gist.githubusercontent.com/sibal391/898ca7f6dd82cce077093caf5bbd9b88/raw/63be40d7812ee421ffcb6b084944f41dc0fa74df/test
 // @resource       overlayscrollbars-css        https://cdn.jsdelivr.net/npm/overlayscrollbars@2.10.0/styles/overlayscrollbars.min.css
 // @resource       react-toastify-css           https://cdn.jsdelivr.net/npm/react-toastify@10.0.5/dist/ReactToastify.css
 // ==/UserScript==
@@ -269,29 +269,29 @@ function getUrlsFromNextF() {
 		const urls = [];
 		for (const item of nextF) {
 			if (!Array.isArray(item)) continue;
-			const dataStr = JSON.stringify(item);
-			if (dataStr.includes('"images":') || dataStr.includes('images":')) {
-				const match = dataStr.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) || 
-				              dataStr.match(/"images"\s*:\s*(\[.*?\])/);
-				if (match) {
-					let jsonStr = match[1];
-					jsonStr = jsonStr.replace(/\\"/g, '"').replace(/\\\\/g, '\\').replace(/\\/g, '');
-					const closeIdx = jsonStr.lastIndexOf(']');
-					if (closeIdx !== -1) {
-						jsonStr = jsonStr.substring(0, closeIdx + 1);
-					}
-					try {
-						const images = JSON.parse(jsonStr);
-						if (Array.isArray(images)) {
-							for (const img of images) {
-								if (img && img.src) {
-									urls.push(img.src);
-								}
+			const chunkStr = typeof item[1] === "string" ? item[1] : (typeof item[0] === "string" ? item[0] : "");
+			if (!chunkStr || (!chunkStr.includes('"images":') && !chunkStr.includes('images":'))) continue;
+			
+			const match = chunkStr.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) || 
+			              chunkStr.match(/"images"\s*:\s*(\[.*?\])/);
+			if (match) {
+				let jsonStr = match[1];
+				jsonStr = jsonStr.replace(/\\"/g, '"').replace(/\\\\/g, '\\').replace(/\\/g, '');
+				const closeIdx = jsonStr.lastIndexOf(']');
+				if (closeIdx !== -1) {
+					jsonStr = jsonStr.substring(0, closeIdx + 1);
+				}
+				try {
+					const images = JSON.parse(jsonStr);
+					if (Array.isArray(images)) {
+						for (const img of images) {
+							if (img && img.src) {
+								urls.push(img.src);
 							}
 						}
-					} catch (e) {
-						// Ignored, fallback will handle
 					}
+				} catch (e) {
+					// Ignored, fallback will handle
 				}
 			}
 		}
@@ -299,8 +299,10 @@ function getUrlsFromNextF() {
 		// Fallback: extract any toonflix/uploads URL from nextF chunks via regex
 		if (urls.length === 0) {
 			for (const item of nextF) {
-				const itemStr = JSON.stringify(item);
-				const urlMatches = itemStr.match(/https?:\/\/[^\s"'`\\>]+?\.(?:jpg|jpeg|png|webp)/g);
+				if (!Array.isArray(item)) continue;
+				const chunkStr = typeof item[1] === "string" ? item[1] : (typeof item[0] === "string" ? item[0] : "");
+				if (!chunkStr) continue;
+				const urlMatches = chunkStr.match(/https?:\/\/[^\s"'`\\>]+?\.(?:jpg|jpeg|png|webp)/g);
 				if (urlMatches) {
 					for (let rawUrl of urlMatches) {
 						rawUrl = rawUrl.replace(/\\/g, '');

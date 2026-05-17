@@ -1597,62 +1597,9 @@ const defaultKeyBindings = {
 	increaseWidth: ["Equal"],
 	decreaseWidth: ["Minus"]
 };
-const globalActions = ["toggleViewer", "nextSeries", "previousSeries"];
-const elementActions = [
-	"nextPage",
-	"previousPage",
-	"download",
-	"refresh",
-	"speedUp",
-	"speedDown",
-	"toggleAutoScroll",
-	"increaseWidth",
-	"decreaseWidth"
-];
-const keyCodeDisplayNames = {
-	KeyI: "i",
-	KeyJ: "j",
-	KeyK: "k",
-	KeyU: "u",
-	KeyH: "h",
-	KeyL: "l",
-	KeyQ: "q",
-	KeyW: "w",
-	Numpad0: "NumPad0",
-	Enter: "Enter⏎",
-	ArrowUp: "↑",
-	ArrowDown: "↓",
-	ArrowLeft: "←",
-	ArrowRight: "→",
-	PageUp: "PgUp",
-	PageDown: "PgDown",
-	Semicolon: ";",
-	Comma: ",",
-	Period: ".",
-	Slash: "/",
-	Quote: "'",
-	BracketRight: "]",
-	BracketLeft: "[",
-	KeyS: "s",
-	Equal: "=",
-	Minus: "-"
-};
-function getKeyDisplayName(code) {
-	return keyCodeDisplayNames[code] ?? code;
-}
-const keyBindingsAtom = (0, jotai.atom)(defaultKeyBindings);
-const globalKeyToActionAtom = (0, jotai.atom)((get) => {
-	const bindings = get(keyBindingsAtom);
-	const map =  new Map();
-	for (const action of globalActions) for (const key of bindings[action]) map.set(key, action);
-	return map;
-});
-const elementKeyToActionAtom = (0, jotai.atom)((get) => {
-	const bindings = get(keyBindingsAtom);
-	const map =  new Map();
-	for (const action of elementActions) for (const key of bindings[action]) map.set(key, action);
-	return map;
-});
+const keyBindingsAtom = (0, jotai.atom)({});
+const globalKeyToActionAtom = (0, jotai.atom)(new Map());
+const elementKeyToActionAtom = (0, jotai.atom)(new Map());
 const controllerPrimitiveAtom = (0, jotai.atom)(null);
 const controllerAtom = (0, jotai.atom)((get) => get(controllerPrimitiveAtom), (get, set) => {
 	const existing = get(controllerPrimitiveAtom);
@@ -1703,12 +1650,8 @@ var Controller = class {
 	constructor(get, set) {
 		this.get = get;
 		this.set = set;
-		addEventListener("keydown", this.defaultGlobalKeyHandler);
-		addEventListener("keyup", this.defaultGlobalKeyUpHandler);
-		if (isAndroid) {
-			addEventListener("keydown", this.androidVolumeKeyHandler);
-		}
-		this.elementKeyHandler = this.defaultElementKeyHandler;
+		// Mobile touch-centric YAGNI optimization: key events registration bypassed
+		this.elementKeyHandler = null;
 	}
 
 	get options() {
