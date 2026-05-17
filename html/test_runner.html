@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TamperViewer: Auto-Scan Concurrency Test Suite</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Noto+Sans+KR:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f0c20 0%, #15102a 50%, #090514 100%);
+            --glass-bg: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.07);
+            --glass-glow: rgba(108, 92, 231, 0.15);
+            --primary: #6c5ce7;
+            --success: #00b894;
+            --error: #ff7675;
+            --text-main: #f5f6fa;
+            --text-sub: #a4b0be;
+        }
+
+        body {
+            font-family: 'Outfit', 'Noto Sans KR', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            margin: 0;
+            padding: 40px 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 2.8rem;
+            font-weight: 800;
+            margin: 0;
+            background: linear-gradient(90deg, #a8ff78 0%, #78ffd6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -1px;
+        }
+
+        p.subtitle {
+            color: var(--text-sub);
+            font-size: 1.1rem;
+            margin: 10px 0 0 0;
+        }
+
+        .card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .card-title {
+            font-size: 1.4rem;
+            font-weight: 600;
+            margin-top: 0;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .badge {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .badge-info { background: rgba(9, 132, 227, 0.2); color: #74b9ff; border: 1px solid rgba(9, 132, 227, 0.4); }
+        .badge-success { background: rgba(0, 184, 148, 0.2); color: #55efc4; border: 1px solid rgba(0, 184, 148, 0.4); }
+        .badge-error { background: rgba(255, 118, 117, 0.2); color: #ff7675; border: 1px solid rgba(255, 118, 117, 0.4); }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 35px;
+        }
+
+        button {
+            padding: 16px 24px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-family: inherit;
+        }
+
+        button.btn-test {
+            background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(108, 92, 231, 0.4);
+        }
+
+        button.btn-test:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(108, 92, 231, 0.6);
+        }
+
+        button.btn-test:active {
+            transform: translateY(1px);
+        }
+
+        .console {
+            background: #090514;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+            font-family: 'Outfit', monospace;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            max-height: 400px;
+            overflow-y: auto;
+            color: #dcdde1;
+        }
+
+        .log-line {
+            margin-bottom: 8px;
+            border-left: 3px solid transparent;
+            padding-left: 10px;
+        }
+
+        .log-info { border-color: #0984e3; color: #74b9ff; }
+        .log-success { border-color: #00b894; color: #55efc4; font-weight: 600; }
+        .log-error { border-color: #d63031; color: #ff7675; font-weight: 600; }
+        .log-warn { border-color: #f1c40f; color: #f39c12; }
+
+        .result-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 25px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            display: none;
+        }
+
+        .result-box.pass {
+            background: rgba(0, 184, 148, 0.15);
+            border: 1px solid rgba(0, 184, 148, 0.3);
+            color: #55efc4;
+        }
+
+        .result-box.fail {
+            background: rgba(255, 118, 117, 0.15);
+            border: 1px solid rgba(255, 118, 117, 0.3);
+            color: #ff7675;
+        }
+
+        .divider {
+            height: 1px;
+            background: rgba(255, 255, 255, 0.08);
+            margin: 25px 0;
+        }
+
+        /* Micro-animations */
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(108, 92, 231, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(108, 92, 231, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(108, 92, 231, 0); }
+        }
+
+        .pulse-active {
+            animation: pulse 1.5s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>TamperViewer: Concurrency Debugger</h1>
+            <p class="subtitle">Sena's Smart Scan Rigorous Integrity Testing Suite</p>
+        </header>
+
+        <div class="card">
+            <div class="card-title">
+                <span>⚡ 시뮬레이션 테스트 러너</span>
+                <span class="badge badge-info">Status: Ready</span>
+            </div>
+            <p style="color: var(--text-sub); line-height: 1.6; margin-top: 0;">
+                백그라운드 스캔 도중 사용자의 수동 조작(예: 새로운 북마크 추가)이 발생했을 때의 
+                <b>동시성 유실 업데이트(Lost Update / Stale Data Overwrite)</b> 결함과, 패치 버전의 무결성을 증명합니다.
+            </p>
+            <div class="divider"></div>
+
+            <div class="btn-group">
+                <button class="btn-test" id="run-legacy-btn">
+                    🚨 기존 버전 시뮬레이션 (결함)
+                </button>
+                <button class="btn-test" id="run-patch-btn" style="background: linear-gradient(135deg, #00b894 0%, #00cec9 100%); box-shadow: 0 4px 15px rgba(0, 184, 148, 0.4);">
+                    ✨ 패치 버전 시뮬레이션 (무결)
+                </button>
+            </div>
+
+            <div class="console" id="test-console">
+                <div class="log-line log-warn">[SYSTEM] 테스트 시작 준비 완료. 시뮬레이션할 버전을 선택하세요.</div>
+            </div>
+
+            <div class="result-box" id="test-result">
+                <span id="result-text">TEST RESULT: PASS</span>
+                <span id="result-status-badge" class="badge">PASS</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 유저스크립트 원본 파서 모킹
+        // ==========================================
+        function parseExactUpdatedAt(htmlText) {
+            try {
+                const Q = '[\\\\"]+';
+                const reAvail = new RegExp('availableAt' + Q + ':' + Q + '(\\d{4}-[^"\\\\]+?)' + Q);
+                const rePub = new RegExp('publishedAt' + Q + ':' + Q + '([^"\\\\]+?)' + Q);
+                const reCrt = new RegExp('createdAt' + Q + ':' + Q + '([^"\\\\]+?)' + Q);
+
+                const availMatch = htmlText.match(reAvail);
+                const pubMatch = htmlText.match(rePub);
+                const crtMatch = htmlText.match(reCrt);
+
+                let bestDate = null;
+                if (availMatch) {
+                    bestDate = new Date(availMatch[1]);
+                    if (bestDate.getUTCHours() === 0 && bestDate.getUTCMinutes() === 0 && crtMatch) {
+                        const crtDate = new Date(crtMatch[1]);
+                        bestDate.setUTCHours(crtDate.getUTCHours(), crtDate.getUTCMinutes(), 0, 0);
+                    }
+                    return bestDate.getTime();
+                }
+                if (pubMatch && crtMatch) {
+                    const pubDate = new Date(pubMatch[1]);
+                    const crtDate = new Date(crtMatch[1]);
+                    pubDate.setUTCHours(crtDate.getUTCHours(), crtDate.getUTCMinutes(), 0, 0);
+                    return pubDate.getTime();
+                }
+                if (crtMatch) return new Date(crtMatch[1]).getTime();
+            } catch (e) {}
+            return null;
+        }
+
+        function parseStatus(doc) {
+            const statusEl = doc.querySelector('.hero-v2-badges .pill-status');
+            if (statusEl) {
+                return statusEl.classList.contains('completed') ? 'completed' : 'ongoing';
+            }
+            return 'ongoing';
+        }
+
+        function extractShortEp(titleText) {
+            if(!titleText) return '';
+            const match = titleText.match(/(\d+(?:\.\d+)?)\s*화/);
+            return match ? match[1] + '화' : titleText;
+        }
+
+        // ==========================================
+        // 2. 가상 LocalStorage 모킹
+        // ==========================================
+        let mockStorage = {};
+        const STORAGE_KEY = 'toki_local_bookmarks_v9';
+
+        function getBookmarks() {
+            return JSON.parse(mockStorage[STORAGE_KEY] || '{}');
+        }
+
+        function saveBookmarks(data) {
+            mockStorage[STORAGE_KEY] = JSON.stringify(data);
+        }
+
+        // ==========================================
+        // 3. 테스트 로깅 유틸
+        // ==========================================
+        const con = document.getElementById('test-console');
+        const resBox = document.getElementById('test-result');
+        const resText = document.getElementById('result-text');
+        const resBadge = document.getElementById('result-status-badge');
+
+        function log(msg, type = 'info') {
+            const line = document.createElement('div');
+            line.className = `log-line log-${type}`;
+            line.innerText = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            con.appendChild(line);
+            con.scrollTop = con.scrollHeight;
+        }
+
+        function clearConsole() {
+            con.innerHTML = '';
+            resBox.style.display = 'none';
+        }
+
+        // ==========================================
+        // 4. 기존(결함) 버전의 스캐너 시뮬레이션
+        // ==========================================
+        async function simulateLegacyScan() {
+            log('▶ 기존 결함 버전을 시뮬레이션합니다.', 'warn');
+            
+            // 1. 메모리에 currentMarks 적재 (스캔 시작 시점의 스냅샷)
+            const currentMarks = getBookmarks();
+            log(`[스캔 시작] 현재 로컬 스토리지 북마크 수: ${Object.keys(currentMarks).length}개`, 'info');
+
+            // 2. 비동기 Fetch 시뮬레이션 시작 (로컬 HTML Mockup 파일 읽기)
+            log('[비동기 Fetch] 뉴토끼 작품 정보 가져오는 중...', 'info');
+            
+            // Fetch 도중에 사용자가 수동 북마크 변경(Race Condition 유발)하는 타이머 실행
+            setTimeout(() => {
+                log('💥 [사용자 조작] 스캔이 돌고 있는 중간에 사용자가 "유치원 WARS"를 수동으로 북마크 추가함!', 'warn');
+                const latest = getBookmarks();
+                latest['kindergarten_wars'] = {
+                    id: 'kindergarten_wars',
+                    title: '유치원 WARS',
+                    addedAt: Date.now()
+                };
+                saveBookmarks(latest);
+                log(`[로컬 스토리지 실시간 반영] 북마크 개수: ${Object.keys(getBookmarks()).length}개`, 'info');
+            }, 100);
+
+            // Fetch 대기 (200ms)
+            await new Promise(resolve => setTimeout(resolve, 200));
+
+            try {
+                // mock 데이터 파싱
+                const response = await fetch('./뉴토끼(만화)_목차_전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다.html');
+                const text = await response.text();
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(text, 'text/html');
+
+                const key = 'strongest_mage';
+                const m = currentMarks[key];
+                
+                if (m) {
+                    log('[파서 작동] HTML DOM 분석 완료.', 'info');
+                    m.status = parseStatus(doc);
+                    m.lastScannedAt = Date.now();
+                    
+                    const epList = doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link');
+                    if (epList.length > 0) {
+                        const latestEpStr = epList[0].querySelector('strong').innerText;
+                        m.latestEp = extractShortEp(latestEpStr);
+                        m.latestEpLink = epList[0].getAttribute('href');
+                        m.exactUpdatedAt = parseExactUpdatedAt(text);
+                        m.parsedUpdatedAt = m.exactUpdatedAt || Date.now();
+                        log(`[파서 검증] 최신화: ${m.latestEp}, exactTime: ${m.exactUpdatedAt ? new Date(m.exactUpdatedAt).toLocaleString() : '실패'}`, 'success');
+                    }
+                }
+            } catch (e) {
+                log(`Fetch 실패: ${e.message}`, 'error');
+            }
+
+            // 3. 기존 결함 저장 로직: Fetch 이전의 스냅샷 currentMarks로 통째로 덮어씀
+            log('[스캔 완료] 스캔 결과를 로컬 스토리지에 최종 저장합니다.', 'info');
+            saveBookmarks(currentMarks); 
+
+            // 결과 검증
+            const finalMarks = getBookmarks();
+            log(`[최종 상태] 로컬 스토리지 내의 북마크 개수: ${Object.keys(finalMarks).length}개`, 'info');
+
+            if (!finalMarks['kindergarten_wars']) {
+                log('❌ [결함 확인] 스캔 도중 사용자가 수동 추가했던 "유치원 WARS" 북마크 데이터가 완전히 유실(Lost Update)되었습니다!', 'error');
+                showResult(false, 'Legacy Version: FAILED (Lost Update Occurred)');
+            } else {
+                log('✅ [검증 실패] 유실이 발생하지 않았습니다?', 'success');
+            }
+        }
+
+        // ==========================================
+        // 5. 패치(무결) 버전의 스캐너 시뮬레이션
+        // ==========================================
+        async function simulatePatchScan() {
+            log('▶ 패치 버전(무결)을 시뮬레이션합니다.', 'success');
+
+            // 1. 대기열 생성
+            const queue = ['strongest_mage'];
+            log(`[스캔 시작] 스캔 대기열 생성 완료: ${JSON.stringify(queue)}`, 'info');
+
+            // 2. 비동기 Fetch 시뮬레이션 시작
+            log('[비동기 Fetch] 뉴토끼 작품 정보 가져오는 중...', 'info');
+
+            // Fetch 도중에 사용자가 수동 북마크 변경(Race Condition 유발)하는 타이머 실행
+            setTimeout(() => {
+                log('💥 [사용자 조작] 스캔이 돌고 있는 중간에 사용자가 "유치원 WARS"를 수동으로 북마크 추가함!', 'warn');
+                const latest = getBookmarks();
+                latest['kindergarten_wars'] = {
+                    id: 'kindergarten_wars',
+                    title: '유치원 WARS',
+                    addedAt: Date.now()
+                };
+                saveBookmarks(latest);
+                log(`[로컬 스토리지 실시간 반영] 북마크 개수: ${Object.keys(getBookmarks()).length}개`, 'info');
+            }, 100);
+
+            // Fetch 대기 (200ms)
+            await new Promise(resolve => setTimeout(resolve, 200));
+
+            // [Precision Update] 스캔 수행 직전에 스토리지로부터 최신 m 로드
+            const latestMarks = getBookmarks();
+            const key = 'strongest_mage';
+            const m = { ...latestMarks[key] }; // 안전 복사
+
+            if (!m) {
+                log(`[Error] ${key} 북마크를 찾을 수 없음`, 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('./뉴토끼(만화)_목차_전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다.html');
+                const text = await response.text();
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(text, 'text/html');
+
+                log('[파서 작동] HTML DOM 분석 완료.', 'info');
+                m.status = parseStatus(doc);
+                m.lastScannedAt = Date.now();
+                
+                const epList = doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link');
+                if (epList.length > 0) {
+                    const latestEpStr = epList[0].querySelector('strong').innerText;
+                    m.latestEp = extractShortEp(latestEpStr);
+                    m.latestEpLink = epList[0].getAttribute('href');
+                    m.exactUpdatedAt = parseExactUpdatedAt(text);
+                    m.parsedUpdatedAt = m.exactUpdatedAt || Date.now();
+                    log(`[파서 검증] 최신화: ${m.latestEp}, exactTime: ${m.exactUpdatedAt ? new Date(m.exactUpdatedAt).toLocaleString() : '실패'}`, 'success');
+                }
+            } catch (e) {
+                log(`Fetch 실패: ${e.message}`, 'error');
+            }
+
+            // 3. 패치된 저장 로직: 저장 직전에 최신 북마크를 다시 로드한 후, 해당 key 엔트리만 갱신하여 덮어씀
+            log('[스캔 완료] 스캔 결과를 로컬 스토리지에 안전하게 기록합니다.', 'info');
+            
+            const currentLatestMarks = getBookmarks();
+            if (currentLatestMarks[key]) {
+                currentLatestMarks[key] = {
+                    ...currentLatestMarks[key],
+                    status: m.status,
+                    lastScannedAt: m.lastScannedAt,
+                    latestEp: m.latestEp,
+                    latestEpLink: m.latestEpLink,
+                    exactUpdatedAt: m.exactUpdatedAt,
+                    parsedUpdatedAt: m.parsedUpdatedAt,
+                    latestUpdatedAt: Date.now()
+                };
+                saveBookmarks(currentLatestMarks);
+                log('[동시성 보호 성공] 최신 북마크 상태를 유지하며 해당 항목 정보만 오차 없이 부분 갱신하여 저장함.', 'success');
+            }
+
+            // 결과 검증
+            const finalMarks = getBookmarks();
+            log(`[최종 상태] 로컬 스토리지 내의 북마크 개수: ${Object.keys(finalMarks).length}개`, 'info');
+
+            if (finalMarks['kindergarten_wars'] && finalMarks['strongest_mage'].latestEp) {
+                log('🎉 [무결성 확인] 스캔 완료 후에도 스캔 중간에 추가되었던 "유치원 WARS" 북마크가 안전하게 보존되었습니다!', 'success');
+                showResult(true, 'Patch Version: PASSED (Zero Data Loss Guarantee)');
+            } else {
+                log('❌ [검증 실패] 데이터 유실이 확인되었습니다.', 'error');
+                showResult(false, 'Patch Version: FAILED');
+            }
+        }
+
+        // ==========================================
+        // 6. 결과 출력 유틸
+        // ==========================================
+        function showResult(isPass, text) {
+            resBox.style.display = 'flex';
+            resBox.className = `result-box ${isPass ? 'pass' : 'fail'}`;
+            resText.innerText = text;
+            resBadge.innerText = isPass ? 'PASS' : 'FAIL';
+            resBadge.className = `badge ${isPass ? 'badge-success' : 'badge-error'}`;
+        }
+
+        function initTestEnvironment() {
+            // 초기 북마크 세팅
+            const initial = {
+                'strongest_mage': {
+                    id: 'strongest_mage',
+                    title: '전생에 최강 마도사였던 나',
+                    url: './뉴토끼(만화)_목차_전생에 최강 마도사였던 나, 이세계 마법으로 무쌍한다.html',
+                    latestEp: '100화',
+                    addedAt: Date.now()
+                }
+            };
+            mockStorage = {};
+            saveBookmarks(initial);
+        }
+
+        // ==========================================
+        // 7. 이벤트 바인딩
+        // ==========================================
+        document.getElementById('run-legacy-btn').onclick = async function() {
+            clearConsole();
+            initTestEnvironment();
+            this.classList.add('pulse-active');
+            try {
+                await simulateLegacyScan();
+            } finally {
+                this.classList.remove('pulse-active');
+            }
+        };
+
+        document.getElementById('run-patch-btn').onclick = async function() {
+            clearConsole();
+            initTestEnvironment();
+            this.classList.add('pulse-active');
+            try {
+                await simulatePatchScan();
+            } finally {
+                this.classList.remove('pulse-active');
+            }
+        };
+    </script>
+</body>
+</html>

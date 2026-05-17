@@ -1221,7 +1221,9 @@
             const key = q.shift();
             localStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(q));
 
-            const m = currentMarks[key];
+            // [Precision Update] Fetch the absolute latest mark object from storage at the moment of scanning
+            const latestMarks = getBookmarks();
+            const m = latestMarks[key];
             if (!m) return;
 
             const scannedIdx = originalTotal - q.length;
@@ -1277,7 +1279,26 @@
 
             // 레이트 리밋 방어 강제 딜레이
             await new Promise(resolve => setTimeout(resolve, 300));
-            saveBookmarks(currentMarks);
+
+            // [Concurrency Fix] Save exclusively the newly scanned item to the absolute latest bookmarks state
+            const currentLatestMarks = getBookmarks();
+            if (currentLatestMarks[key]) {
+                currentLatestMarks[key] = {
+                    ...currentLatestMarks[key],
+                    status: m.status,
+                    lastScannedAt: m.lastScannedAt,
+                    genres: m.genres,
+                    latestEp: m.latestEp,
+                    latestEpLink: m.latestEpLink,
+                    latestDate: m.latestDate,
+                    exactUpdatedAt: m.exactUpdatedAt,
+                    parsedUpdatedAt: m.parsedUpdatedAt,
+                    latestUpdatedAt: m.latestUpdatedAt,
+                    nextEp: m.nextEp,
+                    nextEpLink: m.nextEpLink
+                };
+                saveBookmarks(currentLatestMarks);
+            }
         };
 
         const enqueue = async () => {
@@ -1931,5 +1952,9 @@
     injectViewerUI();
     if (location.pathname.startsWith('/manhwa/')) injectManhwaButton();
     if (location.pathname === '/favorites') renderFavoritesPage();
+
+    // [New] Trigger Automatic Background Scan on page load (Auto-Scan)
+    // Runs silently utilizing browser locks to ensure only one tab executes it.
+    runBackgroundScan('auto');
 
 })();
