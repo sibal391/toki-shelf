@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Toki Mark
 // @namespace    http://tampermonkey.net/
-// @version      260517163239
+// @version      260517183500
 // @description  비로그인으로 뉴토끼 북마크 관리를 가능하게 해주는 스크립트입니다.
 // @license      MIT
 // @match        *://sbxh1.com/*
@@ -325,6 +325,30 @@
         .toki-mobile .toki-search-clear {
           font-size: 14px;
           padding: 0 8px;
+        }
+
+        /* Custom Thumbnail Bookmark Button Overrides */
+        .my-local-fav-heart {
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          background: rgba(0, 0, 0, 0.4) !important;
+          border-radius: 50% !important;
+          width: 38px !important;
+          height: 38px !important;
+          padding: 0 !important;
+          transition: background-color 0.2s, transform 0.2s !important;
+          z-index: 10 !important;
+        }
+        .my-local-fav-heart:hover {
+          background: rgba(0, 0, 0, 0.6) !important;
+          transform: scale(1.1) !important;
+        }
+        .my-local-fav-heart svg {
+          transition: transform 0.2s, fill 0.2s, stroke 0.2s !important;
+        }
+        .my-local-fav-heart:active svg {
+          transform: scale(0.8) !important;
         }
     `;
     document.head.appendChild(style);
@@ -853,13 +877,43 @@
     });
     globalPinObserver.observe(document.body, { subtree: true, attributeFilter: ['class'] });
 
+    function isViewerPage() {
+        return /^\/manhwa\/[^/]+\/[^/?#]+/.test(location.pathname);
+    }
+
+    function isViewerUIApplied() {
+        const botActions = document.querySelector('.vw-bot-actions');
+        if (!botActions) return true;
+
+        const siteBookmarkBtn = Array.from(botActions.children).find(el => 
+            el.innerText.includes('책갈피') || 
+            el.getAttribute('aria-label')?.includes('책갈피') || 
+            el.title?.includes('책갈피')
+        );
+        if (siteBookmarkBtn) return false;
+
+        const favLink = botActions.querySelector(`#${ID_VIEWER_UI}`);
+        if (!favLink) return false;
+
+        const children = Array.from(botActions.children);
+        const prevBtn = children.find(el => el.innerText.includes('이전화') || el.getAttribute('aria-label')?.includes('이전화') || el.title?.includes('이전화'));
+        const listBtn = children.find(el => el.innerText.includes('목록') || el.getAttribute('aria-label')?.includes('목록') || el.title?.includes('목록'));
+        const nextBtn = children.find(el => el.innerText.includes('다음화') || el.getAttribute('aria-label')?.includes('다음화') || el.title?.includes('다음화'));
+
+        if (prevBtn && children.indexOf(prevBtn) > children.indexOf(favLink)) return false;
+        if (listBtn && children.indexOf(favLink) > children.indexOf(listBtn)) return false;
+        if (nextBtn && children.indexOf(listBtn) > children.indexOf(nextBtn)) return false;
+
+        return true;
+    }
+
     // ==========================================
     // 2. 뷰어 트래킹
     // ==========================================
     function injectViewerUI() {
-        if (!location.pathname.match(/^\/manhwa\/\d+\/[^/?#]+/)) return;
+        if (!location.pathname.match(/^\/manhwa\/[^/]+\/[^/?#]+/)) return;
 
-        const match = location.pathname.match(/^\/manhwa\/(\d+)\/([^/?#]+)$/);
+        const match = location.pathname.match(/^\/manhwa\/([^/]+)\/([^/?#]+)$/);
         if (match) {
             const workId = match[1];
             let marks = getBookmarks();
@@ -939,19 +993,32 @@
         }
 
         const botActions = document.querySelector('.vw-bot-actions');
-        if (botActions && !document.getElementById('toki-go-bookmark')) {
-            const siteBookmarkBtn = Array.from(botActions.children).find(el => el.innerText.includes('책갈피'));
-            if (siteBookmarkBtn) siteBookmarkBtn.remove();
+        if (botActions) {
+            // Find original bookmark button if exists
+            const siteBookmarkBtn = Array.from(botActions.children).find(el => el.innerText.includes('책갈피') || el.getAttribute('aria-label')?.includes('책갈피') || el.title?.includes('책갈피'));
 
-            const favLink = document.createElement('a');
-            favLink.className = 'vw-act';
-            favLink.id = ID_VIEWER_UI;
-            favLink.href = '/favorites';
-            favLink.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>북마크</span>`;
+            // Create or get custom bookmark link
+            let favLink = botActions.querySelector(`#${ID_VIEWER_UI}`);
+            if (!favLink) {
+                const globalFavLink = document.getElementById(ID_VIEWER_UI);
+                if (globalFavLink && globalFavLink.isConnected) {
+                    favLink = globalFavLink;
+                } else {
+                    favLink = document.createElement('a');
+                    favLink.className = 'vw-act';
+                    favLink.id = ID_VIEWER_UI;
+                    favLink.href = '/favorites';
+                    favLink.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>북마크</span>`;
+                }
+            }
 
-            const listBtn = Array.from(botActions.children).find(el => el.innerText.includes('목록'));
-            if (listBtn) listBtn.after(favLink);
-            else botActions.appendChild(favLink);
+            if (siteBookmarkBtn) {
+                botActions.replaceChild(favLink, siteBookmarkBtn);
+            } else if (!favLink.parentNode) {
+                const listBtn = Array.from(botActions.children).find(el => el.innerText.includes('목록') || el.getAttribute('aria-label')?.includes('목록') || el.title?.includes('목록'));
+                if (listBtn) botActions.insertBefore(favLink, listBtn);
+                else botActions.appendChild(favLink);
+            }
         }
     }
 
@@ -959,69 +1026,109 @@
     // 3. 작품 홈 (북마크 버튼 & 메인버튼 하이재킹)
     // ==========================================
     function injectManhwaButton() {
-        if (document.getElementById(ID_MANHWA_BTN)) return;
         if (!location.pathname.startsWith('/manhwa/')) return;
         const pathParts = location.pathname.split('/');
         if (pathParts.length !== 3) return;
-
         const workId = pathParts[2];
-        const actionBox = document.querySelector('.hero-v2-actions');
-        if (!actionBox) return;
 
-        const mainCtaBtn = actionBox.querySelector('.cta-primary');
-        const marks = getBookmarks();
-        if (mainCtaBtn && marks[workId]) {
-            if (marks[workId].nextEpLink) {
-                mainCtaBtn.setAttribute('href', marks[workId].nextEpLink);
-                const epText = marks[workId].nextEp === '다음화' ? '다음화' : marks[workId].nextEp;
-                mainCtaBtn.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${epText}</span>`;
-            } else if (marks[workId].lastReadEpLink) {
-                mainCtaBtn.setAttribute('href', marks[workId].lastReadEpLink);
-                mainCtaBtn.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${marks[workId].lastReadEp}</span>`;
+        // 1. Inject main CTA button
+        let localBtn = document.getElementById(ID_MANHWA_BTN);
+        const actionBox = document.querySelector('.hero-v2-actions');
+        if (actionBox && !localBtn) {
+            // Hijack cta-fav
+            const originalFav = actionBox.querySelector('.cta-fav');
+            if (originalFav && originalFav.style.display !== 'none') originalFav.style.display = 'none';
+
+            // Hijack main CTA
+            const mainCtaBtn = actionBox.querySelector('.cta-primary');
+            const marks = getBookmarks();
+            if (mainCtaBtn && marks[workId]) {
+                if (marks[workId].nextEpLink) {
+                    mainCtaBtn.setAttribute('href', marks[workId].nextEpLink);
+                    const epText = marks[workId].nextEp === '다음화' ? '다음화' : marks[workId].nextEp;
+                    mainCtaBtn.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${epText}</span>`;
+                } else if (marks[workId].lastReadEpLink) {
+                    mainCtaBtn.setAttribute('href', marks[workId].lastReadEpLink);
+                    mainCtaBtn.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${marks[workId].lastReadEp}</span>`;
+                }
             }
+
+            localBtn = document.createElement('button');
+            localBtn.id = ID_MANHWA_BTN;
+            localBtn.type = 'button';
+            localBtn.className = 'cta cta-primary';
+            localBtn.style.border = 'none';
+            actionBox.appendChild(localBtn);
         }
 
-        const originalFav = actionBox.querySelector('.cta-fav');
-        if (originalFav && originalFav.style.display !== 'none') originalFav.style.display = 'none';
+        // 2. Inject thumbnail button
+        const ID_THUMB_BTN = 'my-local-thumb-btn';
+        let thumbBtn = document.getElementById(ID_THUMB_BTN);
+        const thumbContainer = document.querySelector('.hero-v2-thumb');
+        if (thumbContainer && !thumbBtn) {
+            const originalFavHeart = thumbContainer.querySelector('.fav-heart');
+            if (originalFavHeart) originalFavHeart.style.display = 'none';
 
-        const titleEl = document.querySelector('.hero-v2-title');
-        const title = titleEl ? titleEl.innerText.trim() : document.title;
-        const thumbEl = document.querySelector('.hero-v2-thumb img');
-        const thumb = thumbEl ? thumbEl.src : '';
-        const genreEls = document.querySelectorAll('.hero-v2-tags .hero-v2-tag');
-        const genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
+            thumbBtn = document.createElement('button');
+            thumbBtn.id = ID_THUMB_BTN;
+            thumbBtn.type = 'button';
+            thumbBtn.className = 'fav-heart my-local-fav-heart';
+            thumbBtn.style.border = 'none';
+            thumbBtn.style.cursor = 'pointer';
+            thumbContainer.appendChild(thumbBtn);
+        }
 
-        const latestEpEl = document.querySelector('.ep-list-v2 .ep-row-v2-title strong');
-        const latestEp = latestEpEl ? extractShortEp(latestEpEl.innerText) : '';
-        const latestEpLinkEl = document.querySelector('.ep-list-v2 .ep-row-v2-link');
-        const latestEpLink = latestEpLinkEl ? latestEpLinkEl.getAttribute('href') : '';
-        const latestDateEl = document.querySelector('.ep-list-v2 .ep-row-v2-date');
-        const latestDate = latestDateEl ? latestDateEl.innerText.trim() : '';
-        const firstEpBtn = document.querySelector('.cta-ghost');
-        const firstEpLink = firstEpBtn ? firstEpBtn.getAttribute('href') : '';
-
-        const localBtn = document.createElement('button');
-        localBtn.id = ID_MANHWA_BTN;
-        localBtn.type = 'button';
-        localBtn.className = 'cta cta-primary';
-        localBtn.style.border = 'none';
-
-        const updateBtnUI = () => {
+        // 3. Keep both in sync with a single update function
+        const updateAllButtonsUI = () => {
             const _marks = getBookmarks();
             const isMarked = !!_marks[workId];
-            localBtn.innerHTML = `<span class="ic">${isMarked ? '⭐' : '☆'}</span><span class="t">${isMarked ? '북마크 취소' : '북마크 추가'}</span>`;
-            localBtn.style.backgroundColor = isMarked ? '#ff4757' : '#2d3436';
-            localBtn.style.color = '#ffffff';
-        };
-        updateBtnUI();
+            
+            if (localBtn) {
+                localBtn.innerHTML = `<span class="ic">${isMarked ? '⭐' : '☆'}</span><span class="t">${isMarked ? '북마크 취소' : '북마크 추가'}</span>`;
+                localBtn.style.backgroundColor = isMarked ? '#ff4757' : '#2d3436';
+                localBtn.style.color = '#ffffff';
+            }
 
-        localBtn.onclick = async function() {
+            if (thumbBtn) {
+                thumbBtn.innerHTML = isMarked ? `
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffd700" stroke="#ffd700" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                ` : `
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                `;
+            }
+        };
+        updateAllButtonsUI();
+
+        // 4. Shared click logic
+        const toggleBookmark = async () => {
             const _marks = getBookmarks();
             if (_marks[workId]) {
                 const confirmDelete = await TokiUI.confirm('북마크 해제', '해당 작품을 로컬 북마크에서 제거합니다.');
-                if(confirmDelete) { delete _marks[workId]; TokiUI.toast('작품이 북마크에서 제외되었습니다.'); }
-                else return;
+                if(confirmDelete) { 
+                    delete _marks[workId]; 
+                    TokiUI.toast('작품이 북마크에서 제외되었습니다.'); 
+                } else return;
             } else {
+                const titleEl = document.querySelector('.hero-v2-title');
+                const title = titleEl ? titleEl.innerText.trim() : document.title;
+                const thumbEl = document.querySelector('.hero-v2-thumb img');
+                const thumb = thumbEl ? thumbEl.src : '';
+                const genreEls = document.querySelectorAll('.hero-v2-tags .hero-v2-tag');
+                const genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
+
+                const latestEpEl = document.querySelector('.ep-list-v2 .ep-row-v2-title strong');
+                const latestEp = latestEpEl ? extractShortEp(latestEpEl.innerText) : '';
+                const latestEpLinkEl = document.querySelector('.ep-list-v2 .ep-row-v2-link');
+                const latestEpLink = latestEpLinkEl ? latestEpLinkEl.getAttribute('href') : '';
+                const latestDateEl = document.querySelector('.ep-list-v2 .ep-row-v2-date');
+                const latestDate = latestDateEl ? latestDateEl.innerText.trim() : '';
+                const firstEpBtn = document.querySelector('.cta-ghost');
+                const firstEpLink = firstEpBtn ? firstEpBtn.getAttribute('href') : '';
+
                 const now = Date.now();
                 const exactTime = parseExactUpdatedAt(document.documentElement.innerHTML);
                 _marks[workId] = {
@@ -1035,9 +1142,11 @@
             }
             saveBookmarks(_marks);
             if(typeof GistSync !== 'undefined') GistSync.push();
-            updateBtnUI();
+            updateAllButtonsUI();
         };
-        actionBox.appendChild(localBtn);
+
+        if (localBtn) localBtn.onclick = toggleBookmark;
+        if (thumbBtn) thumbBtn.onclick = toggleBookmark;
     }
 
     // ==========================================
@@ -1804,16 +1913,15 @@
                 return;
             }
 
-            if (newPath.startsWith('/manhwa/')) {
+            if (isViewerPage()) {
+                if (!isViewerUIApplied()) injectViewerUI();
+            } else if (newPath.startsWith('/manhwa/')) {
                 if (!document.getElementById(ID_MANHWA_BTN)) injectManhwaButton();
-                if (!document.getElementById(ID_VIEWER_UI)) injectViewerUI();
             } else if (newPath === '/favorites') {
                 const dirty = localStorage.getItem(DIRTY_KEY);
                 if (!document.getElementById(ID_BOOKMARKS_WRAPPER) || dirty !== '0') {
                     renderFavoritesPage();
                 }
-            } else {
-                if (!document.getElementById(ID_VIEWER_UI)) injectViewerUI();
             }
         }, 150);
     });
