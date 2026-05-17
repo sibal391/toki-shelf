@@ -1236,8 +1236,8 @@ function getUrlsFromSources(picture) {
 function getSrcFromSrcset(srcset) {
 	return srcset.split(",").map((x) => x.split(/\s+/)[0]).filter((x) => x !== void 0);
 }
-const scrollElementStateAtom = (0, jotai.atom)(null);
-const scrollElementAtom = (0, jotai.atom)((get) => get(scrollElementStateAtom)?.div ?? null);
+let activeResizeObserver = null;
+const scrollElementAtom = (0, jotai.atom)(null);
 const scrollElementSizeAtom = (0, jotai.atom)({
 	width: 0,
 	height: 0,
@@ -1640,28 +1640,7 @@ const keyCodeDisplayNames = {
 function getKeyDisplayName(code) {
 	return keyCodeDisplayNames[code] ?? code;
 }
-const keyBindingsStorageAtomAtom = (0, jotai.atom)((get) => {
-	return atomWithGmValue(`vim_comic_viewer.keybindings.${get(preferencesPresetAtom)}`, void 0);
-});
-const keyBindingsLoadableAtom = (0, jotai_utils.loadable)((0, jotai_cache.atomWithCache)((get) => get(get(keyBindingsStorageAtomAtom))));
-const keyBindingsAtom = (0, jotai.atom)((get) => {
-	const loaded = get(keyBindingsLoadableAtom);
-	const stored = loaded.state === "hasData" ? loaded.data : void 0;
-	return {
-		...defaultKeyBindings,
-		...stored
-	};
-}, async (get, set, update) => {
-	const storageAtom = get(keyBindingsStorageAtomAtom);
-	if (update === jotai_utils.RESET) {
-		await set(storageAtom, void 0);
-		return;
-	}
-	await set(storageAtom, {
-		...await get(storageAtom),
-		...update
-	});
-});
+const keyBindingsAtom = (0, jotai.atom)(defaultKeyBindings);
 const globalKeyToActionAtom = (0, jotai.atom)((get) => {
 	const bindings = get(keyBindingsAtom);
 	const map =  new Map();
@@ -1945,20 +1924,23 @@ function maybeNotHotkey(event) {
 	return ctrlKey || altKey || metaKey || isTyping(event);
 }
 const setScrollElementAtom = (0, jotai.atom)(null, async (get, set, div) => {
-	const previous = get(scrollElementStateAtom);
-	if (previous?.div === div) return;
-	previous?.resizeObserver.disconnect();
+	const previousDiv = get(scrollElementAtom);
+	if (previousDiv === div) return;
+	if (activeResizeObserver) {
+		activeResizeObserver.disconnect();
+		activeResizeObserver = null;
+	}
 	if (div === null) {
-		set(scrollElementStateAtom, null);
+		set(scrollElementAtom, null);
 		return;
 	}
 	const setScrollElementSize = () => {
 		set(maxSizeAtom, div.getBoundingClientRect());
 		set(correctScrollAtom);
 	};
-	const resizeObserver = new ResizeObserver(setScrollElementSize);
-	resizeObserver.observe(div);
-	resizeObserver.observe(div.firstElementChild);
+	activeResizeObserver = new ResizeObserver(setScrollElementSize);
+	activeResizeObserver.observe(div);
+	activeResizeObserver.observe(div.firstElementChild);
 	div.addEventListener("wheel", navigateWithWheel);
 	function navigateWithWheel(event) {
 		if (get(webtoonModeAtom)) return;
@@ -1969,10 +1951,7 @@ const setScrollElementAtom = (0, jotai.atom)(null, async (get, set, div) => {
 		event.preventDefault();
 		event.stopPropagation();
 	}
-	set(scrollElementStateAtom, {
-		div,
-		resizeObserver
-	});
+	set(scrollElementAtom, div);
 	setScrollElementSize();
 	set(setViewerImmersiveAtom, get(wasImmersiveAtom));
 	return () => {
@@ -3159,8 +3138,16 @@ const RightSideHiddenButton = styled("button", {
 function SideSeriesButtons() {
 	const { onNextSeries, onPreviousSeries, hasPreviousSeries, hasNextSeries } = (0, jotai.useAtomValue)(viewerOptionsAtom);
 	const scrollElement = (0, jotai.useAtomValue)(scrollElementAtom);
-	const prevDisabled = hasPreviousSeries === false;
-	const nextDisabled = hasNextSeries === false;
+	const prevDisabled = hasPreviousSeries === false || (
+		typeof document !== "undefined" && 
+		!document.querySelector(".vw-act[aria-label='이전화']") &&
+		!document.getElementById("goPrevBtn")
+	);
+	const nextDisabled = hasNextSeries === false || (
+		typeof document !== "undefined" && 
+		!document.querySelector(".vw-act[aria-label='다음화']") &&
+		!document.getElementById("goNextBtn")
+	);
 	const swipeRatio = useHorizontalSwipe({
 		element: scrollElement,
 		onPrevious: prevDisabled ? undefined : onPreviousSeries,

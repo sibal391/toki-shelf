@@ -96,21 +96,30 @@ function getSeriesOptions() {
 	};
 }
 async function tryHookNtk() {
-	if (location.href.includes("newtoki")) {
+	if (location.href.includes("newtoki") || document.querySelector("title")?.textContent.includes("뉴토끼")) {
 		await hookNtk();
 		return;
 	}
-	for (let i = 0; i < 50; i++) {
-		const title = document.querySelector("title");
-		if (title?.textContent.includes("뉴토끼")) {
-			await hookNtk();
-			return;
+	// Light immediate event fallback or rapid check
+	const checkTitle = () => {
+		if (document.querySelector("title")?.textContent.includes("뉴토끼")) {
+			hookNtk();
+			return true;
 		}
-		await vim_comic_viewer.utils.timeout(100);
+		return false;
+	};
+	if (!checkTitle()) {
+		const titleObserver = new MutationObserver((_, obs) => {
+			if (checkTitle()) {
+				obs.disconnect();
+			}
+		});
+		titleObserver.observe(document.head || document.documentElement, { childList: true, subtree: true });
 	}
 }
 async function hookNtk() {
 	let viewer = null;
+	let activeLayoutObserver = null;
 
 	const restoreImmersive = async () => {
 		if (viewer && !document.fullscreenElement) {
@@ -136,61 +145,78 @@ async function hookNtk() {
 		});
 	}
 
-	async function injectViewerButton() {
-		for (let i = 0; i < 50; i++) {
-			const container = document.querySelector(".vw-bot-layout");
-			if (container) {
-				if (container.querySelector(".vw-bot-viewer-trigger")) return;
+	function injectViewerButtonDirect(container) {
+		if (container.querySelector(".vw-bot-viewer-trigger")) return;
 
-				const button = document.createElement("button");
-				button.type = "button";
-				button.className = "vw-bot-viewer-trigger";
-				button.title = "뷰어 모드";
-				button.setAttribute("aria-label", "뷰어 모드");
-				button.innerHTML = "📖";
-				
-				// Redesigned with minimalistic styling matching other native NTK navigation buttons
-				button.setAttribute("style", `
-					background: transparent !important;
-					color: inherit !important;
-					font-size: 16px !important;
-					border: none !important;
-					cursor: pointer !important;
-					padding: 0 12px !important;
-					display: inline-flex !important;
-					align-items: center !important;
-					justify-content: center !important;
-					height: 100% !important;
-					transition: transform 0.1s ease !important;
-				`);
+		const button = document.createElement("button");
+		button.type = "button";
+		button.className = "vw-bot-viewer-trigger";
+		button.title = "뷰어 모드";
+		button.setAttribute("aria-label", "뷰어 모드");
+		button.innerHTML = "📖";
+		
+		button.setAttribute("style", `
+			background: transparent !important;
+			color: inherit !important;
+			font-size: 16px !important;
+			border: none !important;
+			cursor: pointer !important;
+			padding: 0 12px !important;
+			display: inline-flex !important;
+			align-items: center !important;
+			justify-content: center !important;
+			height: 100% !important;
+			transition: transform 0.1s ease !important;
+		`);
 
-				button.addEventListener("touchstart", () => {
-					button.style.transform = "scale(0.9)";
-				});
-				button.addEventListener("touchend", () => {
-					button.style.transform = "scale(1)";
-				});
+		button.addEventListener("touchstart", () => {
+			button.style.transform = "scale(0.9)";
+		});
+		button.addEventListener("touchend", () => {
+			button.style.transform = "scale(1)";
+		});
 
-				button.addEventListener("click", async (e) => {
-					e.preventDefault();
-					e.stopPropagation();
-					if (!viewer) {
-						viewer = await createViewer();
-					}
-					await viewer.setImmersive(true);
-				});
-
-				container.appendChild(button);
-				console.log("[Sena] Minimalist Mobile Viewer button injected successfully into .vw-bot-layout");
-				return;
+		button.addEventListener("click", async (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			if (!viewer) {
+				viewer = await createViewer();
 			}
-			await vim_comic_viewer.utils.timeout(200);
-		}
+			await viewer.setImmersive(true);
+		});
+
+		container.appendChild(button);
+		console.log("[Sena] Minimalist Mobile Viewer button injected successfully into .vw-bot-layout");
 	}
 
-	await injectViewerButton();
+	function setupViewerObserver() {
+		if (activeLayoutObserver) {
+			activeLayoutObserver.disconnect();
+		}
+		
+		const initialContainer = document.querySelector(".vw-bot-layout");
+		if (initialContainer) {
+			injectViewerButtonDirect(initialContainer);
+			return;
+		}
+
+		activeLayoutObserver = new MutationObserver((_, obs) => {
+			const container = document.querySelector(".vw-bot-layout");
+			if (container) {
+				injectViewerButtonDirect(container);
+				obs.disconnect();
+				if (activeLayoutObserver === obs) {
+					activeLayoutObserver = null;
+				}
+			}
+		});
+		activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
+	}
+
+	setupViewerObserver();
+
 	onNavigate(async () => {
-		setTimeout(injectViewerButton, 250);
+		setupViewerObserver();
 		if (viewer) {
 			const isManga = location.pathname.includes("manhwa");
 			viewer.setScriptPreferences({
