@@ -838,7 +838,7 @@ function createPageAtom(params) {
 			maxZoomOutExponent,
 			mediaRatio: ratio
 		});
-		const canMessUpRow = shouldBeOriginalSize && ratio > 1;
+		const canMessUpRow = shouldBeOriginalSize && width && height && width > height;
 		const { width: _w, height: _h, style: _s, ...filteredAttributes } = Object.fromEntries([...source.attributes].map(({ name, value }) => [name, value]));
 		const mediaProps = {
 			...filteredAttributes,
@@ -2771,7 +2771,7 @@ const Image$1 = styled("img", {
 	maxWidth: "100%",
 	objectFit: "contain",
 	variants: {
-		originalSize: { true: { height: "auto" } },
+		originalSize: { true: { maxHeight: "100vh", height: "auto" } },
 		webtoon: { true: { height: "auto", width: "var(--webtoon-width, 100%)", maxWidth: "100%", display: "block", objectFit: "contain" } }
 	}
 });
@@ -2781,7 +2781,7 @@ const Video = styled("video", {
 	maxWidth: "100%",
 	objectFit: "contain",
 	variants: {
-		originalSize: { true: { height: "auto" } },
+		originalSize: { true: { maxHeight: "100vh", height: "auto" } },
 		webtoon: { true: { height: "auto", width: "var(--webtoon-width, 100%)", maxWidth: "100%", display: "block", objectFit: "contain" } }
 	}
 });

@@ -851,7 +851,7 @@ function createPageAtom(params) {
 			maxZoomOutExponent,
 			mediaRatio: ratio
 		});
-		const canMessUpRow = shouldBeOriginalSize && ratio > 1;
+		const canMessUpRow = shouldBeOriginalSize && width && height && width > height;
 		const { width: _w, height: _h, style: _s, loading: _l, ...filteredAttributes } = Object.fromEntries([...source.attributes].map(({ name, value }) => [name, value]));
 		const mediaProps = {
 			...filteredAttributes,
