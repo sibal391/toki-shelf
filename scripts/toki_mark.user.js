@@ -573,8 +573,67 @@
         }
     }
     function saveBookmarks(data, opts) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(TokiUtils.ensureV10Structure(data)));
-        if (!(opts && opts.silent)) {
+        const newStructured = TokiUtils.ensureV10Structure(data);
+        const oldRaw = localStorage.getItem(STORAGE_KEY);
+        let hasCoreChanges = false;
+
+        if (oldRaw && !(opts && opts.silent)) {
+            try {
+                const oldStructured = TokiUtils.ensureV10Structure(JSON.parse(oldRaw));
+                const categories = ['manhwa', 'webtoon', 'novel'];
+                
+                for (const cat of categories) {
+                    const oldCat = oldStructured[cat] || {};
+                    const newCat = newStructured[cat] || {};
+                    const oldKeys = Object.keys(oldCat);
+                    const newKeys = Object.keys(newCat);
+
+                    // 1. Number of items changed (addition/deletion)
+                    if (oldKeys.length !== newKeys.length) {
+                        hasCoreChanges = true;
+                        break;
+                    }
+
+                    // 2. Core field diff check
+                    for (const id of newKeys) {
+                        if (!oldCat[id]) {
+                            hasCoreChanges = true;
+                            break;
+                        }
+
+                        const oldItem = oldCat[id];
+                        const newItem = newCat[id];
+
+                        if (
+                            oldItem.title !== newItem.title ||
+                            oldItem.author !== newItem.author ||
+                            oldItem.status !== newItem.status ||
+                            oldItem.lastReadEp !== newItem.lastReadEp ||
+                            oldItem.lastReadEpLink !== newItem.lastReadEpLink ||
+                            oldItem.latestEp !== newItem.latestEp ||
+                            oldItem.latestEpLink !== newItem.latestEpLink ||
+                            oldItem.nextEp !== newItem.nextEp ||
+                            oldItem.nextEpLink !== newItem.nextEpLink ||
+                            oldItem.url !== newItem.url
+                        ) {
+                            hasCoreChanges = true;
+                            break;
+                        }
+                    }
+                    if (hasCoreChanges) break;
+                }
+            } catch (diffErr) {
+                console.error('[saveBookmarks] Diff calculation failed:', diffErr);
+                hasCoreChanges = true; // Fallback to safety mark on comparison failure
+            }
+        } else if (!oldRaw) {
+            hasCoreChanges = true;
+        }
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(newStructured));
+
+        // Only mark dirty and trigger push/sync when real contents change
+        if (hasCoreChanges && !(opts && opts.silent)) {
             const dc = parseInt(localStorage.getItem(DIRTY_KEY) || '0');
             localStorage.setItem(DIRTY_KEY, (dc + 1).toString());
             localStorage.setItem('toki_unpushed_changes', 'true');
