@@ -208,8 +208,9 @@
         .toki-thumb { border-radius: 6px; overflow: hidden; width: 80px; height: 100px; flex-shrink: 0; background: var(--toki-delete-bg); }
         .toki-thumb img { width: 100%; height: 100%; object-fit: cover; }
         .toki-info { width: 100%; padding-left: 15px; display: flex; flex-direction: column; justify-content: center; }
-        .toki-title { font-size: 16px; margin-bottom: 2px; display: flex; align-items: center; font-weight: 800; color: var(--toki-text); }
-        .toki-genre { font-size: 11.5px; color: var(--toki-text-muted); margin-bottom: 8px; font-weight: 500; }
+        .toki-title { font-size: 16px; margin-bottom: 4px; display: flex; align-items: center; font-weight: 800; color: var(--toki-text); }
+        .toki-genre { font-size: 11.5px; color: var(--toki-text-muted); margin-bottom: 4px; font-weight: 500; }
+        .toki-author { font-size: 12px; color: var(--toki-text-sub); margin-bottom: 8px; font-weight: 600; }
         .toki-meta-box { display: flex; flex-direction: column; gap: 4px; }
         .toki-meta-row { font-size: 13px; color: var(--toki-text-sub); display: flex; align-items: center; }
         .toki-date-sub { font-size: 11px; color: var(--toki-text-muted); margin-left: 6px; }
@@ -441,51 +442,60 @@
           transform: scale(0.8) !important;
         }
 
-        /* Premium HSL Tab/Badge Style */
+        /* Premium Category Tabs - Bubble Button Style */
         .toki-category-tabs {
             display: flex;
-            gap: 8px;
-            margin-bottom: 16px;
-            border-bottom: 2px solid var(--toki-border);
-            padding-bottom: 8px;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding: 6px;
+            background: var(--toki-bg-sub);
+            border-radius: 12px;
+            border: 1px solid var(--toki-border);
         }
         .toki-tab-btn {
             flex: 1;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 6px;
-            padding: 10px 16px;
+            gap: 8px;
+            padding: 12px 16px;
             border: none;
             background: transparent;
             color: var(--toki-text-sub);
-            font-size: 14px;
-            font-weight: 700;
+            font-size: 14.5px;
+            font-weight: 800;
             cursor: pointer;
-            border-radius: 8px;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 9px;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
         }
         .toki-tab-btn:hover {
-            background: var(--toki-bg-sub);
+            background: var(--toki-bg);
             color: var(--toki-text);
+            transform: translateY(-1px);
         }
         .toki-tab-btn.active {
-            background: hsla(210, 100%, 50%, 0.1);
-            color: #0984e3;
+            background: linear-gradient(135deg, #0984e3, #6c5ce7);
+            color: white !important;
+            box-shadow: 0 4px 12px rgba(108, 92, 231, 0.3);
         }
         .tab-badge {
             display: none;
-            font-size: 11px;
+            font-size: 10px;
             font-weight: 900;
             padding: 2px 6px;
-            border-radius: 20px;
+            border-radius: 10px;
             background: var(--toki-border);
             color: var(--toki-text-muted);
         }
         .tab-badge.has-up {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             background: #ff4757;
-            color: white;
+            color: white !important;
+            font-size: 10.5px;
+            border-radius: 10px;
+            box-shadow: 0 2px 6px rgba(255, 71, 87, 0.4);
             animation: pulseUP 2s infinite;
         }
     `;
@@ -1937,13 +1947,13 @@
         html += `
             <div class="toki-category-tabs">
                 <button class="toki-tab-btn ${tokiState.activeTab === 'manhwa' ? 'active' : ''}" data-category="manhwa">
-                    🌸 만화 ${upCounts.manhwa > 0 ? `<span class="tab-badge has-up">UP ${upCounts.manhwa}</span>` : ''}
+                    🌸 만화 ${upCounts.manhwa > 0 ? `<span class="tab-badge has-up">${upCounts.manhwa}</span>` : ''}
                 </button>
                 <button class="toki-tab-btn ${tokiState.activeTab === 'webtoon' ? 'active' : ''}" data-category="webtoon">
-                    ⚡ 웹툰 ${upCounts.webtoon > 0 ? `<span class="tab-badge has-up">UP ${upCounts.webtoon}</span>` : ''}
+                    ⚡ 웹툰 ${upCounts.webtoon > 0 ? `<span class="tab-badge has-up">${upCounts.webtoon}</span>` : ''}
                 </button>
                 <button class="toki-tab-btn ${tokiState.activeTab === 'novel' ? 'active' : ''}" data-category="novel">
-                    ✍️ 소설 ${upCounts.novel > 0 ? `<span class="tab-badge has-up">UP ${upCounts.novel}</span>` : ''}
+                    ✍️ 소설 ${upCounts.novel > 0 ? `<span class="tab-badge has-up">${upCounts.novel}</span>` : ''}
                 </button>
             </div>
         `;
@@ -2072,7 +2082,7 @@
             markList.forEach(m => {
                 const badgeHtml = m.hasNewUp ? `<span class="toki-up-badge">UP</span>` : (m.isClr ? `<span class="toki-clr-badge">CLR</span>` : '');
                 const genreHtml = m.genres ? `<div class="toki-genre">${m.genres}</div>` : '';
-                const authorHtml = m.author ? `<div class="toki-author" style="font-size:12px; color:var(--toki-text-sub); margin-top:3px; font-weight: 500;">✍️ ${m.author}</div>` : '';
+                const authorHtml = m.author ? `<div class="toki-author">✍️ ${m.author}</div>` : '';
                 const displayTime = m.exactUpdatedAt || m.parsedUpdatedAt;
                 const siteDateText = displayTime ? `(${formatDateTime(displayTime)})` : (m.latestDate ? `(${m.latestDate})` : '');
                 const readDateText = m.lastReadAt ? `(${formatDateTime(m.lastReadAt)})` : '';
