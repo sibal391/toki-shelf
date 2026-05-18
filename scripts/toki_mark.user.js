@@ -4,12 +4,8 @@
 // @version      260517192700
 // @description  비로그인으로 뉴토끼 북마크 관리를 가능하게 해주는 스크립트입니다.
 // @license      MIT
-// @match        *://sbxh1.com/*
-// @match        *://sbxh*.com/*
-// @match        *://newtoki*.com/*
-// @match        *://manatoki*.net/*
-// @match        *://*.com/*
-// @match        *://*.net/*
+// @include      *://sbxh*.com/*
+// @include      *://*.sbxh*.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=newtoki.com
 // @grant        GM_xmlhttpRequest
 // @downloadURL https://update.greasyfork.org/scripts/578316/TokiMark.user.js
@@ -18,6 +14,10 @@
 
 (function() {
     'use strict';
+
+    // Strict Hostname Guard to prevent execution on unrelated .com/.net domains
+    const isTokiSite = /^(.*\.)?(sbxh\d*|newtoki\d*|manatoki\d*)\.(com|net)$/i.test(location.hostname);
+    if (!isTokiSite) return;
 
     const STORAGE_KEY = 'toki_local_bookmarks_v9';
     const PREF_KEY = 'toki_sort_pref_v9';
@@ -362,9 +362,9 @@
             if (!container) { container = document.createElement('div'); container.id = 'toki-toast-container'; document.body.appendChild(container); }
             const toast = document.createElement('div'); toast.className = `toki-toast ${type}`; toast.innerText = msg;
             container.appendChild(toast);
-            setTimeout(() => { 
-                toast.classList.add('hiding'); 
-                setTimeout(() => toast.remove(), 200); 
+            setTimeout(() => {
+                toast.classList.add('hiding');
+                setTimeout(() => toast.remove(), 200);
             }, 2500);
         },
         confirm: function(title, desc = "") {
@@ -431,9 +431,9 @@
         disable: () => { localStorage.removeItem('toki_sync_mode'); localStorage.removeItem('toki_gh_token'); localStorage.removeItem('toki_gist_id'); },
 
         headers: function() {
-            return { 
-                'Authorization': `token ${this.getToken()}`, 
-                'Accept': 'application/vnd.github.v3+json', 
+            return {
+                'Authorization': `token ${this.getToken()}`,
+                'Accept': 'application/vnd.github.v3+json',
                 'Content-Type': 'application/json',
                 // [Crucial] Force browser to bypass cache for GitHub API requests to ensure accurate auto-sync checks
                 'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -553,7 +553,7 @@
                 }
 
                 if (hasChanges) saveBookmarks(merged, { silent: true });
-                
+
                 localStorage.setItem(REMOTE_AT_KEY, remoteUpdatedAt);
                 localStorage.setItem(SYNC_AT_KEY, Date.now().toString());
                 return true;
@@ -567,7 +567,7 @@
                 const data = await this.request({ url: `https://api.github.com/gists/${this.getGistId()}` });
                 const remoteUpdatedAt = data.updated_at;
                 const lastRemoteAt = localStorage.getItem(REMOTE_AT_KEY);
-                
+
                 // Trigger pull if remote version is newer than last known remote sync timestamp
                 return remoteUpdatedAt !== lastRemoteAt;
             } catch (e) {
@@ -582,10 +582,10 @@
 
             const now = Date.now();
             const lastPush = parseInt(localStorage.getItem('toki_last_push_time') || '0');
-            const MIN_PUSH_INTERVAL = 10000; 
+            const MIN_PUSH_INTERVAL = 10000;
 
             if (pushDebounceTimer) clearTimeout(pushDebounceTimer);
-            
+
             const executePush = async (isManual = false) => {
                 try {
                     // Gist ID가 없으면 Pull 로직을 통해 먼저 찾거나 생성 시도
@@ -614,7 +614,7 @@
                     localStorage.setItem(SYNC_AT_KEY, Date.now().toString());
 
                     if (isManual) TokiUI.toast('✅ 업로드 완료!', 'success');
-                } catch(e) { 
+                } catch(e) {
                     console.error('[TokiMark] Gist Push Error:', e);
                     if (isManual) {
                         if (e.status === 403 || e.status === 429) TokiUI.toast('⚠️ 할당량 소진: 1분 후 다시 시도하세요.', 'error');
@@ -649,7 +649,7 @@
             bg.innerHTML = `
                 <div class="toki-sync-modal-box">
                     <div class="toki-sync-title">
-                        ☁️ 웹 동기화 
+                        ☁️ 웹 동기화
                         <span class="status-toggle ${isSync ? 'on' : ''}" id="toki-sync-toggle" title="클릭하여 연결 상태 전환">
                             ${isSync ? '연결됨' : '미연결'}
                         </span>
@@ -666,6 +666,12 @@
                         </ol>
                     </details>
                     <input type="password" id="toki-sync-token" class="toki-sync-input" placeholder="GitHub Access Token (classic)" value="${this.getToken() || ''}">
+                    <div style="margin-bottom:20px; display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:bold; color:var(--toki-text-sub);">
+                        <span>🔔 자동 스캔 알림 받기</span>
+                        <label class="toki-pin-toggle" style="padding:4px 8px; border-radius:6px; font-size:12px; margin:0;">
+                            <input type="checkbox" id="toki-auto-notice-toggle" ${localStorage.getItem('toki_auto_scan_notice') !== 'false' ? 'checked' : ''}> 활성화
+                        </label>
+                    </div>
                     <div class="toki-sync-btns">
                         <button class="toki-sync-btn cancel" id="toki-sync-close">닫기</button>
                         <button class="toki-sync-btn primary" id="toki-sync-pull" ${!isSync ? 'disabled' : ''}>지금 풀</button>
@@ -679,6 +685,11 @@
             bg.onclick = (e) => { if(e.target === bg) close(); };
             document.getElementById('toki-sync-close').onclick = close;
 
+            document.getElementById('toki-auto-notice-toggle').onchange = (e) => {
+                localStorage.setItem('toki_auto_scan_notice', e.target.checked ? 'true' : 'false');
+                TokiUI.toast(e.target.checked ? '🔔 자동 스캔 알림이 활성화되었습니다.' : '🔕 자동 스캔 알림이 비활성화되었습니다.', 'success');
+            };
+
             document.getElementById('toki-sync-toggle').onclick = async () => {
                 const tokenInput = document.getElementById('toki-sync-token').value.trim();
                 if (this.getMode()) {
@@ -689,12 +700,12 @@
                     }
                 } else {
                     if (!tokenInput) return TokiUI.toast('토큰을 먼저 입력하세요.', 'error');
-                    
+
                     const btnToggle = document.getElementById('toki-sync-toggle');
                     btnToggle.innerText = '연결 중...';
                     this.setCredentials(tokenInput, null);
                     this.enable();
-                    
+
                     const success = await this.pull();
                     if (success) {
                         TokiUI.toast('웹 동기화 연결 성공!', 'success');
@@ -840,7 +851,7 @@
             const marks = getBookmarks(); delete marks[id]; saveBookmarks(marks);
             if(typeof GistSync !== 'undefined') GistSync.push();
             TokiUI.toast('작품이 삭제되었습니다.');
-            
+
             // [Fix] Surgical UI Update: Instead of removing the entire UI, just re-render to reflect changes
             if(typeof renderFavoritesList === 'function') renderFavoritesList();
             localStorage.setItem(DIRTY_KEY, '0');
@@ -866,7 +877,7 @@
                 try {
                     const importedData = JSON.parse(event.target.result);
                     if (typeof importedData !== 'object' || Array.isArray(importedData)) throw new Error();
-                    
+
                     // [Crucial] Sanitize imported data to populate missing addedAt and latestUpdatedAt
                     const sanitizedData = { ...importedData };
                     const now = Date.now();
@@ -879,7 +890,7 @@
                     if (!action) return;
                     if (action === 'overwrite') { saveBookmarks(sanitizedData); TokiUI.toast('데이터 덮어쓰기 완료', 'success'); }
                     else if (action === 'merge') { saveBookmarks(Object.assign({}, getBookmarks(), sanitizedData)); TokiUI.toast('데이터 병합 완료', 'success'); }
-                    renderFavoritesList(); 
+                    renderFavoritesList();
                 } catch(err) { TokiUI.toast('올바르지 않은 파일입니다.', 'error'); }
             };
             reader.readAsText(file);
@@ -914,9 +925,9 @@
         const botActions = document.querySelector('.vw-bot-actions');
         if (!botActions) return true;
 
-        const siteBookmarkBtn = Array.from(botActions.children).find(el => 
-            el.innerText.includes('책갈피') || 
-            el.getAttribute('aria-label')?.includes('책갈피') || 
+        const siteBookmarkBtn = Array.from(botActions.children).find(el =>
+            el.innerText.includes('책갈피') ||
+            el.getAttribute('aria-label')?.includes('책갈피') ||
             el.title?.includes('책갈피')
         );
         if (siteBookmarkBtn) return false;
@@ -1111,7 +1122,7 @@
         const updateAllButtonsUI = () => {
             const _marks = getBookmarks();
             const isMarked = !!_marks[workId];
-            
+
             if (localBtn) {
                 localBtn.innerHTML = `<span class="ic">${isMarked ? '⭐' : '☆'}</span><span class="t">${isMarked ? '북마크 취소' : '북마크 추가'}</span>`;
                 localBtn.style.backgroundColor = isMarked ? '#ff4757' : '#2d3436';
@@ -1137,9 +1148,9 @@
             const _marks = getBookmarks();
             if (_marks[workId]) {
                 const confirmDelete = await TokiUI.confirm('북마크 해제', '해당 작품을 로컬 북마크에서 제거합니다.');
-                if(confirmDelete) { 
-                    delete _marks[workId]; 
-                    TokiUI.toast('작품이 북마크에서 제외되었습니다.'); 
+                if(confirmDelete) {
+                    delete _marks[workId];
+                    TokiUI.toast('작품이 북마크에서 제외되었습니다.');
                 } else return;
             } else {
                 const titleEl = document.querySelector('.hero-v2-title');
@@ -1233,7 +1244,7 @@
 
         const totalKeys = queue.length;
         if (totalKeys === 0) {
-            dispatchSync({ type: 'DONE', count: 0, force: scanType === 'force' });
+            dispatchSync({ type: 'DONE', count: 0, force: scanType === 'force', scanType: scanType, totalKeys: 0 });
             return;
         }
 
@@ -1348,13 +1359,15 @@
             // 스캔 완료 후 동기화 push
             if (GistSync.getMode()) GistSync.push();
             tokiState.isScanning = false;
-            dispatchSync({ type: 'DONE', count: updateCount, force: scanType === 'force' });
+            dispatchSync({ type: 'DONE', count: updateCount, force: scanType === 'force', scanType: scanType, totalKeys: totalKeys });
         }
     }
 
     // UI 동기화 수신
     function updateScanUI(msg) {
         const btn = document.getElementById('checkUpdatesBtn');
+        const showAutoNotice = localStorage.getItem('toki_auto_scan_notice') !== 'false';
+
         if (msg.type === 'PROGRESS') {
             tokiState.isScanning = true;
             if (btn) {
@@ -1365,8 +1378,12 @@
             }
         } else if (msg.type === 'DONE') {
             tokiState.isScanning = false;
+            const isAuto = msg.scanType === 'auto';
+
             if (msg.count > 0) {
-                TokiUI.toast(`${msg.count}개의 작품에 새로운 회차가 있습니다.`, 'success');
+                if (!isAuto || showAutoNotice) {
+                    TokiUI.toast(`${msg.count}개의 작품에 새로운 회차가 있습니다.`, 'success');
+                }
                 if (btn) {
                     if (tokiState.btnTimeout) clearTimeout(tokiState.btnTimeout);
                     btn.innerText = `완료! (${msg.count}건 갱신) 🎉`;
@@ -1374,8 +1391,13 @@
                     tokiState.btnTimeout = setTimeout(() => { renderFavoritesList(); }, 1500);
                 }
             } else {
-                if (msg.force) TokiUI.toast('모든 북마크가 최신 상태입니다.');
-                else if (location.pathname !== '/favorites') TokiUI.toast('백그라운드 북마크 스캔 완료 (최신상태 유지중)', 'success');
+                if (msg.force) {
+                    TokiUI.toast('모든 북마크가 최신 상태입니다.');
+                } else if (!isAuto) {
+                    if (location.pathname !== '/favorites') {
+                        TokiUI.toast('백그라운드 북마크 스캔 완료 (최신상태 유지중)', 'success');
+                    }
+                }
 
                 if (btn) {
                     if (tokiState.btnTimeout) clearTimeout(tokiState.btnTimeout);

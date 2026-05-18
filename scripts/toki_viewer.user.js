@@ -111,14 +111,12 @@ async function hookNtk() {
 	let viewer = null;
 	let lastPath = "";
 
-	// [Sena's Trap] 전체화면 보안 정책 우회용 제스처 리스너
 	const restoreImmersive = async () => {
 		if (viewer && !document.fullscreenElement) {
 			try {
 				await viewer.setImmersive(true);
-				console.log("[Sena] Immersive mode restored via user gesture.");
-			} catch (e) {
-				console.error("[Sena] Failed to restore via gesture:", e);
+			} catch (error) {
+				console.error("Failed to restore immersive mode:", error);
 			}
 		}
 		window.removeEventListener("mousedown", restoreImmersive, { capture: true });
@@ -131,30 +129,33 @@ async function hookNtk() {
 		if (!/^\/(manhwa|webtoon)\/[\w-]+\/[\w-]+/.test(currentPath)) return;
 
 		lastPath = currentPath;
-		
-		// 라이브러리의 자동 해제 로직을 방해하기 위해 일시적으로 beforeunload 무력화 시도
 		const isFullscreenBefore = !!document.fullscreenElement;
 
 		if (!viewer) {
 			viewer = await createViewer();
 		} else {
-			// 1. 소스 갱신
+			try {
+				if (viewer.container && viewer.container.parentElement) {
+					if (!document.body.contains(viewer.container.parentElement)) {
+						document.body.prepend(viewer.container.parentElement);
+					}
+				}
+			} catch (error) {
+				console.error("Failed to restore viewer element:", error);
+			}
+
 			await viewer.setOptions({
 				source: comicSource$1,
 				...commonOptions
 			});
 			
-			// 2. 강제 포커스 (제어권 확보)
 			setTimeout(() => {
 				const container = viewer.container?.querySelector("div[data-overlayscrollbars-viewport]");
 				if (container) container.focus();
 			}, 50);
 
-			// 3. 전체화면 복구 시도 (보안에 걸릴 수 있으므로 4번으로 보험)
 			if (isFullscreenBefore) {
 				viewer.setImmersive(true).catch(() => {
-					console.warn("[Sena] Automatic restoration blocked. Arming gesture trap...");
-					// 4. 제스처 트랩 설치: 사용자가 다음 동작을 하는 즉시 전체화면 복구
 					window.addEventListener("mousedown", restoreImmersive, { capture: true, once: true });
 					window.addEventListener("keydown", restoreImmersive, { capture: true, once: true });
 				});
@@ -163,9 +164,10 @@ async function hookNtk() {
 	}
 
 	await refresh();
+	
 	onNavigate(() => {
-		// SPA 이동 시 DOM 업데이트 시간을 고려하여 약간 넉넉하게 지연
 		setTimeout(refresh, 200);
+		setTimeout(refresh, 1000);
 	});
 }
 async function createViewer() {
@@ -199,7 +201,38 @@ async function comicSource$1() {
 	return [];
 }
 function getUrls$1() {
-	return [...document.querySelectorAll(".vw-imgs > img")].flatMap((x) => x.src);
+	let nextUrls = [];
+
+	try {
+		for (const script of document.querySelectorAll("script")) {
+			const text = script.textContent;
+			if (!text) continue;
+			
+			const imagesBlockMatch = text.match(/(?:\\"|")images(?:\\"|"):\s*\[(.*?)\]/);
+			if (imagesBlockMatch && imagesBlockMatch[1]) {
+				const block = imagesBlockMatch[1];
+				const srcRegex = /(?:\\"|")src(?:\\"|"):\s*(?:\\"|")(https?:\/\/[^\\]+?)(?:\\"|")/g;
+				const urls = [];
+				let match;
+
+				while ((match = srcRegex.exec(block)) !== null) {
+					urls.push(match[1]);
+				}
+
+				if (urls.length > nextUrls.length) {
+					nextUrls = urls;
+				}
+			}
+		}
+	} catch (error) {
+		console.warn("Failed to extract image URLs from state:", error);
+	}
+
+	const domUrls = [...document.querySelectorAll(".vw-imgs img")]
+		.map((element) => element.dataset.src || element.src)
+		.filter(Boolean);
+
+	return nextUrls.length > domUrls.length ? nextUrls : domUrls;
 }
 async function main() {
 	const origin = getOrigin();
