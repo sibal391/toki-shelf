@@ -1746,6 +1746,14 @@
     // [State Handled in tokiState]
 
     function applyFilters() {
+        const searchInput = document.getElementById('toki-search-input');
+        const isSearchFocused = searchInput && document.activeElement === searchInput;
+        
+        // 1. Capture original Y positions before layout mutation
+        const originalScrollY = window.scrollY;
+        const inputRect = searchInput ? searchInput.getBoundingClientRect() : null;
+        const originalInputViewportY = inputRect ? inputRect.top : 0;
+
         const cards = document.querySelectorAll('.toki-card');
         const { states, genres } = tokiState.filters;
 
@@ -1801,12 +1809,14 @@
 
         // Update genre selector UI
         const btnGenre = document.getElementById('btnFilterGenre');
-        if (genres.length > 0) {
-            btnGenre.classList.add('active');
-            btnGenre.innerHTML = `장르 선택 (${genres.length}) ▾`;
-        } else {
-            btnGenre.classList.remove('active');
-            btnGenre.innerHTML = `장르 선택 ▾`;
+        if (btnGenre) {
+            if (genres.length > 0) {
+                btnGenre.classList.add('active');
+                btnGenre.innerHTML = `장르 선택 (${genres.length}) ▾`;
+            } else {
+                btnGenre.classList.remove('active');
+                btnGenre.innerHTML = `장르 선택 ▾`;
+            }
         }
 
         // Cascading Genre Update
@@ -1818,6 +1828,22 @@
                 item.style.display = 'flex';
             }
         });
+
+        // 2. Perform instantaneous micro-scroll compensation to keep input absolutely steady
+        if (isSearchFocused && inputRect) {
+            requestAnimationFrame(() => {
+                const newRect = searchInput.getBoundingClientRect();
+                const newViewportY = newRect.top;
+                const diff = newViewportY - originalInputViewportY;
+                
+                if (Math.abs(diff) > 0.5) {
+                    window.scrollTo({
+                        top: Math.max(0, window.scrollY + diff),
+                        behavior: 'instant'
+                    });
+                }
+            });
+        }
     }
 
     async function renderFavoritesPage() {
