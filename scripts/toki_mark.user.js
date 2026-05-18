@@ -104,10 +104,24 @@
             // 구버전(카테고리 분리가 안 된 단일 객체) 구조인 경우 마이그레이션 진행
             if (!data.manhwa && !data.webtoon && !data.novel) {
                 const migrated = { manhwa: {}, webtoon: {}, novel: {} };
+                let migratedCount = 0;
                 for (const [id, item] of Object.entries(data)) {
                     if (!item || typeof item !== 'object') continue; // 손상된 개별 항목 스킵
                     const cat = TokiUtils.getCategoryFromUrl(item.url || '');
                     migrated[cat][id] = item;
+                    migratedCount++;
+                }
+
+                // CRITICAL SAFETY RESCUE: If migration resulted in 0 items but the original data had elements,
+                // fallback everything into 'manhwa' to prevent catastrophic data loss!
+                const originalKeysCount = Object.keys(data).length;
+                if (migratedCount === 0 && originalKeysCount > 0) {
+                    console.warn('[TokiUtils] Migration guard: 0 items migrated but original data had', originalKeysCount, 'keys. Rescuing data to manhwa...');
+                    for (const [id, item] of Object.entries(data)) {
+                        if (item && typeof item === 'object') {
+                            migrated.manhwa[id] = item;
+                        }
+                    }
                 }
                 return migrated;
             }
@@ -743,7 +757,7 @@
             });
         },
 
-        pull: async function() {
+        pull: async function(options = { forceOverwrite: false }) {
             if (!this.getMode() || !this.getToken()) return false;
             
             // Self-healing check
@@ -801,6 +815,11 @@
                 const remoteUpdatedAt = data.updated_at;
 
                 const localData = getBookmarks();
+                const localNovelCount = Object.keys(localData.novel || {}).length;
+                const localManhwaCount = Object.keys(localData.manhwa || {}).length;
+                const localWebtoonCount = Object.keys(localData.webtoon || {}).length;
+                const isLocalEmpty = (localNovelCount + localManhwaCount + localWebtoonCount) === 0;
+
                 let merged = {
                     manhwa: { ...localData.manhwa },
                     webtoon: { ...localData.webtoon },
@@ -819,37 +838,46 @@
                         const localItem = localCatData[key];
                         if (!localItem) {
                             const remoteTime = TokiUtils.getEffectiveTime(remoteItem);
-                            if (lastSyncAt > 0 && remoteTime <= lastSyncAt) {
+                            // CRITICAL FIX: If forceOverwrite is enabled or local database is empty, bypass timestamp check!
+                            if (!options.forceOverwrite && isLocalEmpty === false && lastSyncAt > 0 && remoteTime <= lastSyncAt) {
                                 hasChanges = true;
                             } else {
                                 merged[cat][key] = remoteItem;
                                 hasChanges = true;
                             }
                         } else {
-                            const remoteTime = TokiUtils.getEffectiveTime(remoteItem);
-                            const localTime = TokiUtils.getEffectiveTime(localItem);
-
-                            if (remoteTime > localTime) {
+                            if (options.forceOverwrite) {
                                 merged[cat][key] = remoteItem;
                                 hasChanges = true;
+                            } else {
+                                const remoteTime = TokiUtils.getEffectiveTime(remoteItem);
+                                const localTime = TokiUtils.getEffectiveTime(localItem);
+
+                                if (remoteTime > localTime) {
+                                    merged[cat][key] = remoteItem;
+                                    hasChanges = true;
+                                }
                             }
                         }
                     }
 
                     // 2. Process deletions from remote (LWW Deletion Sync)
-                    for (const key of Object.keys(localCatData)) {
-                        if (!remoteCatData[key]) {
-                            const localItem = localCatData[key];
-                            const addedTime = localItem.addedAt || 0;
-                            if (lastSyncAt > 0 && addedTime < lastSyncAt) {
-                                delete merged[cat][key];
-                                hasChanges = true;
+                    // Skip remote deletions if forceOverwrite is active or local database is empty
+                    if (!options.forceOverwrite && !isLocalEmpty) {
+                        for (const key of Object.keys(localCatData)) {
+                            if (!remoteCatData[key]) {
+                                const localItem = localCatData[key];
+                                const addedTime = localItem.addedAt || 0;
+                                if (lastSyncAt > 0 && addedTime < lastSyncAt) {
+                                    delete merged[cat][key];
+                                    hasChanges = true;
+                                }
                             }
                         }
                     }
                 }
 
-                if (hasChanges) saveBookmarks(merged, { silent: true });
+                if (hasChanges || options.forceOverwrite) saveBookmarks(merged, { silent: true });
 
                 localStorage.setItem(REMOTE_AT_KEY, remoteUpdatedAt);   
 
@@ -909,6 +937,9 @@
                 tokiState.isPushing = true;
 
                 try {
+                    let remoteBookmarkCount = 0;
+                    let hasFetchedRemote = false;
+
                     if (!self.getGistId()) {
                         const success = await self.pull();
                         if (!success) {
@@ -921,6 +952,49 @@
                         if (needPull) {
                             await self.pull();
                         }
+
+                        // Fetch remote data to check bookmark count for Write-Zero protection
+                        try {
+                            const data = await self.request({ url: `https://api.github.com/gists/${self.getGistId()}` });
+                            const file = data.files['toki_bookmarks_sync.json'];
+                            if (file) {
+                                let content = file.content;
+                                if (file.truncated || !content) {
+                                    content = await self.request({ url: file.raw_url });
+                                }
+                                const parsed = JSON.parse(content || '{}');
+                                const remoteNovel = Object.keys(parsed.novel || {}).length;
+                                const remoteManhwa = Object.keys(parsed.manhwa || {}).length;
+                                const remoteWebtoon = Object.keys(parsed.webtoon || {}).length;
+                                remoteBookmarkCount = remoteNovel + remoteManhwa + remoteWebtoon;
+                                hasFetchedRemote = true;
+                            }
+                        } catch (remoteErr) {
+                            console.error('[GistSync] Write-Zero checking: remote fetch failed:', remoteErr);
+                        }
+                    }
+
+                    const localData = getBookmarks();
+                    const localNovel = Object.keys(localData.novel || {}).length;
+                    const localManhwa = Object.keys(localData.manhwa || {}).length;
+                    const localWebtoon = Object.keys(localData.webtoon || {}).length;
+                    const localBookmarkCount = localNovel + localManhwa + localWebtoon;
+
+                    // WRITE-ZERO SAFETY VALVE: Prevent wiping remote bookmarks if local is empty
+                    if (localBookmarkCount === 0 && hasFetchedRemote && remoteBookmarkCount > 0) {
+                        if (isManual) {
+                            const userConfirmed = await TokiUI.confirm(
+                                '⚠️ 빈 데이터 업로드 경고',
+                                `현재 로컬(기기)의 북마크가 0개이지만, 백업 서버(Gist)에는 ${remoteBookmarkCount}개의 북마크가 저장되어 있습니다.\n\n정말로 서버의 백업 데이터를 모두 삭제하고 초기화하시겠습니까?`
+                            );
+                            if (!userConfirmed) {
+                                TokiUI.toast('❌ 업로드가 취소되었습니다. 서버 데이터 보호됨.', 'error');
+                                return;
+                            }
+                        } else {
+                            console.warn('[GistSync] Background push aborted: Local bookmarks are 0, but remote contains', remoteBookmarkCount, 'items. Safety guard active.');
+                            return;
+                        }
                     }
 
                     if (isManual) TokiUI.toast('☁️ 서버에 북마크를 업로드 중...');
@@ -928,7 +1002,7 @@
                     const data = await self.request({
                         method: 'PATCH',
                         url: `https://api.github.com/gists/${self.getGistId()}`,
-                        data: { files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(getBookmarks()) } } }
+                        data: { files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(localData) } } }
                     });
                     
                     localStorage.setItem(REMOTE_AT_KEY, data.updated_at);
@@ -1110,15 +1184,82 @@
 
                     const btnToggle = document.getElementById('toki-sync-toggle');
                     btnToggle.innerText = '연결 중...';
+                    
+                    // Temporary bind credentials for searching
                     this.setCredentials(tokenInput, null);
-                    this.enable();
 
-                    const success = await this.pull();
-                    if (success) {
-                        TokiUI.toast('웹 동기화 연결 성공!', 'success');
-                        this.push(true); 
-                        close();
-                    } else {
+                    try {
+                        // Check if Gist list contains a bookmark file
+                        const gists = await this.request({ url: 'https://api.github.com/gists' });
+                        const foundGist = gists.find(g => g.files['toki_bookmarks_sync.json']);
+                        
+                        let remoteBookmarkCount = 0;
+                        if (foundGist) {
+                            const data = await this.request({ url: `https://api.github.com/gists/${foundGist.id}` });
+                            const file = data.files['toki_bookmarks_sync.json'];
+                            if (file) {
+                                let content = file.content;
+                                if (file.truncated || !content) {
+                                    content = await this.request({ url: file.raw_url });
+                                }
+                                const parsed = JSON.parse(content || '{}');
+                                const remoteNovel = Object.keys(parsed.novel || {}).length;
+                                const remoteManhwa = Object.keys(parsed.manhwa || {}).length;
+                                const remoteWebtoon = Object.keys(parsed.webtoon || {}).length;
+                                remoteBookmarkCount = remoteNovel + remoteManhwa + remoteWebtoon;
+                            }
+                        }
+
+                        if (foundGist && remoteBookmarkCount > 0) {
+                            // Prompt user for synchronization direction
+                            const modeChoice = await TokiUI.importDialog();
+                            if (modeChoice === 'merge') {
+                                this.setCredentials(tokenInput, foundGist.id);
+                                this.enable();
+                                const pullSuccess = await this.pull({ forceOverwrite: false });
+                                if (pullSuccess) {
+                                    this.push(true);
+                                    TokiUI.toast('웹 동기화 연결 성공 (데이터 병합 완료)!', 'success');
+                                    close();
+                                } else {
+                                    this.disable();
+                                    TokiUI.toast('❌ 데이터 병합 실패: 네트워크 확인', 'error');
+                                    btnToggle.innerText = '미연결';
+                                }
+                            } else if (modeChoice === 'overwrite') {
+                                this.setCredentials(tokenInput, foundGist.id);
+                                this.enable();
+                                const pullSuccess = await this.pull({ forceOverwrite: true });
+                                if (pullSuccess) {
+                                    TokiUI.toast('웹 동기화 연결 성공 (로컬 데이터 덮어쓰기 완료)!', 'success');
+                                    close();
+                                } else {
+                                    this.disable();
+                                    TokiUI.toast('❌ 데이터 오버라이트 실패: 네트워크 확인', 'error');
+                                    btnToggle.innerText = '미연결';
+                                }
+                            } else {
+                                // Cancel and rollback credentials
+                                this.disable();
+                                btnToggle.innerText = '미연결';
+                                TokiUI.toast('연동이 취소되었습니다.');
+                            }
+                        } else {
+                            // Fresh integration or empty remote Gist
+                            this.enable();
+                            const success = await this.pull();
+                            if (success) {
+                                TokiUI.toast('웹 동기화 연결 성공!', 'success');
+                                this.push(true); 
+                                close();
+                            } else {
+                                this.disable();
+                                TokiUI.toast('오류: 토큰 권한 또는 네트워크 확인', 'error');
+                                btnToggle.innerText = '미연결';
+                            }
+                        }
+                    } catch (err) {
+                        console.error('[GistSync] Initial bind failed:', err);
                         this.disable();
                         TokiUI.toast('오류: 토큰 권한 또는 네트워크 확인', 'error');
                         btnToggle.innerText = '미연결';
