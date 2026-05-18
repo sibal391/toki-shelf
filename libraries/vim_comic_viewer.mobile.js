@@ -1035,7 +1035,34 @@ function toWindowScroll({ middle, lastMiddle, noSyncScroll, forFullscreen, scrol
 	const src = page?.querySelector("img[src], video[src]")?.src;
 	if (!src) return;
 	const original = findOriginElement(src, page);
-	if (!original) return;
+	if (!original) {
+		if (forFullscreen && scrollElement) {
+			const children = getPagesFromScrollElement(scrollElement);
+			if (children && children.length > 0) {
+				const totalPages = children.length;
+				const estimatedRatio = middle / totalPages;
+				const estimatedTop = estimatedRatio * document.documentElement.scrollHeight;
+				window.scroll({
+					behavior: "instant",
+					top: estimatedTop
+				});
+				setTimeout(() => {
+					const freshOriginal = findOriginElement(src, page);
+					if (freshOriginal) {
+						const freshRect = freshOriginal.getBoundingClientRect();
+						const ratio = middle - Math.floor(middle);
+						const preciseTop = window.scrollY + freshRect.y + freshRect.height * ratio - window.innerHeight / 2;
+						window.scroll({
+							behavior: "instant",
+							top: preciseTop
+						});
+					}
+				}, 50);
+				return estimatedTop;
+			}
+		}
+		return;
+	}
 	const rect = original.getBoundingClientRect();
 	const ratio = middle - Math.floor(middle);
 	return scrollY + rect.y + rect.height * ratio - innerHeight / 2;
@@ -1281,10 +1308,13 @@ const transferWindowScrollToViewerAtom = (0, jotai.atom)(null, (get, set) => {
 		mediaElements: options.mediaElements || get(pageAtomsAtom).map((atom) => get(atom).sourceElement).filter((x) => x !== null)
 	});
 	set(lastWindowToViewerMiddleAtom, middle ?? "notFound");
-	if (typeof middle === "number") set(pageScrollMiddleAtom, middle);
+	if (typeof middle === "number") {
+		set(pageScrollMiddleAtom, middle);
+		set(lastViewerToWindowMiddleAtom, middle);
+	}
 });
 const transferViewerScrollToWindowAtom = (0, jotai.atom)(null, (get, set, { forFullscreen } = {}) => {
-	if (isAndroid) return;
+	if (isAndroid && !forFullscreen) return;
 	const middle = get(pageScrollMiddleAtom);
 	const scrollElement = get(scrollElementAtom);
 	const options = get(viewerOptionsAtom);
@@ -1299,6 +1329,7 @@ const transferViewerScrollToWindowAtom = (0, jotai.atom)(null, (get, set, { forF
 	});
 	if (top !== void 0) {
 		set(lastViewerToWindowMiddleAtom, middle);
+		set(lastWindowToViewerMiddleAtom, middle);
 		scroll({
 			behavior: "instant",
 			top
@@ -1470,10 +1501,12 @@ const fullscreenSynchronizationAtom = (0, jotai.atom)((get) => {
 	const isViewerFullscreenExit = get(isViewerImmersiveAtom) && !isFullscreen;
 	const isNavigationExit = get(isBeforeUnloadAtom);
 
-	set(scrollBarStyleFactorAtom, {
-		fullscreenElement: element,
-		isImmersive: isFullscreenPreferred && isViewerFullscreenExit && !isNavigationExit ? false : void 0
-	});
+	if (isFullscreenPreferred && isViewerFullscreenExit && !isNavigationExit) {
+		set(setViewerImmersiveAtom, false);
+		set(scrollBarStyleFactorAtom, { fullscreenElement: element });
+	} else {
+		set(scrollBarStyleFactorAtom, { fullscreenElement: element });
+	}
 });
 fullscreenSynchronizationAtom.onMount = (set) => {
 	const notify = () => set(document.fullscreenElement ?? null);
@@ -1521,7 +1554,6 @@ const reloadErroredAtom = (0, jotai.atom)(null, (get, set) => {
 });
 const toggleImmersiveAtom = (0, jotai.atom)(null, async (get, set, value) => {
 	if (value === false) {
-		await set(viewerFullscreenAtom, false);
 		await set(setViewerImmersiveAtom, false);
 		return;
 	}
@@ -1930,7 +1962,9 @@ const setScrollElementAtom = (0, jotai.atom)(null, async (get, set, div) => {
 	}
 	set(scrollElementAtom, div);
 	setScrollElementSize();
-	set(setViewerImmersiveAtom, get(wasImmersiveAtom));
+	if (get(wasImmersiveAtom) && !get(isViewerImmersiveAtom)) {
+		await set(setViewerImmersiveAtom, true);
+	}
 	return () => {
 		div.removeEventListener("wheel", navigateWithWheel);
 	};
@@ -3267,6 +3301,7 @@ function InnerViewer(props) {
 				webtoon: webtoonMode,
 				onClick: (0, jotai.useSetAtom)(navigateAtom),
 				onMouseDown: (0, jotai.useSetAtom)(blockSelectionAtom),
+				onScroll: (0, jotai.useSetAtom)(synchronizeScrollAtom),
 				style: {
 					...otherProps.style,
 					"--webtoon-width": `${webtoonWidth}%`

@@ -355,20 +355,56 @@ async function load() {
         script = await GM.getResourceText(name);
       }
       if (url) {
-        const gistUrl = url + (url.includes("?") ? "&" : "?") + "t=" + Date.now();
-        GM.xmlHttpRequest({
-          method: "GET",
-          url: gistUrl,
-          onload: async (response) => {
-            if (response.status === 200 && response.responseText && response.responseText.trim().length > 100) {
-              const currentCached = await GM.getValue("vim_comic_viewer_cached_code");
-              if (response.responseText !== currentCached) {
-                await GM.setValue("vim_comic_viewer_cached_code", response.responseText);
-                console.log("[TamperViewer] Library auto-updated to the latest Gist version! Changes will apply on the next page load.");
+        const gistIdMatch = url.match(/\/([a-f0-9]{32})\/raw\//);
+        if (gistIdMatch) {
+          const gistId = gistIdMatch[1];
+          const filename = url.split("/").pop();
+          const apiUrl = `https://api.github.com/gists/${gistId}?t=${Date.now()}`;
+          GM.xmlHttpRequest({
+            method: "GET",
+            url: apiUrl,
+            onload: async (response) => {
+              if (response.status === 200 && response.responseText) {
+                try {
+                  const gistData = JSON.parse(response.responseText);
+                  const fileData = gistData.files && gistData.files[filename];
+                  if (fileData && fileData.content && fileData.content.trim().length > 100) {
+                    const latestCode = fileData.content;
+                    const currentCached = await GM.getValue("vim_comic_viewer_cached_code");
+                    if (latestCode !== currentCached) {
+                      await GM.setValue("vim_comic_viewer_cached_code", latestCode);
+                      console.log("[TamperViewer] Library auto-updated to the latest Gist version (API)! Changes will apply on the next page load.");
+                    }
+                    return;
+                  }
+                } catch (e) {
+                  console.error("[TamperViewer] Failed to parse Gist API response:", e);
+                }
+              }
+              fallbackRequest();
+            },
+            onerror: () => fallbackRequest()
+          });
+        } else {
+          fallbackRequest();
+        }
+
+        function fallbackRequest() {
+          const gistUrl = url + (url.includes("?") ? "&" : "?") + "t=" + Date.now();
+          GM.xmlHttpRequest({
+            method: "GET",
+            url: gistUrl,
+            onload: async (response) => {
+              if (response.status === 200 && response.responseText && response.responseText.trim().length > 100) {
+                const currentCached = await GM.getValue("vim_comic_viewer_cached_code");
+                if (response.responseText !== currentCached) {
+                  await GM.setValue("vim_comic_viewer_cached_code", response.responseText);
+                  console.log("[TamperViewer] Library auto-updated via fallback raw Gist! Changes will apply on the next page load.");
+                }
               }
             }
-          }
-        });
+          });
+        }
       }
     } else {
       script = await GM.getResourceText(name);

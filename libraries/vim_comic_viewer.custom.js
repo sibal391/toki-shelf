@@ -1262,7 +1262,10 @@ const transferWindowScrollToViewerAtom = (0, jotai.atom)(null, (get, set) => {
 		mediaElements: options.mediaElements || get(pageAtomsAtom).map((atom) => get(atom).sourceElement).filter((x) => x !== null)
 	});
 	set(lastWindowToViewerMiddleAtom, middle ?? "notFound");
-	if (typeof middle === "number") set(pageScrollMiddleAtom, middle);
+	if (typeof middle === "number") {
+		set(pageScrollMiddleAtom, middle);
+		set(lastViewerToWindowMiddleAtom, middle);
+	}
 });
 const transferViewerScrollToWindowAtom = (0, jotai.atom)(null, (get, set, { forFullscreen } = {}) => {
 	const middle = get(pageScrollMiddleAtom);
@@ -1279,6 +1282,7 @@ const transferViewerScrollToWindowAtom = (0, jotai.atom)(null, (get, set, { forF
 	});
 	if (top !== void 0) {
 		set(lastViewerToWindowMiddleAtom, middle);
+		set(lastWindowToViewerMiddleAtom, middle);
 		scroll({
 			behavior: "instant",
 			top
@@ -1881,7 +1885,9 @@ const setScrollElementAtom = (0, jotai.atom)(null, async (get, set, div) => {
 	});
 	setScrollElementSize();
 	await get(isFullscreenPreferredPromiseAtom);
-	await set(setViewerImmersiveAtom, get(wasImmersiveAtom));
+	if (get(wasImmersiveAtom) && !get(isViewerImmersiveAtom)) {
+		await set(setViewerImmersiveAtom, true);
+	}
 	return () => {
 		div.removeEventListener("wheel", navigateWithWheel);
 	};
