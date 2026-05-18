@@ -1333,17 +1333,21 @@
         if (pathParts.length !== 3) return;
         const category = pathParts[1];
         const workId = pathParts[2];
+        const isNovel = category === 'novel';
+
+        const actionBoxSelector = isNovel ? '.nd-actions' : '.hero-v2-actions';
+        const thumbContainerSelector = isNovel ? '.nd-thumb' : '.hero-v2-thumb';
 
         // 1. Inject main CTA button
         let localBtn = document.getElementById(ID_MANHWA_BTN);
-        const actionBox = document.querySelector('.hero-v2-actions');
+        const actionBox = document.querySelector(actionBoxSelector);
         if (actionBox && !localBtn) {
             // Hijack cta-fav
-            const originalFav = actionBox.querySelector('.cta-fav');
+            const originalFav = actionBox.querySelector('.cta-fav, .nd-fav, .cta-ghost, [class*="fav"]');
             if (originalFav && originalFav.style.display !== 'none') originalFav.style.display = 'none';
 
             // Hijack main CTA
-            const mainCtaBtn = actionBox.querySelector('.cta-primary');
+            const mainCtaBtn = actionBox.querySelector('.cta-primary, .nd-primary, .btn-primary');
             const marks = getBookmarks();
             if (mainCtaBtn && marks[category] && marks[category][workId]) {
                 const item = marks[category][workId];
@@ -1360,7 +1364,7 @@
             localBtn = document.createElement('button');
             localBtn.id = ID_MANHWA_BTN;
             localBtn.type = 'button';
-            localBtn.className = 'cta cta-primary';
+            localBtn.className = isNovel ? 'cta cta-primary nd-primary-custom' : 'cta cta-primary';
             localBtn.style.border = 'none';
             actionBox.appendChild(localBtn);
         }
@@ -1368,15 +1372,33 @@
         // 2. Inject thumbnail button
         const ID_THUMB_BTN = 'my-local-thumb-btn';
         let thumbBtn = document.getElementById(ID_THUMB_BTN);
-        const thumbContainer = document.querySelector('.hero-v2-thumb');
+        const thumbContainer = document.querySelector(thumbContainerSelector);
         if (thumbContainer && !thumbBtn) {
-            const originalFavHeart = thumbContainer.querySelector('.fav-heart');
+            const originalFavHeart = thumbContainer.querySelector('.fav-heart, .nd-fav-heart');
             if (originalFavHeart) originalFavHeart.style.display = 'none';
 
             thumbBtn = document.createElement('button');
             thumbBtn.id = ID_THUMB_BTN;
             thumbBtn.type = 'button';
-            thumbBtn.className = 'fav-heart my-local-fav-heart';
+            thumbBtn.className = isNovel ? 'fav-heart my-local-fav-heart nd-fav-heart-custom' : 'fav-heart my-local-fav-heart';
+            
+            if (isNovel) {
+                thumbBtn.style.position = 'absolute';
+                thumbBtn.style.top = '10px';
+                thumbBtn.style.right = '10px';
+                thumbBtn.style.zIndex = '10';
+                thumbBtn.style.background = 'rgba(0,0,0,0.5)';
+                thumbBtn.style.borderRadius = '50%';
+                thumbBtn.style.width = '36px';
+                thumbBtn.style.height = '36px';
+                thumbBtn.style.display = 'flex';
+                thumbBtn.style.alignItems = 'center';
+                thumbBtn.style.justifyContent = 'center';
+                if (window.getComputedStyle(thumbContainer).position === 'static') {
+                    thumbContainer.style.position = 'relative';
+                }
+            }
+            
             thumbBtn.style.border = 'none';
             thumbBtn.style.cursor = 'pointer';
             thumbContainer.appendChild(thumbBtn);
@@ -1417,20 +1439,20 @@
                     TokiUI.toast('작품이 북마크에서 제외되었습니다.');
                 } else return;
             } else {
-                const titleEl = document.querySelector('.hero-v2-title');
-                const title = titleEl ? titleEl.innerText.trim() : document.title;
-                const thumbEl = document.querySelector('.hero-v2-thumb img');
+                const titleEl = document.querySelector('.hero-v2-title, .nd-title, .crumb strong');
+                const title = titleEl ? titleEl.innerText.trim() : document.title.split('|')[0].trim();
+                const thumbEl = document.querySelector('.hero-v2-thumb img, .nd-thumb img');
                 const thumb = thumbEl ? thumbEl.src : '';
-                const genreEls = document.querySelectorAll('.hero-v2-tags .hero-v2-tag');
+                const genreEls = document.querySelectorAll('.hero-v2-tags .hero-v2-tag, .nd-tags .nd-tag, .nd-genres .nd-genre');
                 const genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
 
-                const latestEpEl = document.querySelector('.ep-list-v2 .ep-row-v2-title strong');
+                const latestEpEl = document.querySelector('.ep-list-v2 .ep-row-v2-title strong, .nd-ep-list .nd-ep-row strong, .ep-row-v2-link strong');
                 const latestEp = latestEpEl ? extractShortEp(latestEpEl.innerText) : '';
-                const latestEpLinkEl = document.querySelector('.ep-list-v2 .ep-row-v2-link');
+                const latestEpLinkEl = document.querySelector('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link');
                 const latestEpLink = latestEpLinkEl ? latestEpLinkEl.getAttribute('href') : '';
-                const latestDateEl = document.querySelector('.ep-list-v2 .ep-row-v2-date');
+                const latestDateEl = document.querySelector('.ep-list-v2 .ep-row-v2-date, .nd-ep-list .nd-ep-row-date, .ep-row-v2-date');
                 const latestDate = latestDateEl ? latestDateEl.innerText.trim() : '';
-                const firstEpBtn = document.querySelector('.cta-ghost');
+                const firstEpBtn = document.querySelector('.cta-ghost, .nd-first-ep');
                 const firstEpLink = firstEpBtn ? firstEpBtn.getAttribute('href') : '';
 
                 // Premium Author Metadata!
