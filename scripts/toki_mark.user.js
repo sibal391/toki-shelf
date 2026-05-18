@@ -178,10 +178,10 @@
           --toki-border: #e9ecef; --toki-border-light: #eee; --toki-border-dashed: #dcdde1;
           --toki-text: #2d3436; --toki-text-sub: #636e72; --toki-text-muted: #a4b0be; --toki-text-label: #b2bec3;
           --toki-card-shadow: 0 1px 3px rgba(0,0,0,0.04);
-          --toki-highlight-bg: #fff9f9; --toki-highlight-border: #ffcccc;
+          --toki-highlight-bg: #ffebeb; --toki-highlight-border: #ffcccc;
           --toki-empty-bg: #f8f9fa; --toki-delete-bg: #f1f2f6;
           --toki-clr-pin-bg: #f1f2f6; --toki-clr-pin-border: #dfe6e9; --toki-clr-pin-hover: #e2e6e9;
-          --toki-pin-bg: #fff9f9; --toki-pin-hover: #ffe3e3;
+          --toki-pin-bg: #ffebeb; --toki-pin-hover: #ffe3e3;
           --toki-genre-bg: #f8f9fa; --toki-genre-border: #e9ecef; --toki-genre-hover: #e2e6e9;
           --toki-filter-bg: #fff; --toki-filter-border: #dcdde1; --toki-filter-hover: #f1f2f6;
           --toki-dropdown-bg: white; --toki-dropdown-shadow: 0 4px 12px rgba(0,0,0,0.15);
@@ -193,10 +193,10 @@
           --toki-border: #313244; --toki-border-light: #313244; --toki-border-dashed: #45475a;
           --toki-text: #cdd6f4; --toki-text-sub: #a6adc8; --toki-text-muted: #6c7086; --toki-text-label: #585b70;
           --toki-card-shadow: 0 1px 3px rgba(0,0,0,0.3);
-          --toki-highlight-bg: #302028; --toki-highlight-border: #5a3040;
+          --toki-highlight-bg: #3b1c2a; --toki-highlight-border: #5a3040;
           --toki-empty-bg: #181825; --toki-delete-bg: #313244;
           --toki-clr-pin-bg: #313244; --toki-clr-pin-border: #45475a; --toki-clr-pin-hover: #45475a;
-          --toki-pin-bg: #302028; --toki-pin-hover: #3a2030;
+          --toki-pin-bg: #3b1c2a; --toki-pin-hover: #3a2030;
           --toki-genre-bg: #181825; --toki-genre-border: #313244; --toki-genre-hover: #45475a;
           --toki-filter-bg: #1e1e2e; --toki-filter-border: #45475a; --toki-filter-hover: #313244;
           --toki-dropdown-bg: #1e1e2e; --toki-dropdown-shadow: 0 4px 12px rgba(0,0,0,0.5);
@@ -343,6 +343,7 @@
         .toki-mobile .toki-actions { display: flex !important; gap: 8px !important; align-items: stretch !important; margin-top: 12px; }
         .toki-mobile .toki-actions .toki-btn { padding: 14px 0 !important; border-radius: 10px !important; font-size: 12px !important; height: 52px !important; display: flex !important; align-items: center !important; justify-content: center !important; margin: 0 !important; flex: 1 !important; }
         .toki-mobile .toki-actions .toki-btn[onclick] { flex: 0 0 75px !important; background: #f1f2f6 !important; color: #57606f !important; font-weight: bold; }
+        .toki-mobile .toki-btn-del { flex: 0 0 75px !important; background: var(--toki-delete-bg) !important; border: 1px solid var(--toki-border) !important; color: var(--toki-text-sub) !important; font-weight: bold; }
         .toki-mobile .toki-dropdown-menu { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 90%; max-width: 420px; max-height: 85vh; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 24px; border-radius: 24px; z-index: 2000000; box-shadow: 0 0 0 9999px rgba(0,0,0,0.75), 0 25px 50px rgba(0,0,0,0.5); overflow-y: auto; }
         .toki-mobile .toki-genre-item { padding: 14px 8px; font-size: 14px; border-radius: 10px; }
         .toki-mobile-close { grid-column: 1 / -1 !important; margin-top: 15px !important; background: #2d3436 !important; color: white !important; padding: 16px !important; border-radius: 12px !important; text-align: center !important; font-weight: 800 !important; font-size: 15px !important; box-shadow: 0 4px 10px rgba(0,0,0,0.2) !important; cursor: pointer; }
@@ -640,9 +641,18 @@
             const reset = headers['x-ratelimit-reset'];
             const limit = headers['x-ratelimit-limit'];
 
+            // 안전 가드: 토큰 동기화 모드인데 limit이 비인증 규격(100 이하)으로 들어오면,
+            // 이는 유효하지 않은 토큰(401 Unauthorized 등)으로 인한 비인증 제한이므로 스토리지 오염을 무시한다.
+            if (limit !== undefined) {
+                const limitVal = parseInt(limit);
+                if (this.getMode() && this.getToken() && limitVal <= 100) {
+                    return;
+                }
+                localStorage.setItem('toki_rate_limit_limit', limit);
+            }
+
             if (remaining !== undefined) localStorage.setItem('toki_rate_limit_remaining', remaining);
             if (reset !== undefined) localStorage.setItem('toki_rate_limit_reset', reset);
-            if (limit !== undefined) localStorage.setItem('toki_rate_limit_limit', limit);
 
             // Remaining이 0이면 임시 로컬 모드로 자동 진입
             if (remaining === '0') {
@@ -651,10 +661,14 @@
         },
 
         getRateLimit: function() {
+            const rawRemaining = localStorage.getItem('toki_rate_limit_remaining');
+            const rawReset = localStorage.getItem('toki_rate_limit_reset');
+            const rawLimit = localStorage.getItem('toki_rate_limit_limit');
+            
             return {
-                remaining: parseInt(localStorage.getItem('toki_rate_limit_remaining') || '-1'),
-                reset: parseInt(localStorage.getItem('toki_rate_limit_reset') || '0') * 1000,
-                limit: parseInt(localStorage.getItem('toki_rate_limit_limit') || '-1')
+                remaining: rawRemaining ? parseInt(rawRemaining) : -1,
+                reset: rawReset ? parseInt(rawReset) * 1000 : 0,
+                limit: rawLimit ? parseInt(rawLimit) : -1
             };
         },
 
@@ -991,13 +1005,13 @@
                     
                     <!-- Rate Limit / Offline Status Display -->
                     <div id="toki-sync-rate-status" style="margin-bottom:15px; padding:12px; background:var(--toki-bg-sub); border:1px solid var(--toki-border); border-radius:8px; font-size:12px; display:none; box-sizing:border-box; transition: all 0.3s ease;">
-                        <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-weight:bold; color:var(--toki-text-sub);">
-                            <span>요청 제한 잔여:</span>
-                            <span id="toki-rate-remaining-val">-</span>
+                        <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-weight:bold; color:var(--toki-text-sub); white-space:nowrap; gap:8px;">
+                            <span style="flex-shrink:0;">요청 제한 잔여:</span>
+                            <span id="toki-rate-remaining-val" style="white-space:nowrap; text-align:right;">-</span>
                         </div>
-                        <div style="display:flex; justify-content:space-between; font-weight:bold; color:var(--toki-text-sub);">
-                            <span>제한 리셋 대기:</span>
-                            <span id="toki-rate-reset-val">-</span>
+                        <div style="display:flex; justify-content:space-between; font-weight:bold; color:var(--toki-text-sub); white-space:nowrap; gap:8px;">
+                            <span style="flex-shrink:0;">제한 리셋 대기:</span>
+                            <span id="toki-rate-reset-val" style="white-space:nowrap; text-align:right;">-</span>
                         </div>
                     </div>
 
@@ -1059,11 +1073,11 @@
                     if (btnPush) btnPush.disabled = true;
                 } else {
                     statusDiv.style.borderLeft = '4px solid #0984e3';
-                    if (rate.reset > now && (rate.reset - now) < 7200000) {
+                    if (rate.reset > now) {
                         const diff = rate.reset - now;
                         const mins = Math.max(0, Math.floor(diff / 60000));
                         const secs = Math.max(0, Math.floor((diff % 60000) / 1000));
-                        resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 정상 작동</span> (⌛ ${mins}분 ${secs}초 후 리셋)`;
+                        resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 정상 작동</span> (⌛ ${mins}분 ${secs}초 후 충전/리셋)`;
                     } else {
                         resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 충전 완료 (정상 작동)</span>`;
                     }
@@ -1374,11 +1388,14 @@
             if (marks[category] && marks[category][workId]) {
                 let currentEpText = "";
                 if (category === 'novel') {
+                    // 소설 뷰어의 실제 회차 제목(예: 프롤로그(각성), 1화)인 .ne-h1 엘리먼트를 최우선 수집
                     const neH1 = document.querySelector('.ne-h1');
-                    currentEpText = neH1 ? neH1.textContent.trim() : document.title.split('|')[0].trim();
+                    const crumbStrong = document.querySelector('.crumb strong');
+                    currentEpText = neH1 ? neH1.textContent.trim() : (crumbStrong ? crumbStrong.textContent.trim() : document.title.split('|')[0].trim());
                 } else {
-                    // 웹툰/만화는 Title에서 화수를 추출하는 것이 가장 확실하며, 역순 인덱스(ne-h1 등으로 오인될 수 있는 요소) 유입 차단
-                    currentEpText = document.title.split('|')[0].trim();
+                    // 웹툰/만화는 본문의 회차 정보 노드인 .vw-top-title .vw-ep strong 또는 .vw-ep 엘리먼트를 최우선 수집하여 정확한 화수 보장
+                    const vwEp = document.querySelector('.vw-top-title .vw-ep strong, .vw-top-title .vw-ep, .vw-ep');
+                    currentEpText = vwEp ? vwEp.textContent.trim() : document.title.split('|')[0].trim();
                     if (!/(\d+(?:[\.\-]\d+)?)\s*(화|권)/.test(currentEpText)) {
                         const titleEl = document.querySelector('.toon-title, .ne-h1');
                         if (titleEl) currentEpText = titleEl.textContent.trim();
@@ -1414,9 +1431,16 @@
                         return href && href.includes(currentPath);
                     });
 
+                    const getEpNode = (el) => {
+                        if (category === 'novel') {
+                            return el.querySelector('.ne-title') || el.querySelector('.ne-num') || el;
+                        }
+                        return el.querySelector('.ne-title, .ep-row-v2-title strong, .ep-row-v2-title, .ne-num') || el;
+                    };
+
                     if (lastIdx === -1) {
                         lastIdx = epList.findIndex(el => {
-                            const titleNode = el.querySelector('.ep-row-v2-title strong, .ep-row-v2-title, .ne-title, .ne-num') || el;
+                            const titleNode = getEpNode(el);
                             return extractShortEp(titleNode.textContent) === shortEp;
                         });
                     }
@@ -1425,7 +1449,7 @@
                     if(updatedMarks[category] && updatedMarks[category][workId]) {
                         if (lastIdx > 0) {
                             const nextEl = epList[lastIdx - 1];
-                            const nextNode = nextEl.querySelector('.ep-row-v2-title strong, .ep-row-v2-title, .ne-title, .ne-num') || nextEl;
+                            const nextNode = getEpNode(nextEl);
 
                             updatedMarks[category][workId].nextEp = extractShortEp(nextNode.textContent);
                             updatedMarks[category][workId].nextEpLink = nextEl.getAttribute('href');
@@ -1505,7 +1529,7 @@
                                 };
                                 TokiUI.toast('소설을 로컬 북마크에 추가하고 책갈피를 꽂았습니다!', 'success');
                             } else {
-                                _marks['novel'][workId].lastReadEp = _currentEpText;
+                                _marks['novel'][workId].lastReadEp = extractShortEp(_currentEpText);
                                 _marks['novel'][workId].lastReadEpLink = location.pathname;
                                 _marks['novel'][workId].lastReadAt = now;
                                 TokiUI.toast('회차 책갈피 저장이 완료되었습니다.', 'success');
@@ -1715,7 +1739,7 @@
                 const genreEls = document.querySelectorAll('.hero-v2-tags .hero-v2-tag, .nd-tags .nd-tag, .nd-genres .nd-genre');
                 const genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
 
-                const latestEpEl = document.querySelector('.ep-list-v2 .ep-row-v2-title strong, .nd-ep-list .nd-ep-row strong, .ep-row-v2-link strong, .novel-eps li a .ne-num');
+                const latestEpEl = document.querySelector('.ep-list-v2 .ep-row-v2-title strong, .nd-ep-list .nd-ep-row strong, .ep-row-v2-link strong, .novel-eps li a .ne-title, .novel-eps li a .ne-num');
                 const latestEp = latestEpEl ? extractShortEp(latestEpEl.textContent) : '';
                 const latestEpLinkEl = document.querySelector('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a');
                 const latestEpLink = latestEpLinkEl ? latestEpLinkEl.getAttribute('href') : '';
@@ -1865,7 +1889,14 @@
                 }
 
                 if (epList.length > 0) {
-                    const epNode = epList[0].querySelector('.ep-row-v2-title strong, .ep-row-v2-title, .ne-title, .ne-num') || epList[0];
+                    const getEpNode = (el) => {
+                        if (item.category === 'novel') {
+                            return el.querySelector('.ne-title') || el.querySelector('.ne-num') || el;
+                        }
+                        return el.querySelector('.ne-title, .ep-row-v2-title strong, .ep-row-v2-title, .ne-num') || el;
+                    };
+
+                    const epNode = getEpNode(epList[0]);
                     const fetchedLatestEp = epNode ? extractShortEp(epNode.textContent) : '';
                     const fetchedLatestLink = epList[0].getAttribute('href');
                     const fetchedDate = latestDateEl ? latestDateEl.innerText.trim() : m.latestDate;
@@ -1896,14 +1927,14 @@
                         
                         if (lastIdx === -1 && m.lastReadEp) {
                             lastIdx = epList.findIndex(el => {
-                                const titleNode = el.querySelector('.ep-row-v2-title strong, .ep-row-v2-title, .ne-title, .ne-num') || el;
+                                const titleNode = getEpNode(el);
                                 return extractShortEp(titleNode.textContent) === m.lastReadEp;
                             });
                         }
 
                         if (lastIdx > 0) {
                             const nextEl = epList[lastIdx - 1];
-                            const nextNode = nextEl.querySelector('.ep-row-v2-title strong, .ep-row-v2-title, .ne-title, .ne-num') || nextEl;
+                            const nextNode = getEpNode(nextEl);
                             
                             m.nextEp = extractShortEp(nextNode.textContent);
                             m.nextEpLink = nextEl.getAttribute('href');
