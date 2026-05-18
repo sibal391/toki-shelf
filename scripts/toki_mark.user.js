@@ -44,7 +44,11 @@
         filters: { states: [], genres: [] },
         filterMode: 'AND',
         searchQuery: '',
-        activeTab: 'manhwa',
+        activeTab: (() => {
+            let saved = localStorage.getItem('toki_fav_last_tab');
+            if (!saved || saved === 'all') saved = 'manhwa';
+            return saved;
+        })(),
         isScanning: false,
         isSyncing: false,
         btnTimeout: null,
@@ -2147,6 +2151,7 @@
         document.querySelectorAll('.toki-tab-btn').forEach(btn => {
             btn.addEventListener('click', function() {
                 tokiState.activeTab = this.dataset.category;
+                localStorage.setItem('toki_fav_last_tab', tokiState.activeTab);
                 renderFavoritesList();
             });
         });
