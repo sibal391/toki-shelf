@@ -1190,7 +1190,7 @@
             const novelNav = document.querySelector('.ne-nav');
             if (novelNav && category === 'novel') {
                 const originalBtn = novelNav.querySelector('.bookmark-btn');
-                if (originalBtn && originalBtn.style.display !== 'none') {
+                if (originalBtn) {
                     originalBtn.style.display = 'none'; // Hide original
                     
                     let customBtn = document.getElementById('toki-novel-bookmark-btn');
@@ -1206,36 +1206,42 @@
                         customBtn.style.gap = '6px';
                         customBtn.style.cursor = 'pointer';
                         
-                        const isMarked = !!(getBookmarks()['novel']?.[workId]);
+                        const marks = getBookmarks();
+                        if (!marks['novel']) marks['novel'] = {};
+                        const novelMark = marks['novel'][workId];
+                        const currentEpText = document.querySelector('.ne-h1')?.innerText.trim() || extractShortEp(document.title);
+                        const isCurrentEpMarked = novelMark && (novelMark.lastReadEp === currentEpText || novelMark.lastReadEpLink === location.pathname);
+
                         customBtn.innerHTML = `
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="${isMarked ? '#ff4757' : 'none'}" stroke="#ff4757" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="${isCurrentEpMarked ? '#ff4757' : 'none'}" stroke="#ff4757" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
                             </svg>
-                            <span>${isMarked ? '책갈피 완료' : '책갈피 저장'}</span>
+                            <span>${isCurrentEpMarked ? '책갈피 완료' : '책갈피 저장'}</span>
                         `;
                         
                         originalBtn.parentNode.insertBefore(customBtn, originalBtn.nextSibling);
                         
                         customBtn.onclick = async () => {
-                            const marks = getBookmarks();
+                            const _marks = getBookmarks();
+                            if (!_marks['novel']) _marks['novel'] = {};
                             const now = Date.now();
-                            const currentEpText = document.querySelector('.ne-h1')?.innerText.trim() || extractShortEp(document.title);
+                            const _currentEpText = document.querySelector('.ne-h1')?.innerText.trim() || extractShortEp(document.title);
                             
-                            if (!marks['novel'][workId]) {
+                            if (!_marks['novel'][workId]) {
                                 const novelTitle = document.querySelector('.crumb strong')?.innerText.trim() || document.title.split('-')[0].trim();
                                 
-                                marks['novel'][workId] = {
+                                _marks['novel'][workId] = {
                                     id: workId,
                                     title: novelTitle,
                                     author: TokiUtils.extractAuthor(document.documentElement.innerHTML, document.title),
                                     genres: "",
                                     url: `/novel/${workId}`,
                                     thumb: "", 
-                                    latestEp: currentEpText,
+                                    latestEp: _currentEpText,
                                     latestEpLink: location.pathname,
                                     latestDate: TokiUtils.formatDateTime(now),
                                     firstEpLink: `/novel/${workId}`,
-                                    lastReadEp: currentEpText,
+                                    lastReadEp: _currentEpText,
                                     lastReadEpLink: location.pathname,
                                     lastReadAt: now,
                                     nextEp: null,
@@ -1246,13 +1252,13 @@
                                 };
                                 TokiUI.toast('소설을 로컬 북마크에 추가하고 책갈피를 꽂았습니다!', 'success');
                             } else {
-                                marks['novel'][workId].lastReadEp = currentEpText;
-                                marks['novel'][workId].lastReadEpLink = location.pathname;
-                                marks['novel'][workId].lastReadAt = now;
+                                _marks['novel'][workId].lastReadEp = _currentEpText;
+                                _marks['novel'][workId].lastReadEpLink = location.pathname;
+                                _marks['novel'][workId].lastReadAt = now;
                                 TokiUI.toast('회차 책갈피 저장이 완료되었습니다.', 'success');
                             }
                             
-                            saveBookmarks(marks);
+                            saveBookmarks(_marks);
                             if (typeof GistSync !== 'undefined') GistSync.push(); // Trigger push
                             
                             // UI update
