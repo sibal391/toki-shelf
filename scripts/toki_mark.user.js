@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Toki Mark
 // @namespace    http://tampermonkey.net/
-// @version      260518150000
+// @version      260518160000
 // @description  비로그인으로 뉴토끼 북마크 관리를 가능하게 해주는 스크립트입니다.
 // @license      MIT
 // @include      *://sbxh*.com/*
