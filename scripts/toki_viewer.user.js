@@ -46,7 +46,7 @@
 // @resource       link:react/jsx-runtime       https://cdn.jsdelivr.net/npm/react@19.0.0/cjs/react-jsx-runtime.production.js
 // @resource       link:scheduler               https://cdn.jsdelivr.net/npm/scheduler@0.23.2/cjs/scheduler.production.min.js
 // @resource       link:vcv-inject-node-env     data:,unsafeWindow.process=%7Benv:%7BNODE_ENV:%22production%22%7D%7D
-// @resource       link:vim_comic_viewer        https://gist.githubusercontent.com/sibal391/34fdab93ae6e4957e802444baaeab8bf/raw/7d6289cf86e2433a8472f9034bf03b2389db1458/vim_comic_viewer.custom.js
+// @resource       link:vim_comic_viewer        https://gist.githubusercontent.com/sibal391/34fdab93ae6e4957e802444baaeab8bf/raw/vim_comic_viewer.custom.js
 // @resource       overlayscrollbars-css        https://cdn.jsdelivr.net/npm/overlayscrollbars@2.10.0/styles/overlayscrollbars.min.css
 // @resource       react-toastify-css           https://cdn.jsdelivr.net/npm/react-toastify@10.0.5/dist/ReactToastify.css
 // @downloadURL https://update.greasyfork.org/scripts/418090/%ED%86%A0%EB%81%BC%20%EB%B7%B0%EC%96%B4.user.js
@@ -345,9 +345,35 @@ load()
 
 async function load() {
   const links = GM.info.script.resources.filter(x => x.name.startsWith("link:"));
-  await Promise.all(links.map(async ({ name }) => {
-    const script = await GM.getResourceText(name)
-    define(name.replace("link:", ""), Function("require", "exports", "module", script))
+  await Promise.all(links.map(async ({ name, url }) => {
+    let script;
+    if (name === "link:vim_comic_viewer") {
+      const cached = await GM.getValue("vim_comic_viewer_cached_code");
+      if (cached) {
+        script = cached;
+      } else {
+        script = await GM.getResourceText(name);
+      }
+      if (url) {
+        const gistUrl = url + (url.includes("?") ? "&" : "?") + "t=" + Date.now();
+        GM.xmlHttpRequest({
+          method: "GET",
+          url: gistUrl,
+          onload: async (response) => {
+            if (response.status === 200 && response.responseText && response.responseText.trim().length > 100) {
+              const currentCached = await GM.getValue("vim_comic_viewer_cached_code");
+              if (response.responseText !== currentCached) {
+                await GM.setValue("vim_comic_viewer_cached_code", response.responseText);
+                console.log("[TamperViewer] Library auto-updated to the latest Gist version! Changes will apply on the next page load.");
+              }
+            }
+          }
+        });
+      }
+    } else {
+      script = await GM.getResourceText(name);
+    }
+    define(name.replace("link:", ""), Function("require", "exports", "module", script));
   }));
   require(["main"], () => {}, console.error);
 }

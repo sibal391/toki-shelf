@@ -644,13 +644,25 @@ const globalCss = document.createElement("style");
 globalCss.innerHTML = `html, body {
   overflow: hidden;
 }`;
+function ensureViewerConnected(element) {
+	if (!element) return;
+	if (element.isConnected) return;
+	let topDetached = element;
+	while (topDetached.parentElement && topDetached.parentElement !== document.body) {
+		topDetached = topDetached.parentElement;
+	}
+	document.body.prepend(topDetached);
+}
 function hideBodyScrollBar(doHide) {
 	if (doHide) document.head.append(globalCss);
 	else globalCss.remove();
 }
 async function setFullscreenElement(element) {
-	if (element) await element.requestFullscreen?.();
-	else await document.exitFullscreen?.();
+	if (element) {
+		if (element.isConnected) await element.requestFullscreen?.();
+	} else {
+		await document.exitFullscreen?.();
+	}
 }
 function focusWithoutScroll(element) {
 	element?.focus({ preventScroll: true });
@@ -684,8 +696,10 @@ const viewerFullscreenAtom = (0, jotai.atom)((get) => {
 	return get(isViewerFullscreenAtom);
 }, async (get, _set, value) => {
 	const element = value ? get(viewerElementAtom) : null;
+	ensureViewerConnected(element);
 	const { fullscreenElement } = get(scrollBarStyleFactorAtom);
 	if (element === fullscreenElement) return true;
+	if (element && !element.isConnected) return false;
 	const fullscreenChange = new Promise((resolve) => {
 		addEventListener("fullscreenchange", resolve, { once: true });
 	});
@@ -1343,6 +1357,8 @@ const setViewerImmersiveAtom = (0, jotai.atom)(null, async (get, set, value) => 
 	}
 });
 async function transactImmersive(get, set, value) {
+	const viewerEl = get(viewerElementAtom);
+	ensureViewerConnected(viewerEl);
 	if (get(isViewerImmersiveAtom) === value) return;
 	if (value) {
 		set(externalFocusElementAtom, (previous) => previous ? previous : document.activeElement);
@@ -3041,7 +3057,11 @@ function InnerViewer(props) {
 	const mode = (0, jotai.useAtomValue)(viewerModeAtom);
 	const controller = (0, jotai.useAtomValue)(controllerAtom);
 	const virtualContainerRef = (0, react.useRef)(null);
-	const virtualContainer = virtualContainerRef.current;
+	const [vcMounted, setVcMounted] = (0, react.useState)(false);
+	const virtualContainerCallback = (0, react.useCallback)((node) => {
+		virtualContainerRef.current = node;
+		if (node) setVcMounted(true);
+	}, []);
 	const setScrollElement = (0, jotai.useSetAtom)(setScrollElementAtom);
 	const setViewerOptions = (0, jotai.useSetAtom)(setViewerOptionsAtom);
 	const pageAtoms = (0, jotai.useAtomValue)(pageAtomsAtom);
@@ -3065,7 +3085,29 @@ function InnerViewer(props) {
 	(0, jotai.useAtomValue)(fullscreenSynchronizationAtom);
 	useBeforeRepaint();
 	async function setupScroll() {
-		await setScrollElement(virtualContainerRef.current?.querySelector("div[data-overlayscrollbars-viewport]"));
+		const refEl = virtualContainerRef.current;
+		ensureViewerConnected(refEl);
+		const viewportEl = refEl?.querySelector("div[data-overlayscrollbars-viewport]");
+
+		if (viewportEl && !viewportEl.isConnected) {
+			const connected = await new Promise((resolve) => {
+				const startTime = Date.now();
+				const MAX_WAIT = 3000;
+				const check = () => {
+					if (viewportEl.isConnected) {
+						resolve(true);
+					} else if (Date.now() - startTime > MAX_WAIT) {
+						resolve(false);
+					} else {
+						requestAnimationFrame(check);
+					}
+				};
+				requestAnimationFrame(check);
+			});
+			if (!connected) return;
+		}
+
+		await setScrollElement(viewportEl);
 	}
 
 	(0, react.useEffect)(() => {
@@ -3078,8 +3120,9 @@ function InnerViewer(props) {
 		setViewerOptions(options);
 	}, [options]);
 	(0, react.useEffect)(() => {
-		if (virtualContainer) initialize(virtualContainer);
-	}, [initialize, virtualContainer]);
+		const el = virtualContainerRef.current;
+		if (el) initialize(el);
+	}, [initialize, vcMounted]);
 	(0, react.useEffect)(() => {
 		if (isFullscreen || mode !== "window" || !isFullscreenPreferred) return;
 		const restoreFullscreen = async () => {
@@ -3101,7 +3144,7 @@ function InnerViewer(props) {
 		children: [
 			 (0, react_jsx_runtime.jsx)(OverlayScroller, {
 				tabIndex: 0,
-				ref: virtualContainerRef,
+				ref: virtualContainerCallback,
 				fullscreen: isFullscreen,
 				onClick: (0, jotai.useSetAtom)(navigateAtom),
 				onMouseDown: (0, jotai.useSetAtom)(blockSelectionAtom),
