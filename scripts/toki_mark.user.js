@@ -109,6 +109,51 @@
     };
 
     // ==========================================
+    // 🛡️ TokiSafetyGuard (Triple Data Protection)
+    // ==========================================
+    const TokiSafetyGuard = {
+        performEmergencyRecovery: function() {
+            try {
+                const legacyKey = 'toki_local_bookmarks';
+                const currentKey = STORAGE_KEY;
+                const backupKey = 'toki_bookmarks_backup_safe';
+
+                const legacyData = localStorage.getItem(legacyKey);
+                const currentData = localStorage.getItem(currentKey);
+
+                // 1. Emergency Recovery: Migration from legacy plain token structure
+                const isEmpty = !currentData || currentData === '{}' || currentData === '{"manhwa":{},"webtoon":{},"novel":{}}';
+                if (legacyData && isEmpty) {
+                    const parsed = JSON.parse(legacyData);
+                    const structured = TokiUtils.ensureV10Structure(parsed);
+                    saveBookmarks(structured, { silent: true });
+                    console.log('[TokiSafetyGuard] Emergency Recovery Success: Legacy bookmarks restored.');
+                    if (typeof TokiUI !== 'undefined') {
+                        TokiUI.toast('💡 이전 버전의 북마크가 안전하게 복구되었습니다.', 'success');
+                    }
+                }
+
+                // 2. Local Safe Backup: Take a periodic snapshot of stable local data
+                const activeData = localStorage.getItem(currentKey);
+                if (activeData && activeData !== '{}' && activeData !== '{"manhwa":{},"webtoon":{},"novel":{}}') {
+                    localStorage.setItem(backupKey, activeData);
+                }
+            } catch (e) {
+                console.error('[TokiSafetyGuard] Emergency recovery failed:', e);
+            }
+        },
+
+        validateSchema: function(data) {
+            if (!data || typeof data !== 'object') return false;
+            // Strict Schema Assertion: Must contain at least one of core categories
+            const hasManhwa = 'manhwa' in data && typeof data.manhwa === 'object' && !Array.isArray(data.manhwa);
+            const hasWebtoon = 'webtoon' in data && typeof data.webtoon === 'object' && !Array.isArray(data.webtoon);
+            const hasNovel = 'novel' in data && typeof data.novel === 'object' && !Array.isArray(data.novel);
+            return hasManhwa || hasWebtoon || hasNovel;
+        }
+    };
+
+    // ==========================================
     // CSS 인젝션
     // ==========================================
     const style = document.createElement('style');
@@ -596,10 +641,15 @@
                 let remoteData = {};
                 try {
                     remoteData = TokiUtils.ensureV10Structure(JSON.parse(content || '{}'));
+                    if (!TokiSafetyGuard.validateSchema(remoteData)) {
+                        throw new Error('Gist data does not match the valid bookmarks schema');
+                    }
                 } catch(parseErr) {
-                    console.error('[GistSync] Broken JSON parsing failed:', parseErr);
-                    if (typeof TokiUI !== 'undefined') TokiUI.toast('⚠️ 서버 데이터 파싱 실패: 빈 구조로 대체합니다.', 'error');
-                    remoteData = { manhwa: {}, webtoon: {}, novel: {} };
+                    console.error('[GistSync] Broken JSON parsing or validation failed:', parseErr);
+                    if (typeof TokiUI !== 'undefined') {
+                        TokiUI.toast('❌ 서버 동기화 실패: 원격 데이터 구조가 올바르지 않습니다.', 'error');
+                    }
+                    throw parseErr;
                 }
                 const remoteUpdatedAt = data.updated_at;
 
@@ -2274,6 +2324,9 @@
         }
     });
 
+    // Run emergency recovery and periodic backup before initializing layout
+    TokiSafetyGuard.performEmergencyRecovery();
+
     injectViewerUI();
     if (/^\/(manhwa|webtoon|novel)\/[^/]+$/i.test(location.pathname)) injectManhwaButton();
     if (location.pathname === '/favorites') renderFavoritesPage();
@@ -2293,6 +2346,7 @@
         window.saveBookmarks = saveBookmarks;
         window.extractShortEp = extractShortEp;
         window.TokiUtils = TokiUtils;
+        window.TokiSafetyGuard = TokiSafetyGuard;
     }
 
 })();
