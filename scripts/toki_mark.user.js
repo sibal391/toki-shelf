@@ -52,7 +52,8 @@
         isScanning: false,
         isSyncing: false,
         btnTimeout: null,
-        debounceTimer: null
+        debounceTimer: null,
+        isPushing: false
     };
 
     // Detection for mobile environments
@@ -95,15 +96,23 @@
         },
 
         ensureV10Structure: (data) => {
-            if (!data) return { manhwa: {}, webtoon: {}, novel: {} };
+            // 데이터가 비어있거나, 객체가 아니거나, 배열인 경우(데이터 오염 상태) 안전한 빈 구조체 반환
+            if (!data || typeof data !== 'object' || Array.isArray(data)) {
+                return { manhwa: {}, webtoon: {}, novel: {} };
+            }
+
+            // 구버전(카테고리 분리가 안 된 단일 객체) 구조인 경우 마이그레이션 진행
             if (!data.manhwa && !data.webtoon && !data.novel) {
                 const migrated = { manhwa: {}, webtoon: {}, novel: {} };
                 for (const [id, item] of Object.entries(data)) {
+                    if (!item || typeof item !== 'object') continue; // 손상된 개별 항목 스킵
                     const cat = TokiUtils.getCategoryFromUrl(item.url || '');
                     migrated[cat][id] = item;
                 }
                 return migrated;
             }
+
+            // 이미 신버전 구조를 갖춘 경우 (혹시 누락된 카테고리가 있다면 채워넣음)
             return {
                 manhwa: data.manhwa || {},
                 webtoon: data.webtoon || {},
@@ -210,7 +219,7 @@
         .toki-info { width: 100%; padding-left: 15px; display: flex; flex-direction: column; justify-content: center; }
         .toki-title { font-size: 16px; margin-bottom: 4px; display: flex; align-items: center; font-weight: 800; color: var(--toki-text); }
         .toki-genre { font-size: 11.5px; color: var(--toki-text-muted); margin-bottom: 4px; font-weight: 500; }
-        .toki-author { font-size: 12px; color: var(--toki-text-sub); margin-bottom: 8px; font-weight: 600; }
+        .toki-author { font-size: 12px; color: var(--toki-text-sub); margin-bottom: 4px; font-weight: 600; }
         .toki-meta-box { display: flex; flex-direction: column; gap: 4px; }
         .toki-meta-row { font-size: 13px; color: var(--toki-text-sub); display: flex; align-items: center; }
         .toki-date-sub { font-size: 11px; color: var(--toki-text-muted); margin-left: 6px; }
@@ -299,6 +308,9 @@
         .toki-pc #sortSelect:focus { border-color: #0984e3; }
 
         /* [Mobile Specific Styles] */
+        .toki-mobile .toki-category-tabs { gap: 6px; padding: 4px; margin-bottom: 12px; border-radius: 10px; }
+        .toki-mobile .toki-tab-btn { padding: 10px 4px; font-size: 13px; gap: 4px; border-radius: 8px; }
+        .toki-mobile .tab-badge.has-up { font-size: 9.5px; padding: 1px 4px; }
         .toki-mobile .toki-stats-grid { grid-template-columns: repeat(4, 1fr); }
         .toki-mobile .toki-stat-item.total { grid-column: span 4; flex-direction: row; justify-content: space-between; padding: 12px 20px; }
         .toki-mobile .toki-control-bar { padding: 14px; margin: 10px 0; flex-direction: column; align-items: stretch; gap: 12px; border-radius: 12px; }
@@ -474,9 +486,10 @@
             transform: translateY(-1px);
         }
         .toki-tab-btn.active {
-            background: linear-gradient(135deg, #0984e3, #6c5ce7);
-            color: white !important;
-            box-shadow: 0 4px 12px rgba(108, 92, 231, 0.3);
+            background: rgba(9, 132, 227, 0.12);
+            color: #0984e3 !important;
+            box-shadow: 0 4px 12px rgba(9, 132, 227, 0.2);
+            border: 1px solid rgba(9, 132, 227, 0.4);
         }
         .tab-badge {
             display: none;
@@ -549,6 +562,10 @@
         if (!(opts && opts.silent)) {
             const dc = parseInt(localStorage.getItem(DIRTY_KEY) || '0');
             localStorage.setItem(DIRTY_KEY, (dc + 1).toString());
+            localStorage.setItem('toki_unpushed_changes', 'true');
+            if (typeof GistSync !== 'undefined' && GistSync.isFallbackMode()) {
+                localStorage.setItem('toki_offline_dirty', 'true');
+            }
         }
     }
     function getSortPref() { return localStorage.getItem(PREF_KEY) || 'siteUpdateDesc'; }
@@ -557,19 +574,15 @@
     const TokiCrypt = {
         encrypt: function(text) {
             if (!text) return '';
-            const key = 87;
-            const xor = Array.from(text).map(c => String.fromCharCode(c.charCodeAt(0) ^ key)).join('');
-            try { return btoa(unescape(encodeURIComponent(xor))); } catch(e) { return ''; }
+            try { return btoa(text); } catch(e) { return ''; }
         },
         decrypt: function(encoded) {
             if (!encoded) return '';
-            const key = 87;
-            try {
-                const decoded = decodeURIComponent(escape(atob(encoded)));
-                return Array.from(decoded).map(c => String.fromCharCode(c.charCodeAt(0) ^ key)).join('');
-            } catch(e) {
-                return encoded; // Fallback for raw legacy tokens
-            }
+            try { 
+                const decoded = atob(encoded);
+                if (/[^\x20-\x7E]/.test(decoded)) return ''; // 구버전 방식이 깨진 경우 빈 문자열 반환 (재로그인 유도)
+                return decoded;
+            } catch(e) { return ''; }
         }
     };
 
@@ -581,20 +594,104 @@
         setCredentials: function(token, gistId) {
             localStorage.setItem('toki_gh_token', TokiCrypt.encrypt(token));
             if(gistId) localStorage.setItem('toki_gist_id', gistId);
+            // 새 인증 정보 설정 시 기존 비인증/낡은 Rate Limit 캐시 소거 (98/100 버그 원천 차단)
+            localStorage.removeItem('toki_rate_limit_remaining');
+            localStorage.removeItem('toki_rate_limit_reset');
+            localStorage.removeItem('toki_rate_limit_limit');
         },
         enable: () => localStorage.setItem('toki_sync_mode', 'true'),
-        disable: () => { localStorage.removeItem('toki_sync_mode'); localStorage.removeItem('toki_gh_token'); localStorage.removeItem('toki_gist_id'); },
+        disable: () => { 
+            localStorage.removeItem('toki_sync_mode'); 
+            localStorage.removeItem('toki_gh_token'); 
+            localStorage.removeItem('toki_gist_id'); 
+            localStorage.removeItem('toki_sync_fallback');
+            localStorage.removeItem('toki_offline_dirty');
+            localStorage.removeItem('toki_rate_limit_remaining');
+            localStorage.removeItem('toki_rate_limit_reset');
+            localStorage.removeItem('toki_rate_limit_limit');
+        },
 
         headers: function() {
             return {
-                'Authorization': `token ${this.getToken()}`,
+                'Authorization': `Bearer ${this.getToken()}`,
                 'Accept': 'application/vnd.github.v3+json',
                 'Content-Type': 'application/json',
-                // [Crucial] Force browser to bypass cache for GitHub API requests to ensure accurate auto-sync checks
                 'Cache-Control': 'no-cache, no-store, must-revalidate',
                 'Pragma': 'no-cache',
-                'Expires': '0'
+                'Expires': '0',
+                'X-GitHub-Api-Version': '2022-11-28'
             };
+        },
+
+        // Rate Limit Tracer Utility
+        updateRateLimit: function(headersStr) {
+            if (!headersStr) return;
+            const headers = {};
+            headersStr.split(/[\r\n]+/).forEach(line => {
+                const parts = line.split(':');
+                if (parts.length >= 2) {
+                    const key = parts[0].trim().toLowerCase();
+                    const val = parts.slice(1).join(':').trim();
+                    headers[key] = val;
+                }
+            });
+            
+            const remaining = headers['x-ratelimit-remaining'];
+            const reset = headers['x-ratelimit-reset'];
+            const limit = headers['x-ratelimit-limit'];
+
+            if (remaining !== undefined) localStorage.setItem('toki_rate_limit_remaining', remaining);
+            if (reset !== undefined) localStorage.setItem('toki_rate_limit_reset', reset);
+            if (limit !== undefined) localStorage.setItem('toki_rate_limit_limit', limit);
+
+            // Remaining이 0이면 임시 로컬 모드로 자동 진입
+            if (remaining === '0') {
+                this.enterOfflineFallback(true);
+            }
+        },
+
+        getRateLimit: function() {
+            return {
+                remaining: parseInt(localStorage.getItem('toki_rate_limit_remaining') || '-1'),
+                reset: parseInt(localStorage.getItem('toki_rate_limit_reset') || '0') * 1000,
+                limit: parseInt(localStorage.getItem('toki_rate_limit_limit') || '-1')
+            };
+        },
+
+        isFallbackMode: () => localStorage.getItem('toki_sync_fallback') === 'true',
+
+        enterOfflineFallback: function(isRateLimit = false) {
+            localStorage.setItem('toki_sync_fallback', 'true');
+            if (isRateLimit) {
+                console.warn('[GistSync] Gist API Rate Limit exceeded. Dynamic offline fallback engaged.');
+            } else {
+                console.warn('[GistSync] Server/Network failure detected. Temporary offline fallback engaged.');
+            }
+        },
+
+        exitOfflineFallback: function() {
+            localStorage.removeItem('toki_sync_fallback');
+            console.log('[GistSync] Restored to online sync mode.');
+        },
+
+        checkAndRecoverSync: async function() {
+            if (!this.getMode() || !this.getToken()) return;
+            
+            const rate = this.getRateLimit();
+            const now = Date.now();
+
+            if (this.isFallbackMode()) {
+                if (now >= rate.reset || rate.remaining > 0) {
+                    this.exitOfflineFallback();
+                    if (localStorage.getItem('toki_offline_dirty') === 'true') {
+                        console.log('[GistSync] Offline local changes detected on recovery. Invoking smart push reconciliation.');
+                        localStorage.removeItem('toki_offline_dirty');
+                        await this.push(false);
+                    } else {
+                        await this.pull();
+                    }
+                }
+            }
         },
 
         // GM_xmlhttpRequest Wrapper for CSP Bypass
@@ -609,20 +706,42 @@
                     headers: this.headers(),
                     data: opts.data ? JSON.stringify(opts.data) : null,
                     onload: (res) => {
+                        if (res.responseHeaders) {
+                            GistSync.updateRateLimit(res.responseHeaders);
+                        }
                         if (res.status >= 200 && res.status < 300) {
                             try { resolve(JSON.parse(res.responseText)); }
-                            catch(e) { resolve(res.responseText); }
+                            catch(e) { reject(new Error('Invalid JSON response from Gist API')); }
                         } else {
-                            reject({ status: res.status, message: res.statusText || 'API Error' });
+                            if (res.status === 403 || res.status === 429) {
+                                GistSync.enterOfflineFallback(true);
+                            } else if (res.status >= 500) {
+                                GistSync.enterOfflineFallback(false);
+                            }
+                            reject({ status: res.status, message: res.statusText || 'API Error', responseHeaders: res.responseHeaders });
                         }
                     },
-                    onerror: (err) => reject(err)
+                    onerror: (err) => {
+                        GistSync.enterOfflineFallback(false);
+                        reject(err);
+                    }
                 });
             });
         },
 
         pull: async function() {
             if (!this.getMode() || !this.getToken()) return false;
+            
+            // Self-healing check
+            await this.checkAndRecoverSync();
+            
+            // Abort network request if in fallback mode
+            const rate = this.getRateLimit();
+            if (this.isFallbackMode() && Date.now() < rate.reset) {
+                console.warn('[GistSync] Pull aborted: Switch to Offline Fallback is active (Rate Limit).');
+                return false;
+            }
+
             try {
                 let gistId = this.getGistId();
                 if (!gistId) {
@@ -718,14 +837,24 @@
 
                 if (hasChanges) saveBookmarks(merged, { silent: true });
 
-                localStorage.setItem(REMOTE_AT_KEY, remoteUpdatedAt);
-                localStorage.setItem(SYNC_AT_KEY, Date.now().toString());
+                localStorage.setItem(REMOTE_AT_KEY, remoteUpdatedAt);   
+
+                if (localStorage.getItem('toki_unpushed_changes') !== 'true') {
+                    localStorage.setItem(SYNC_AT_KEY, Date.now().toString());
+                }
                 return true;
             } catch(e) { console.error('Gist Pull Error:', e); return false; }
         },
 
         checkNeedPull: async function() {
             if (!this.getMode() || !this.getToken() || !this.getGistId()) return false;
+            
+            // Abort checking if in offline fallback
+            const rate = this.getRateLimit();
+            if (this.isFallbackMode() && Date.now() < rate.reset) {
+                return false;
+            }
+
             try {
                 // Light metadata check via Gist updated_at timestamp
                 const data = await this.request({ url: `https://api.github.com/gists/${this.getGistId()}` });
@@ -744,15 +873,28 @@
             const self = this;
             if (!self.getMode() || !self.getToken()) return;
 
-            const now = Date.now();
-            const lastPush = parseInt(localStorage.getItem('toki_last_push_time') || '0');
-            const MIN_PUSH_INTERVAL = 10000;
+            // Abort pushing if in offline fallback
+            const rate = self.getRateLimit();
+            if (self.isFallbackMode() && Date.now() < rate.reset) {
+                const diff = rate.reset - Date.now();
+                const mins = Math.floor(diff / 60000);
+                const secs = Math.floor((diff % 60000) / 1000);
+                if (force) {
+                    TokiUI.toast(`⚠️ API 할당량 초과: 대기 중 (${mins}분 ${secs}초 남음)`, 'error');
+                }
+                return;
+            }
 
             if (pushDebounceTimer) clearTimeout(pushDebounceTimer);
 
             const executePush = async (isManual = false) => {
+                if (tokiState.isPushing) {
+                    pushDebounceTimer = setTimeout(() => self.push(false), 5000);
+                    return;
+                }
+                tokiState.isPushing = true;
+
                 try {
-                    // Gist ID가 없으면 Pull 로직을 통해 먼저 찾거나 생성 시도
                     if (!self.getGistId()) {
                         const success = await self.pull();
                         if (!success) {
@@ -760,8 +902,11 @@
                             return;
                         }
                     } else {
-                        // [Crucial] Pull and merge remote changes first to prevent overwriting/resurrecting deleted bookmarks
-                        await self.pull();
+                        // [최적화] checkNeedPull을 통해 원격지에 새로운 변경 사항이 발견되었을 때만 pull을 선행 실행하여 API 사용량 대폭 절감
+                        const needPull = await self.checkNeedPull();
+                        if (needPull) {
+                            await self.pull();
+                        }
                     }
 
                     if (isManual) TokiUI.toast('☁️ 서버에 북마크를 업로드 중...');
@@ -771,31 +916,44 @@
                         url: `https://api.github.com/gists/${self.getGistId()}`,
                         data: { files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(getBookmarks()) } } }
                     });
+                    
                     localStorage.setItem(REMOTE_AT_KEY, data.updated_at);
                     localStorage.setItem(DIRTY_KEY, '0');
                     localStorage.setItem('toki_last_push_time', Date.now().toString());
-                    // [Crucial] Update sync timestamp on successful push to ensure LWW Deletion Sync functions correctly
                     localStorage.setItem(SYNC_AT_KEY, Date.now().toString());
+                    
+                    // 성공적으로 푸시되었으므로 미푸시 마커 해제
+                    localStorage.removeItem('toki_unpushed_changes');
 
                     if (isManual) TokiUI.toast('✅ 업로드 완료!', 'success');
                 } catch(e) {
                     console.error('[TokiMark] Gist Push Error:', e);
                     if (isManual) {
-                        if (e.status === 403 || e.status === 429) TokiUI.toast('⚠️ 할당량 소진: 1분 후 다시 시도하세요.', 'error');
+                        if (e.status === 403 || e.status === 429) {
+                            const r = self.getRateLimit();
+                            const diff = r.reset - Date.now();
+                            const mins = Math.max(0, Math.floor(diff / 60000));
+                            const secs = Math.max(0, Math.floor((diff % 60000) / 1000));
+                            TokiUI.toast(`⚠️ 할당량 소진: ${mins}분 ${secs}초 후 다시 시도하세요.`, 'error');
+                        }
                         else TokiUI.toast('❌ 업로드 실패: 토큰 또는 권한 확인', 'error');
                     }
+                } finally {
+                    tokiState.isPushing = false;
                 }
             };
+
+            const now = Date.now();
+            const lastPush = parseInt(localStorage.getItem('toki_last_push_time') || '0');
+            const MIN_PUSH_INTERVAL = 10000;
 
             if (force) {
                 executePush(true);
             } else {
-                // Throttle + Debounce: 10초 간격을 준수하면서 변경이 멈추면 실행
                 const remaining = MIN_PUSH_INTERVAL - (now - lastPush);
                 if (remaining <= 0) {
-                    executePush(false);
+                    pushDebounceTimer = setTimeout(() => executePush(false), 1000);
                 } else {
-                    // 남은 시간이 있다면 그 시점에 실행되도록 예약
                     pushDebounceTimer = setTimeout(() => executePush(false), Math.max(3000, remaining));
                 }
             }
@@ -830,6 +988,19 @@
                         </ol>
                     </details>
                     <input type="password" id="toki-sync-token" class="toki-sync-input" placeholder="GitHub Access Token (classic)" value="${this.getToken() || ''}">
+                    
+                    <!-- Rate Limit / Offline Status Display -->
+                    <div id="toki-sync-rate-status" style="margin-bottom:15px; padding:12px; background:var(--toki-bg-sub); border:1px solid var(--toki-border); border-radius:8px; font-size:12px; display:none; box-sizing:border-box; transition: all 0.3s ease;">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-weight:bold; color:var(--toki-text-sub);">
+                            <span>요청 제한 잔여:</span>
+                            <span id="toki-rate-remaining-val">-</span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-weight:bold; color:var(--toki-text-sub);">
+                            <span>제한 리셋 대기:</span>
+                            <span id="toki-rate-reset-val">-</span>
+                        </div>
+                    </div>
+
                     <div style="margin-bottom:20px; display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:bold; color:var(--toki-text-sub);">
                         <span>🔔 자동 스캔 알림 받기</span>
                         <label class="toki-pin-toggle" style="padding:4px 8px; border-radius:6px; font-size:12px; margin:0;">
@@ -845,9 +1016,67 @@
             `;
             document.body.appendChild(bg);
 
-            const close = () => bg.remove();
+            let rateTimer = null;
+
+            const close = () => {
+                if (rateTimer) clearInterval(rateTimer);
+                bg.remove();
+            };
             bg.onclick = (e) => { if(e.target === bg) close(); };
             document.getElementById('toki-sync-close').onclick = close;
+
+            const updateRateUI = () => {
+                const statusDiv = document.getElementById('toki-sync-rate-status');
+                const remSpan = document.getElementById('toki-rate-remaining-val');
+                const resetSpan = document.getElementById('toki-rate-reset-val');
+                const btnPull = document.getElementById('toki-sync-pull');
+                const btnPush = document.getElementById('toki-sync-push');
+                if (!statusDiv || !remSpan || !resetSpan) return;
+
+                const isSyncEnabled = this.getMode();
+                if (!isSyncEnabled || !this.getToken()) {
+                    statusDiv.style.display = 'none';
+                    return;
+                }
+
+                const rate = this.getRateLimit();
+                if (rate.remaining === -1) {
+                    statusDiv.style.display = 'none';
+                    return;
+                }
+
+                statusDiv.style.display = 'block';
+                remSpan.innerText = `${rate.remaining} / ${rate.limit}`;
+                
+                const now = Date.now();
+                if (this.isFallbackMode() && now < rate.reset) {
+                    statusDiv.style.borderLeft = '4px solid #ff4757';
+                    const diff = rate.reset - now;
+                    const mins = Math.max(0, Math.floor(diff / 60000));
+                    const secs = Math.max(0, Math.floor((diff % 60000) / 1000));
+                    resetSpan.innerHTML = `<span style="color:#ff4757; font-weight:900;">⌛ ${mins}분 ${secs}초 남음</span> (임시 로컬 모드)`;
+                    if (btnPull) btnPull.disabled = true;
+                    if (btnPush) btnPush.disabled = true;
+                } else {
+                    statusDiv.style.borderLeft = '4px solid #0984e3';
+                    if (rate.reset > now && (rate.reset - now) < 7200000) {
+                        const diff = rate.reset - now;
+                        const mins = Math.max(0, Math.floor(diff / 60000));
+                        const secs = Math.max(0, Math.floor((diff % 60000) / 1000));
+                        resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 정상 작동</span> (⌛ ${mins}분 ${secs}초 후 리셋)`;
+                    } else {
+                        resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 충전 완료 (정상 작동)</span>`;
+                    }
+                    if (this.isFallbackMode()) {
+                        this.checkAndRecoverSync();
+                    }
+                    if (btnPull) btnPull.disabled = false;
+                    if (btnPush) btnPush.disabled = false;
+                }
+            };
+
+            updateRateUI();
+            rateTimer = setInterval(updateRateUI, 1000);
 
             document.getElementById('toki-auto-notice-toggle').onchange = (e) => {
                 localStorage.setItem('toki_auto_scan_notice', e.target.checked ? 'true' : 'false');
@@ -860,7 +1089,7 @@
                     if (await TokiUI.confirm('⚠️ 동기화 해제', '연결을 해제하시겠습니까? 토큰 정보가 삭제됩니다.')) {
                         this.disable();
                         TokiUI.toast('동기화 비활성화됨');
-                        this.showSettingsModal();
+                        close();
                     }
                 } else {
                     if (!tokenInput) return TokiUI.toast('토큰을 먼저 입력하세요.', 'error');
@@ -873,12 +1102,12 @@
                     const success = await this.pull();
                     if (success) {
                         TokiUI.toast('웹 동기화 연결 성공!', 'success');
-                        this.push(true); // Gist ID 확인 및 첫 푸시 시도
-                        this.showSettingsModal();
+                        this.push(true); 
+                        close();
                     } else {
                         this.disable();
                         TokiUI.toast('오류: 토큰 권한 또는 네트워크 확인', 'error');
-                        this.showSettingsModal();
+                        btnToggle.innerText = '미연결';
                     }
                 }
             };
@@ -891,7 +1120,6 @@
                 const success = await this.pull();
                 if (success) {
                     TokiUI.toast('✅ 다운로드 완료!', 'success');
-                    // 모달을 다시 그리는 대신(깜빡임 방지), 백그라운드 목록만 갱신
                     if (typeof renderFavoritesList === 'function') renderFavoritesList();
                 } else {
                     TokiUI.toast('❌ 다운로드 실패', 'error');
@@ -1144,12 +1372,23 @@
             let marks = getBookmarks();
 
             if (marks[category] && marks[category][workId]) {
-                const fullTitle = document.title.split('|')[0].trim();
-                const shortEp = extractShortEp(fullTitle);
+                let currentEpText = "";
+                if (category === 'novel') {
+                    const neH1 = document.querySelector('.ne-h1');
+                    currentEpText = neH1 ? neH1.textContent.trim() : document.title.split('|')[0].trim();
+                } else {
+                    // 웹툰/만화는 Title에서 화수를 추출하는 것이 가장 확실하며, 역순 인덱스(ne-h1 등으로 오인될 수 있는 요소) 유입 차단
+                    currentEpText = document.title.split('|')[0].trim();
+                    if (!/(\d+(?:[\.\-]\d+)?)\s*(화|권)/.test(currentEpText)) {
+                        const titleEl = document.querySelector('.toon-title, .ne-h1');
+                        if (titleEl) currentEpText = titleEl.textContent.trim();
+                    }
+                }
+                const shortEp = extractShortEp(currentEpText);
 
                 marks[category][workId].lastReadEp = shortEp;
                 marks[category][workId].lastReadEpLink = location.pathname;
-                marks[category][workId].lastReadAt = Date.now(); // 열람 시각 갱신
+                marks[category][workId].lastReadAt = Date.now();
 
                 const nextBtn = Array.from(document.querySelectorAll('a')).find(a =>
                     a.innerText.includes('다음화') || a.innerText.includes('다음 화') || a.id === 'goNextBtn' || a.className.includes('btn-next')
@@ -1163,19 +1402,33 @@
                     marks[category][workId].nextEp = null;
                 }
                 saveBookmarks(marks);
-                if(typeof GistSync !== 'undefined') GistSync.push(); // 열람 기록 즉시 푸시 예약
-
+                if(typeof GistSync !== 'undefined') GistSync.push();
 
                 fetch(`/${category}/${workId}`).then(res => res.text()).then(text => {
                     const doc = new DOMParser().parseFromString(text, 'text/html');
-                    const epList = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link'));
-                    const lastIdx = epList.findIndex(el => extractShortEp(el.querySelector('strong').innerText) === shortEp);
+                    const epList = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a'));
+                    
+                    const currentPath = location.pathname;
+                    let lastIdx = epList.findIndex(el => {
+                        const href = el.getAttribute('href');
+                        return href && href.includes(currentPath);
+                    });
+
+                    if (lastIdx === -1) {
+                        lastIdx = epList.findIndex(el => {
+                            const titleNode = el.querySelector('.ep-row-v2-title strong, .ep-row-v2-title, .ne-title, .ne-num') || el;
+                            return extractShortEp(titleNode.textContent) === shortEp;
+                        });
+                    }
 
                     const updatedMarks = getBookmarks();
                     if(updatedMarks[category] && updatedMarks[category][workId]) {
                         if (lastIdx > 0) {
-                            updatedMarks[category][workId].nextEp = extractShortEp(epList[lastIdx - 1].querySelector('strong').innerText);
-                            updatedMarks[category][workId].nextEpLink = epList[lastIdx - 1].getAttribute('href');
+                            const nextEl = epList[lastIdx - 1];
+                            const nextNode = nextEl.querySelector('.ep-row-v2-title strong, .ep-row-v2-title, .ne-title, .ne-num') || nextEl;
+
+                            updatedMarks[category][workId].nextEp = extractShortEp(nextNode.textContent);
+                            updatedMarks[category][workId].nextEpLink = nextEl.getAttribute('href');
                         } else if (lastIdx === 0) {
                             updatedMarks[category][workId].nextEp = null;
                             updatedMarks[category][workId].nextEpLink = null;
@@ -1348,11 +1601,9 @@
         let localBtn = document.getElementById(ID_MANHWA_BTN);
         const actionBox = document.querySelector(actionBoxSelector);
         if (actionBox && !localBtn) {
-            // Hijack cta-fav
-            const originalFav = actionBox.querySelector('.cta-fav, .nd-fav, .cta-ghost, [class*="fav"]');
+            const originalFav = actionBox.querySelector('.cta-fav, .nd-fav');
             if (originalFav && originalFav.style.display !== 'none') originalFav.style.display = 'none';
 
-            // Hijack main CTA
             const mainCtaBtn = actionBox.querySelector('.cta-primary, .nd-primary, .btn-primary');
             const marks = getBookmarks();
             if (mainCtaBtn && marks[category] && marks[category][workId]) {
@@ -1370,8 +1621,9 @@
             localBtn = document.createElement('button');
             localBtn.id = ID_MANHWA_BTN;
             localBtn.type = 'button';
-            localBtn.className = isNovel ? 'cta cta-primary nd-primary-custom' : 'cta cta-primary';
-            localBtn.style.border = 'none';
+            localBtn.className = 'cta cta-fav';
+            localBtn.style.border = isNovel ? '1px solid var(--toki-border)' : 'none';
+            localBtn.style.cursor = 'pointer';
             actionBox.appendChild(localBtn);
         }
 
@@ -1386,27 +1638,21 @@
             thumbBtn = document.createElement('button');
             thumbBtn.id = ID_THUMB_BTN;
             thumbBtn.type = 'button';
-            thumbBtn.className = isNovel ? 'fav-heart my-local-fav-heart nd-fav-heart-custom' : 'fav-heart my-local-fav-heart';
+            // 만화/웹툰과 동일한 원형 반투명 버튼 클래스 적용
+            thumbBtn.className = 'fav-heart my-local-fav-heart';
+            thumbBtn.style.border = 'none';
+            thumbBtn.style.cursor = 'pointer';
             
+            // 소설일 경우 썸네일 우측 하단(원본 위치)에 고정
             if (isNovel) {
                 thumbBtn.style.position = 'absolute';
-                thumbBtn.style.top = '10px';
+                thumbBtn.style.bottom = '10px'; // top 대신 bottom 사용
                 thumbBtn.style.right = '10px';
-                thumbBtn.style.zIndex = '10';
-                thumbBtn.style.background = 'rgba(0,0,0,0.5)';
-                thumbBtn.style.borderRadius = '50%';
-                thumbBtn.style.width = '36px';
-                thumbBtn.style.height = '36px';
-                thumbBtn.style.display = 'flex';
-                thumbBtn.style.alignItems = 'center';
-                thumbBtn.style.justifyContent = 'center';
                 if (window.getComputedStyle(thumbContainer).position === 'static') {
                     thumbContainer.style.position = 'relative';
                 }
             }
             
-            thumbBtn.style.border = 'none';
-            thumbBtn.style.cursor = 'pointer';
             thumbContainer.appendChild(thumbBtn);
         }
 
@@ -1416,9 +1662,26 @@
             const isMarked = !!(_marks[category] && _marks[category][workId]);
 
             if (localBtn) {
-                localBtn.innerHTML = `<span class="ic">${isMarked ? '⭐' : '☆'}</span><span class="t">${isMarked ? '북마크 취소' : '북마크 추가'}</span>`;
-                localBtn.style.backgroundColor = isMarked ? '#ff4757' : '#2d3436';
-                localBtn.style.color = '#ffffff';
+                if (isNovel) {
+                    localBtn.className = 'cta cta-fav';
+                    localBtn.innerHTML = `
+                        <span class="ic">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="${isMarked ? '#ff4757' : 'none'}" stroke="${isMarked ? '#ff4757' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                            </svg>
+                        </span>
+                        <span class="t">${isMarked ? '북마크 완료' : '북마크'}</span>
+                    `;
+                    localBtn.style.color = isMarked ? '#ff4757' : 'inherit';
+                    localBtn.style.backgroundColor = isMarked ? 'rgba(255, 71, 87, 0.05)' : 'transparent';
+                    localBtn.style.border = isMarked ? '1px solid #ff4757' : '1px solid var(--toki-border)';
+                } else {
+                    localBtn.className = isMarked ? 'cta cta-primary' : 'cta cta-ghost';
+                    localBtn.innerHTML = `<span class="ic">${isMarked ? '⭐' : '☆'}</span><span class="t">${isMarked ? '북마크 취소' : '북마크 추가'}</span>`;
+                    localBtn.style.backgroundColor = isMarked ? '#ff4757' : '';
+                    localBtn.style.color = isMarked ? '#ffffff' : '';
+                    localBtn.style.border = isMarked ? 'none' : '';
+                }
             }
 
             if (thumbBtn) {
@@ -1452,13 +1715,13 @@
                 const genreEls = document.querySelectorAll('.hero-v2-tags .hero-v2-tag, .nd-tags .nd-tag, .nd-genres .nd-genre');
                 const genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
 
-                const latestEpEl = document.querySelector('.ep-list-v2 .ep-row-v2-title strong, .nd-ep-list .nd-ep-row strong, .ep-row-v2-link strong');
-                const latestEp = latestEpEl ? extractShortEp(latestEpEl.innerText) : '';
-                const latestEpLinkEl = document.querySelector('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link');
+                const latestEpEl = document.querySelector('.ep-list-v2 .ep-row-v2-title strong, .nd-ep-list .nd-ep-row strong, .ep-row-v2-link strong, .novel-eps li a .ne-num');
+                const latestEp = latestEpEl ? extractShortEp(latestEpEl.textContent) : '';
+                const latestEpLinkEl = document.querySelector('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a');
                 const latestEpLink = latestEpLinkEl ? latestEpLinkEl.getAttribute('href') : '';
-                const latestDateEl = document.querySelector('.ep-list-v2 .ep-row-v2-date, .nd-ep-list .nd-ep-row-date, .ep-row-v2-date');
+                const latestDateEl = document.querySelector('.ep-list-v2 .ep-row-v2-date, .nd-ep-list .nd-ep-row-date, .ep-row-v2-date, .novel-eps .ne-date');
                 const latestDate = latestDateEl ? latestDateEl.innerText.trim() : '';
-                const firstEpBtn = document.querySelector('.cta-ghost, .nd-first-ep');
+                const firstEpBtn = document.querySelector('.cta-ghost, .nd-first-ep, .nd-actions .btn--primary');
                 const firstEpLink = firstEpBtn ? firstEpBtn.getAttribute('href') : '';
 
                 // Premium Author Metadata!
@@ -1587,8 +1850,9 @@
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(text, 'text/html');
 
-                const epList = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link'));
-                const latestDateEl = doc.querySelector('.ep-list-v2 .ep-row-v2-date');
+                //  소설 구조 반영
+                const epList = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a'));
+                const latestDateEl = doc.querySelector('.ep-list-v2 .ep-row-v2-date, .novel-eps .ne-date');
                 const genreEls = doc.querySelectorAll('.hero-v2-tags .hero-v2-tag');
 
                 m.status = parseStatus(doc);
@@ -1601,7 +1865,8 @@
                 }
 
                 if (epList.length > 0) {
-                    const fetchedLatestEp = extractShortEp(epList[0].querySelector('strong').innerText);
+                    const epNode = epList[0].querySelector('.ep-row-v2-title strong, .ep-row-v2-title, .ne-title, .ne-num') || epList[0];
+                    const fetchedLatestEp = epNode ? extractShortEp(epNode.textContent) : '';
                     const fetchedLatestLink = epList[0].getAttribute('href');
                     const fetchedDate = latestDateEl ? latestDateEl.innerText.trim() : m.latestDate;
 
@@ -1620,11 +1885,28 @@
                         if (isNewEp) updateCount++;
                     }
 
-                    if (m.lastReadEp) {
-                        const lastIdx = epList.findIndex(el => extractShortEp(el.querySelector('strong').innerText) === m.lastReadEp);
+                    if (m.lastReadEpLink || m.lastReadEp) {
+                        let lastIdx = -1;
+                        if (m.lastReadEpLink) {
+                            lastIdx = epList.findIndex(el => {
+                                const href = el.getAttribute('href');
+                                return href && href.includes(m.lastReadEpLink);
+                            });
+                        }
+                        
+                        if (lastIdx === -1 && m.lastReadEp) {
+                            lastIdx = epList.findIndex(el => {
+                                const titleNode = el.querySelector('.ep-row-v2-title strong, .ep-row-v2-title, .ne-title, .ne-num') || el;
+                                return extractShortEp(titleNode.textContent) === m.lastReadEp;
+                            });
+                        }
+
                         if (lastIdx > 0) {
-                            m.nextEp = extractShortEp(epList[lastIdx - 1].querySelector('strong').innerText);
-                            m.nextEpLink = epList[lastIdx - 1].getAttribute('href');
+                            const nextEl = epList[lastIdx - 1];
+                            const nextNode = nextEl.querySelector('.ep-row-v2-title strong, .ep-row-v2-title, .ne-title, .ne-num') || nextEl;
+                            
+                            m.nextEp = extractShortEp(nextNode.textContent);
+                            m.nextEpLink = nextEl.getAttribute('href');
                         } else if (lastIdx === 0) {
                             m.nextEp = null; m.nextEpLink = null;
                         }
@@ -1747,13 +2029,6 @@
 
     function applyFilters() {
         const searchInput = document.getElementById('toki-search-input');
-        const isSearchFocused = searchInput && document.activeElement === searchInput;
-        
-        // 1. Capture original Y positions before layout mutation
-        const originalScrollY = window.scrollY;
-        const inputRect = searchInput ? searchInput.getBoundingClientRect() : null;
-        const originalInputViewportY = inputRect ? inputRect.top : 0;
-
         const cards = document.querySelectorAll('.toki-card');
         const { states, genres } = tokiState.filters;
 
@@ -1761,6 +2036,7 @@
         const searchQueryNormalized = normalizeString(tokiState.searchQuery);
 
         let visibleGenres = new Set();
+        let matchCount = 0; // 매칭된 카드 수 추적
 
         cards.forEach(card => {
             const isCompleted = card.dataset.status === 'completed';
@@ -1768,7 +2044,6 @@
             const isUnread = card.dataset.reading === 'false';
             const cardGenres = card.dataset.genres ? card.dataset.genres.split(' ') : [];
 
-            // Match title or author
             const cardTitleNormalized = normalizeString(card.dataset.title);
             const cardAuthorNormalized = normalizeString(card.dataset.author);
             const matchesSearch = !searchQueryNormalized || cardTitleNormalized.includes(searchQueryNormalized) || cardAuthorNormalized.includes(searchQueryNormalized);
@@ -1802,12 +2077,18 @@
             if (finalMatch && matchesSearch) {
                 card.style.display = 'flex';
                 cardGenres.forEach(g => { if(g) visibleGenres.add(g); });
+                matchCount++;
             } else {
                 card.style.display = 'none';
             }
         });
 
-        // Update genre selector UI
+        // 검색 결과 없음 UI 토글
+        const emptyState = document.getElementById('toki-search-empty');
+        if (emptyState) {
+            emptyState.style.display = matchCount === 0 ? 'block' : 'none';
+        }
+
         const btnGenre = document.getElementById('btnFilterGenre');
         if (btnGenre) {
             if (genres.length > 0) {
@@ -1819,7 +2100,6 @@
             }
         }
 
-        // Cascading Genre Update
         document.querySelectorAll('.toki-genre-item').forEach(item => {
             const val = item.dataset.val;
             if (!visibleGenres.has(val) && !tokiState.filters.genres.includes(val)) {
@@ -1828,22 +2108,6 @@
                 item.style.display = 'flex';
             }
         });
-
-        // 2. Perform instantaneous micro-scroll compensation to keep input absolutely steady
-        if (isSearchFocused && inputRect) {
-            requestAnimationFrame(() => {
-                const newRect = searchInput.getBoundingClientRect();
-                const newViewportY = newRect.top;
-                const diff = newViewportY - originalInputViewportY;
-                
-                if (Math.abs(diff) > 0.5) {
-                    window.scrollTo({
-                        top: Math.max(0, window.scrollY + diff),
-                        behavior: 'instant'
-                    });
-                }
-            });
-        }
     }
 
     async function renderFavoritesPage() {
@@ -1859,6 +2123,7 @@
         // Auto PULL sync
         if (GistSync.getMode() && !tokiState.isSyncing) {
             tokiState.isSyncing = true;
+            await GistSync.checkAndRecoverSync();
             const needPull = await GistSync.checkNeedPull();
             if (needPull) {
                 TokiUI.toast('☁️ 새로운 데이터가 확인되어 동기화합니다...');
@@ -2126,13 +2391,17 @@
             `;
         }
 
+        // 카테고리 이동이나 검색 시 레이아웃 붕괴를 막아주는 최상위 버팀목 껍데기
+        html += `<div style="min-height: 85vh;">`;
+
         if (markList.length === 0) {
             html += `<div style="text-align:center; padding:80px 0; background:var(--toki-empty-bg); border-radius:12px; border:1px dashed var(--toki-border-dashed);">
                 <div style="font-size:50px; margin-bottom:15px; opacity:0.5;">📁</div>
                 <div style="font-size:18px; font-weight:bold; color:var(--toki-text-sub);">표시할 북마크가 비어있습니다.</div>
             </div>`;
         } else {
-            html += `<div style="display:flex; flex-direction:column;">`;
+            // 리스트 영역에서는 min-height 제거 (그래야 리스트가 숨겨지면 높이가 0이 되면서 안내창이 위로 올라옴)
+            html += `<div id="toki-card-list-wrap" style="display:flex; flex-direction:column;">`;
             markList.forEach(m => {
                 const badgeHtml = m.hasNewUp ? `<span class="toki-up-badge">UP</span>` : (m.isClr ? `<span class="toki-clr-badge">CLR</span>` : '');
                 const genreHtml = m.genres ? `<div class="toki-genre">${m.genres}</div>` : '';
@@ -2192,8 +2461,15 @@
                 </div>`;
             });
             html += `</div>`;
+            
+            // 검색 결과 없음 UI (리스트 아래에 배치, 리스트가 display:none 되면 이 녀석이 맨 위로 올라옴)
+            html += `<div id="toki-search-empty" style="display:none; text-align:center; padding:80px 0; background:var(--toki-empty-bg); border-radius:12px; border:1px dashed var(--toki-border-dashed);">
+                <div style="font-size:50px; margin-bottom:15px; opacity:0.5;">🔍</div>
+                <div style="font-size:18px; font-weight:bold; color:var(--toki-text-sub);">검색 결과가 없습니다.</div>
+            </div>`;
         }
 
+        html += `</div>`; // 최상위 버팀목 껍데기 닫기
         wrapper.innerHTML = html;
 
         // Event Delegation for deletion buttons (Sandbox safe)
@@ -2225,23 +2501,36 @@
         const searchClear = document.getElementById('toki-search-clear');
 
         if (searchInput && searchClear) {
+            // [핵심 Fix] 사이트 자체 단축키/스크롤 이벤트가 키보드 입력을 가로채지 못하게 원천 차단
+            const preventSiteInterference = (e) => e.stopPropagation();
+            searchInput.addEventListener('keydown', (e) => {
+                preventSiteInterference(e);
+                if (e.key === 'Enter') e.target.blur();
+            });
+            searchInput.addEventListener('keyup', preventSiteInterference);
+            searchInput.addEventListener('keypress', preventSiteInterference);
+
             searchInput.addEventListener('input', (e) => {
+                preventSiteInterference(e);
                 tokiState.searchQuery = e.target.value;
                 searchClear.style.display = tokiState.searchQuery ? 'flex' : 'none';
+                
+                // 만일을 대비한 현재 스크롤 위치 강제 고정
+                const currentScrollY = window.scrollY;
                 applyFilters();
+                window.scrollTo(0, currentScrollY);
             });
 
-            searchInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.target.blur();
-                }
-            });
-
-            searchClear.addEventListener('click', () => {
+            searchClear.addEventListener('click', (e) => {
+                e.preventDefault();
                 searchInput.value = '';
                 tokiState.searchQuery = '';
                 searchClear.style.display = 'none';
+                
+                const currentScrollY = window.scrollY;
                 applyFilters();
+                window.scrollTo(0, currentScrollY);
+                
                 if (!isMobile) searchInput.focus();
             });
         }
