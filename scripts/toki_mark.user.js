@@ -223,15 +223,15 @@
         @keyframes modalFadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes modalSlideIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
 
-        .toki-up-badge { display: inline-block; background-color: #ff4757; color: white; border-radius: 4px; padding: 1px 5px; font-size: 11px; font-weight: 900; margin-left: 8px; vertical-align: middle; animation: pulseUP 2s infinite; flex-shrink: 0; white-space: nowrap; }
-        .toki-clr-badge { display: inline-block; background-color: #636e72; color: white; border-radius: 4px; padding: 1px 5px; font-size: 11px; font-weight: 900; margin-left: 8px; vertical-align: middle; flex-shrink: 0; white-space: nowrap; }
+        .toki-up-badge { display: inline-flex; align-items: center; justify-content: center; background-color: #ff4757; color: white; border-radius: 4px; padding: 0 5px; height: 18px; font-size: 11px; font-weight: 900; animation: pulseUP 2s infinite; flex-shrink: 0; white-space: nowrap; line-height: 1; }
+        .toki-clr-badge { display: inline-flex; align-items: center; justify-content: center; background-color: #636e72; color: white; border-radius: 4px; padding: 0 5px; height: 18px; font-size: 11px; font-weight: 900; flex-shrink: 0; white-space: nowrap; line-height: 1; }
         .toki-control-bar { display: flex; justify-content: space-between; align-items: center; background: var(--toki-bg-sub); padding: 12px 16px; border-radius: 8px; margin: 15px 0 25px 0; border: 1px solid var(--toki-border); box-shadow: var(--toki-card-shadow); flex-wrap: wrap; gap: 10px; }
         .toki-card { background: var(--toki-bg); border-radius: 8px; margin-bottom: 12px; padding: 12px; border: 1px solid var(--toki-border-light); box-shadow: var(--toki-card-shadow); display: flex; flex-direction: column; gap: 12px; }
         .toki-card-top { display: flex; text-decoration: none; color: inherit; align-items: center; }
         .toki-thumb { border-radius: 6px; overflow: hidden; width: 80px; height: 100px; flex-shrink: 0; background: var(--toki-delete-bg); }
         .toki-thumb img { width: 100%; height: 100%; object-fit: cover; }
         .toki-info { width: 100%; padding-left: 15px; display: flex; flex-direction: column; justify-content: center; }
-        .toki-title { font-size: 16px; margin-bottom: 4px; display: flex; align-items: center; font-weight: 800; color: var(--toki-text); }
+        .toki-title { font-size: 16px; margin-bottom: 4px; display: flex; align-items: center; font-weight: 800; color: var(--toki-text); gap: 6px; }
         .toki-genre { font-size: 11.5px; color: var(--toki-text-muted); margin-bottom: 4px; font-weight: 500; }
         .toki-author { font-size: 12px; color: var(--toki-text-sub); margin-bottom: 4px; font-weight: 600; }
         .toki-meta-box { display: flex; flex-direction: column; gap: 4px; }
@@ -355,9 +355,9 @@
         .toki-mobile .toki-thumb { width: 75px; height: 100px; }
         .toki-mobile .toki-title { font-size: 16px; line-height: 1.4; }
         .toki-mobile .toki-actions { display: flex !important; gap: 8px !important; align-items: stretch !important; margin-top: 12px; }
-        .toki-mobile .toki-actions .toki-btn { padding: 14px 0 !important; border-radius: 10px !important; font-size: 12px !important; height: 52px !important; display: flex !important; align-items: center !important; justify-content: center !important; margin: 0 !important; flex: 1 !important; }
-        .toki-mobile .toki-actions .toki-btn[onclick] { flex: 0 0 75px !important; background: #f1f2f6 !important; color: #57606f !important; font-weight: bold; }
-        .toki-mobile .toki-btn-del { flex: 0 0 75px !important; background: var(--toki-delete-bg) !important; border: 1px solid var(--toki-border) !important; color: var(--toki-text-sub) !important; font-weight: bold; }
+        .toki-mobile .toki-actions .toki-btn { padding: 14px 0 !important; border-radius: 10px !important; font-size: 12px !important; height: 52px !important; display: flex !important; align-items: center !important; justify-content: center !important; margin: 0 !important; }
+        .toki-mobile .toki-actions .toki-btn-main, .toki-mobile .toki-actions .toki-btn-sub { flex: 1 !important; }
+        .toki-mobile .toki-actions .toki-btn-del { flex: 0 0 75px !important; background: var(--toki-delete-bg) !important; border: 1px solid var(--toki-border) !important; color: var(--toki-text-sub) !important; font-weight: bold; }
         .toki-mobile .toki-dropdown-menu { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 90%; max-width: 420px; max-height: 85vh; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 24px; border-radius: 24px; z-index: 2000000; box-shadow: 0 0 0 9999px rgba(0,0,0,0.75), 0 25px 50px rgba(0,0,0,0.5); overflow-y: auto; }
         .toki-mobile .toki-genre-item { padding: 14px 8px; font-size: 14px; border-radius: 10px; }
         .toki-mobile-close { grid-column: 1 / -1 !important; margin-top: 15px !important; background: #2d3436 !important; color: white !important; padding: 16px !important; border-radius: 12px !important; text-align: center !important; font-weight: 800 !important; font-size: 15px !important; box-shadow: 0 4px 10px rgba(0,0,0,0.2) !important; cursor: pointer; }
@@ -367,7 +367,7 @@
         .toki-sort-item:hover { background: var(--toki-bg-sub); color: #0984e3; }
         .toki-sort-item.active { background: #0984e3; color: white; }
         .toki-icon-blue { display: none; } /* Hide the custom text icons as we revert to emojis */
-        .toki-title { display: flex; align-items: flex-start; gap: 6px; word-break: keep-all; line-height: 1.4; }
+        .toki-title { display: flex; align-items: center; gap: 6px; word-break: keep-all; line-height: 1.4; }
         .toki-title .title-text { flex: 1; }
 
         /* Search Bar Styles */
@@ -1172,6 +1172,16 @@
             bg.onclick = (e) => { if(e.target === bg) close(); };
             document.getElementById('toki-sync-close').onclick = close;
 
+            const formatDuration = (ms) => {
+                const totalSecs = Math.max(0, Math.floor(ms / 1000));
+                const hrs = Math.floor(totalSecs / 3600);
+                const mins = Math.floor((totalSecs % 3600) / 60);
+                const secs = totalSecs % 60;
+                const pad = n => n.toString().padStart(2, '0');
+                if (hrs > 0) return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+                return `${pad(mins)}:${pad(secs)}`;
+            };
+
             const updateRateUI = () => {
                 const statusDiv = document.getElementById('toki-sync-rate-status');
                 const remSpan = document.getElementById('toki-rate-remaining-val');
@@ -1199,20 +1209,16 @@
                 if (this.isFallbackMode() && now < rate.reset) {
                     statusDiv.style.borderLeft = '4px solid #ff4757';
                     const diff = rate.reset - now;
-                    const mins = Math.max(0, Math.floor(diff / 60000));
-                    const secs = Math.max(0, Math.floor((diff % 60000) / 1000));
-                    resetSpan.innerHTML = `<span style="color:#ff4757; font-weight:900;">⌛ ${mins}분 ${secs}초 남음</span> (임시 로컬 모드)`;
+                    resetSpan.innerHTML = `<span style="color:#ff4757; font-weight:900;">⌛ ~ ${formatDuration(diff)}</span> (로컬 모드)`;
                     if (btnPull) btnPull.disabled = true;
                     if (btnPush) btnPush.disabled = true;
                 } else {
                     statusDiv.style.borderLeft = '4px solid #0984e3';
                     if (rate.reset > now) {
                         const diff = rate.reset - now;
-                        const mins = Math.max(0, Math.floor(diff / 60000));
-                        const secs = Math.max(0, Math.floor((diff % 60000) / 1000));
-                        resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 정상 작동</span> (⌛ ${mins}분 ${secs}초 후 충전/리셋)`;
+                        resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 정상</span> (⌛ ~ ${formatDuration(diff)})`;
                     } else {
-                        resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 충전 완료 (정상 작동)</span>`;
+                        resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 충전 완료</span>`;
                     }
                     if (this.isFallbackMode()) {
                         this.checkAndRecoverSync();
@@ -1279,6 +1285,8 @@
                                 if (pullSuccess) {
                                     this.push(true);
                                     TokiUI.toast('웹 동기화 연결 성공 (데이터 병합 완료)!', 'success');
+                                    localStorage.setItem(DIRTY_KEY, '1');
+                                    if (typeof renderFavoritesList === 'function') renderFavoritesList();
                                     close();
                                 } else {
                                     this.disable();
@@ -1291,6 +1299,8 @@
                                 const pullSuccess = await this.pull({ forceOverwrite: true });
                                 if (pullSuccess) {
                                     TokiUI.toast('웹 동기화 연결 성공 (로컬 데이터 덮어쓰기 완료)!', 'success');
+                                    localStorage.setItem(DIRTY_KEY, '1');
+                                    if (typeof renderFavoritesList === 'function') renderFavoritesList();
                                     close();
                                 } else {
                                     this.disable();
@@ -1310,6 +1320,8 @@
                             if (success) {
                                 TokiUI.toast('웹 동기화 연결 성공!', 'success');
                                 this.push(true); 
+                                localStorage.setItem(DIRTY_KEY, '1');
+                                if (typeof renderFavoritesList === 'function') renderFavoritesList();
                                 close();
                             } else {
                                 this.disable();
@@ -2641,8 +2653,8 @@
                 const siteDateText = displayTime ? `(${formatDateTime(displayTime)})` : (m.latestDate ? `(${m.latestDate})` : '');
                 const readDateText = m.lastReadAt ? `(${formatDateTime(m.lastReadAt)})` : '';
                 const statusBadge = m.status === 'completed'
-                    ? `<span style="font-size:10px; background:#e1b12c; color:white; border-radius:4px; padding:2px 5px; margin-right:6px; font-weight:800; vertical-align:middle;">완결</span>`
-                    : `<span style="font-size:10px; background:#0984e3; color:white; border-radius:4px; padding:2px 5px; margin-right:6px; font-weight:800; vertical-align:middle;">연재</span>`;
+                    ? `<span style="font-size:10px; background:#e1b12c; color:white; border-radius:4px; padding:0 5px; height:18px; display:inline-flex; align-items:center; justify-content:center; font-weight:800; line-height:1; flex-shrink:0;">완결</span>`
+                    : `<span style="font-size:10px; background:#0984e3; color:white; border-radius:4px; padding:0 5px; height:18px; display:inline-flex; align-items:center; justify-content:center; font-weight:800; line-height:1; flex-shrink:0;">연재</span>`;
 
                 let actionBtns = '';
                 if (!m.lastReadEpLink) {
