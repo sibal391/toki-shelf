@@ -15,7 +15,7 @@
 // @match          https://*.com/manhwa/*
 // @match          https://*.com/manhwa-end/*
 // @author         nanikit & Sena
-// @namespace      https://greasyfork.org/ko/users/713014-nanikit
+// @namespace      https://github.com/aeg9560/TamperViewer
 // @license        MIT
 // @connect        *
 // @grant          GM.addValueChangeListener

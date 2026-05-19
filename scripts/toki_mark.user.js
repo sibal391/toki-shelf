@@ -19,6 +19,27 @@
     const isTokiSite = /^(.*\.)?(sbxh\d*|newtoki\d*|manatoki\d*)\.(com|net)$/i.test(location.hostname);
     if (!isTokiSite) return;
 
+    // DevTools Shortcut Bypass logic to override site's keydown restriction
+    (function bypassDevToolsBlocker() {
+        const isDevToolsKey = (e) => {
+            if (!(e instanceof KeyboardEvent)) return false;
+            const keyCode = e.keyCode || e.which;
+            const key = e.key ? e.key.toLowerCase() : '';
+
+            if (keyCode === 123 || key === 'f12') return true;
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && (keyCode === 73 || keyCode === 67 || keyCode === 74 || key === 'i' || key === 'c' || key === 'j')) return true;
+            if ((e.ctrlKey || e.metaKey) && (keyCode === 85 || key === 'u')) return true;
+
+            return false;
+        };
+
+        window.addEventListener('keydown', function(e) {
+            if (isDevToolsKey(e)) {
+                e.stopImmediatePropagation();
+            }
+        }, true);
+    })();
+
     const STORAGE_KEY = 'toki_local_bookmarks_v10';
     const PREF_KEY = 'toki_sort_pref_v10';
     const PIN_UP_KEY = 'toki_pin_up_v10';

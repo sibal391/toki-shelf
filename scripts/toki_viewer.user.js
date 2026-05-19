@@ -14,8 +14,8 @@
 // @match          https://*.com/end/*
 // @match          https://*.com/manhwa/*
 // @match          https://*.com/manhwa-end/*
-// @author         nanikit
-// @namespace      https://greasyfork.org/ko/users/713014-nanikit
+// @author         nanikit & Sena
+// @namespace      https://github.com/aeg9560/TamperViewer
 // @license        MIT
 // @connect        *
 // @grant          GM.addValueChangeListener
@@ -49,8 +49,6 @@
 // @resource       link:vim_comic_viewer        https://gist.githubusercontent.com/sibal391/34fdab93ae6e4957e802444baaeab8bf/raw/vim_comic_viewer.custom.js
 // @resource       overlayscrollbars-css        https://cdn.jsdelivr.net/npm/overlayscrollbars@2.10.0/styles/overlayscrollbars.min.css
 // @resource       react-toastify-css           https://cdn.jsdelivr.net/npm/react-toastify@10.0.5/dist/ReactToastify.css
-// @downloadURL https://update.greasyfork.org/scripts/418090/%ED%86%A0%EB%81%BC%20%EB%B7%B0%EC%96%B4.user.js
-// @updateURL https://update.greasyfork.org/scripts/418090/%ED%86%A0%EB%81%BC%20%EB%B7%B0%EC%96%B4.meta.js
 // ==/UserScript==
 "use strict";
 
