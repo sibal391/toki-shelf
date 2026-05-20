@@ -2,7 +2,7 @@
 // @name         Toki Mark
 // @namespace    http://tampermonkey.net/
 // @version      260518160000
-// @description  Userscript to manage NewToki bookmarks without logging in.
+// @description  비로그인으로 뉴토끼 북마크 관리를 가능하게 해주는 스크립트입니다.
 // @license      MIT
 // @include      *://sbxh*.com/*
 // @include      *://*.sbxh*.com/*
@@ -1477,9 +1477,29 @@
     }
 
     function extractShortEp(text) {
-        if(!text) return "";
+        if (!text) return "";
+        
+        const specialMatch = text.match(/(프롤로그|에필로그|후기|최종화|마지막화)/);
+        if (specialMatch) return specialMatch[1];
+
+        const prefixMatch = text.match(/(외전|특별편|단편|번외|시즌\s*\d+)(?:\s*(\d+(?:[\.\-]\d+)?)\s*(화|권)?)?/);
+        if (prefixMatch) {
+            const prefix = prefixMatch[1].replace(/\s+/g, '');
+            if (prefixMatch[2]) {
+                const unit = prefixMatch[3] || '화';
+                return prefix + ' ' + prefixMatch[2] + unit;
+            }
+            return prefix;
+        }
+
         const match = text.match(/(\d+(?:[\.\-]\d+)?)\s*(화|권)/);
-        return match ? match[1] + match[2] : text.trim().split(' ').pop();
+        if (match) return match[1] + match[2];
+
+        const lastWord = text.trim().split(' ').pop();
+        if (/^\d+(?:[\.\-]\d+)?$/.test(lastWord)) return lastWord + '화';
+        
+        const fallbackText = text.split('-')[0].split('|')[0].trim();
+        return fallbackText.length > 20 ? fallbackText.substring(0, 20) + '...' : fallbackText;
     }
 
     const removeTokiLocalBookmark = async function(id, category, e) {
@@ -1600,22 +1620,8 @@
             let marks = getBookmarks();
 
             if (marks[category] && marks[category][workId]) {
-                let currentEpText = "";
-                if (category === 'novel') {
-                    // Primary collection of .ne-h1 element, the actual episode title for novel viewer (e.g. Prologue, Ep. 1)
-                    const neH1 = document.querySelector('.ne-h1');
-                    const crumbStrong = document.querySelector('.crumb strong');
-                    currentEpText = neH1 ? neH1.textContent.trim() : (crumbStrong ? crumbStrong.textContent.trim() : document.title.split('|')[0].trim());
-                } else {
-                    // Primary collection of .vw-top-title .vw-ep strong, .vw-top-title .vw-ep, or .vw-ep for webtoon/manhwa to guarantee exact episode number
-                    const vwEp = document.querySelector('.vw-top-title .vw-ep strong, .vw-top-title .vw-ep, .vw-ep');
-                    currentEpText = vwEp ? vwEp.textContent.trim() : document.title.split('|')[0].trim();
-                    if (!/(\d+(?:[\.\-]\d+)?)\s*(화|권)/.test(currentEpText)) {
-                        const titleEl = document.querySelector('.toon-title, .ne-h1');
-                        if (titleEl) currentEpText = titleEl.textContent.trim();
-                    }
-                }
-                const shortEp = extractShortEp(currentEpText);
+                const fallbackTitle = document.title.split('|')[0].trim();
+                const shortEp = extractShortEp(fallbackTitle);
 
                 marks[category][workId].lastReadEp = shortEp;
                 marks[category][workId].lastReadEpLink = location.pathname;
@@ -1661,6 +1667,11 @@
 
                     const updatedMarks = getBookmarks();
                     if(updatedMarks[category] && updatedMarks[category][workId]) {
+                        if (lastIdx !== -1) {
+                            const currNode = getEpNode(epList[lastIdx]);
+                            updatedMarks[category][workId].lastReadEp = extractShortEp(currNode.textContent);
+                        }
+
                         if (lastIdx > 0) {
                             const nextEl = epList[lastIdx - 1];
                             const nextNode = getEpNode(nextEl);
@@ -1682,7 +1693,7 @@
             if (novelNav && category === 'novel') {
                 const originalBtn = novelNav.querySelector('.bookmark-btn');
                 if (originalBtn) {
-                    originalBtn.style.display = 'none'; // Hide original
+                    originalBtn.style.display = 'none';
                     
                     let customBtn = document.getElementById('toki-novel-bookmark-btn');
                     if (!customBtn) {
@@ -1700,8 +1711,9 @@
                         const marks = getBookmarks();
                         if (!marks['novel']) marks['novel'] = {};
                         const novelMark = marks['novel'][workId];
-                        const currentEpText = document.querySelector('.ne-h1')?.innerText.trim() || extractShortEp(document.title);
-                        const isCurrentEpMarked = novelMark && (novelMark.lastReadEp === currentEpText || novelMark.lastReadEpLink === location.pathname);
+                        const fallbackTitle = document.title.split('|')[0].trim();
+                        const currentEpText = document.querySelector('.ne-h1')?.innerText.trim() || fallbackTitle;
+                        const isCurrentEpMarked = novelMark && (novelMark.lastReadEp === extractShortEp(currentEpText) || novelMark.lastReadEpLink === location.pathname);
 
                         customBtn.innerHTML = `
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="${isCurrentEpMarked ? '#ff4757' : 'none'}" stroke="#ff4757" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2118,6 +2130,10 @@
                             });
                         }
 
+                        if (lastIdx !== -1) {
+                            m.lastReadEp = extractShortEp(getEpNode(epList[lastIdx]).textContent);
+                        }
+
                         if (lastIdx > 0) {
                             const nextEl = epList[lastIdx - 1];
                             const nextNode = getEpNode(nextEl);
@@ -2147,6 +2163,7 @@
                     exactUpdatedAt: m.exactUpdatedAt,
                     parsedUpdatedAt: m.parsedUpdatedAt,
                     latestUpdatedAt: m.latestUpdatedAt,
+                    lastReadEp: m.lastReadEp,
                     nextEp: m.nextEp,
                     nextEpLink: m.nextEpLink
                 };

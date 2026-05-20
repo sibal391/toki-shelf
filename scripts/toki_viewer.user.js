@@ -109,7 +109,11 @@ async function hookNtk() {
 	let viewer = null;
 	let lastPath = "";
 
-	const restoreImmersive = async () => {
+	const restoreImmersive = async (event) => {
+		if (event && event.cancelable) {
+			event.preventDefault();
+			event.stopPropagation();
+		}
 		if (viewer && !document.fullscreenElement) {
 			try {
 				await viewer.setImmersive(true);

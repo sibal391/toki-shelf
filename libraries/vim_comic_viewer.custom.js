@@ -3131,7 +3131,11 @@ function InnerViewer(props) {
 	}, [initialize, vcMounted]);
 	(0, react.useEffect)(() => {
 		if (isFullscreen || mode !== "window" || !isFullscreenPreferred) return;
-		const restoreFullscreen = async () => {
+		const restoreFullscreen = async (event) => {
+			if (event && event.cancelable) {
+				event.preventDefault();
+				event.stopPropagation();
+			}
 			await setViewerFullscreen(true);
 		};
 		window.addEventListener("mousedown", restoreFullscreen, { capture: true, once: true });
