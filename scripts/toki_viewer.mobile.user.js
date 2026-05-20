@@ -146,35 +146,17 @@ async function hookNtk() {
 	}
 
 	function injectViewerButtonDirect(container) {
-		if (container.querySelector(".vw-bot-viewer-trigger")) return;
+		if (container.querySelector(".vw-top-viewer-trigger")) return;
+
+		const wrap = document.createElement("div");
+		wrap.className = "vw-viewer-wrap";
 
 		const button = document.createElement("button");
 		button.type = "button";
-		button.className = "vw-bot-viewer-trigger";
+		button.className = "vw-icon vw-top-viewer-trigger";
 		button.title = "뷰어 모드";
 		button.setAttribute("aria-label", "뷰어 모드");
 		button.innerHTML = "📖";
-		
-		button.setAttribute("style", `
-			background: transparent !important;
-			color: inherit !important;
-			font-size: 16px !important;
-			border: none !important;
-			cursor: pointer !important;
-			padding: 0 12px !important;
-			display: inline-flex !important;
-			align-items: center !important;
-			justify-content: center !important;
-			height: 100% !important;
-			transition: transform 0.1s ease !important;
-		`);
-
-		button.addEventListener("touchstart", () => {
-			button.style.transform = "scale(0.9)";
-		});
-		button.addEventListener("touchend", () => {
-			button.style.transform = "scale(1)";
-		});
 
 		button.addEventListener("click", async (e) => {
 			e.preventDefault();
@@ -185,23 +167,24 @@ async function hookNtk() {
 			await viewer.setImmersive(true);
 		});
 
-		container.appendChild(button);
-		console.log("[Sena] Minimalist Mobile Viewer button injected successfully into .vw-bot-layout");
+		wrap.appendChild(button);
+		container.prepend(wrap);
+		console.log("[Sena] Minimalist Mobile Viewer button injected successfully into .vw-top-actions");
 	}
 
 	function setupViewerObserver() {
 		if (activeLayoutObserver) {
 			activeLayoutObserver.disconnect();
 		}
-		
-		const initialContainer = document.querySelector(".vw-bot-layout");
+
+		const initialContainer = document.querySelector(".vw-top-actions");
 		if (initialContainer) {
 			injectViewerButtonDirect(initialContainer);
 			return;
 		}
 
 		activeLayoutObserver = new MutationObserver((_, obs) => {
-			const container = document.querySelector(".vw-bot-layout");
+			const container = document.querySelector(".vw-top-actions");
 			if (container) {
 				injectViewerButtonDirect(container);
 				obs.disconnect();
@@ -261,18 +244,18 @@ async function comicSource$1() {
 }
 function getUrlsFromNextF() {
 	try {
-		const nextF = (unsafeWindow && unsafeWindow.self && unsafeWindow.self.__next_f) || 
-		              (window.self && window.self.__next_f) || 
+		const nextF = (unsafeWindow && unsafeWindow.self && unsafeWindow.self.__next_f) ||
+		              (window.self && window.self.__next_f) ||
 		              (window.__next_f);
 		if (!nextF || !Array.isArray(nextF)) return [];
-		
+
 		const urls = [];
 		for (const item of nextF) {
 			if (!Array.isArray(item)) continue;
 			const chunkStr = typeof item[1] === "string" ? item[1] : (typeof item[0] === "string" ? item[0] : "");
 			if (!chunkStr || (!chunkStr.includes('"images":') && !chunkStr.includes('images":'))) continue;
-			
-			const match = chunkStr.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) || 
+
+			const match = chunkStr.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) ||
 			              chunkStr.match(/"images"\s*:\s*(\[.*?\])/);
 			if (match) {
 				let jsonStr = match[1];
@@ -295,7 +278,7 @@ function getUrlsFromNextF() {
 				}
 			}
 		}
-		
+
 		// Fallback: extract any toonflix/uploads URL from nextF chunks via regex
 		if (urls.length === 0) {
 			for (const item of nextF) {
@@ -315,7 +298,7 @@ function getUrlsFromNextF() {
 				}
 			}
 		}
-		
+
 		if (urls.length > 0) {
 			console.log("[Sena] Extracted", urls.length, "urls from self.__next_f successfully!");
 			return [...new Set(urls)];
@@ -332,7 +315,7 @@ function getUrlsFromNextData() {
 		const content = script.textContent || "";
 		if (content.includes('"images":') || content.includes('images":')) {
 			try {
-				const match = content.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) || 
+				const match = content.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) ||
 				              content.match(/"images"\s*:\s*(\[.*?\])/);
 				if (match) {
 					let jsonStr = match[1];
@@ -356,17 +339,17 @@ function getUrlsFromNextData() {
 			}
 		}
 	}
-	
+
 	try {
 		const html = document.documentElement.outerHTML;
-		const match = html.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) || 
+		const match = html.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) ||
 		              html.match(/"images"\s*:\s*(\[.*?\])/);
 		if (match) {
 			let jsonStr = match[1];
 			if (jsonStr.includes('\\"')) {
 				jsonStr = jsonStr.replace(/\\"/g, '"');
 			}
-			jsonStr = jsonStr.replace(/\\/g, ''); 
+			jsonStr = jsonStr.replace(/\\/g, '');
 			const closeBracketIdx = jsonStr.indexOf(']');
 			if (closeBracketIdx !== -1) {
 				jsonStr = jsonStr.substring(0, closeBracketIdx + 1);
@@ -383,7 +366,7 @@ function getUrlsFromNextData() {
 	} catch (e) {
 		console.error("[Sena] Fallback regex parsing failed:", e);
 	}
-	
+
 	return [];
 }
 
@@ -404,7 +387,7 @@ function getUrls$1() {
 		});
 	}
 
-	// IF we successfully found high-quality URLs via memory/JSON parser, 
+	// IF we successfully found high-quality URLs via memory/JSON parser,
 	// WE MUST SKIP the DOM/selector scanners completely to prevent sidebar ads and banners contamination!
 	if (urls.length === 0) {
 		console.log("[Sena] Next.js parser returned 0 images, executing DOM fallback scanners...");
@@ -426,9 +409,9 @@ function getUrls$1() {
 			try {
 				const elements = document.querySelectorAll(sel);
 				elements.forEach(el => {
-					const srcCandidate = el.getAttribute("src") || el.src || 
-					                     el.getAttribute("data-src") || 
-					                     el.getAttribute("data-original") || 
+					const srcCandidate = el.getAttribute("src") || el.src ||
+					                     el.getAttribute("data-src") ||
+					                     el.getAttribute("data-original") ||
 					                     (el.dataset && Object.values(el.dataset)[0]);
 					if (srcCandidate && typeof srcCandidate === "string" && srcCandidate.startsWith("http")) {
 						if (!urls.includes(srcCandidate)) {
@@ -446,15 +429,15 @@ function getUrls$1() {
 			try {
 				const allImgs = document.querySelectorAll("img");
 				allImgs.forEach(img => {
-					const src = img.getAttribute("src") || img.src || 
-					            img.getAttribute("data-src") || 
+					const src = img.getAttribute("src") || img.src ||
+					            img.getAttribute("data-src") ||
 					            (img.dataset && Object.values(img.dataset)[0]);
 					if (src && typeof src === "string" && src.startsWith("http")) {
 						const lowerSrc = src.toLowerCase();
 						if (
-							lowerSrc.includes("board_uploads") || 
-							lowerSrc.includes("toonflix") || 
-							lowerSrc.includes("toon_category") || 
+							lowerSrc.includes("board_uploads") ||
+							lowerSrc.includes("toonflix") ||
+							lowerSrc.includes("toon_category") ||
 							lowerSrc.includes("data/file") ||
 							lowerSrc.includes("data/toon")
 						) {
@@ -477,7 +460,7 @@ function getUrls$1() {
 	const cleanUrls = urls.filter(url => {
 		if (!url) return false;
 		const lowerUrl = url.toLowerCase();
-		const isAd = 
+		const isAd =
 			lowerUrl.includes("toon_category") ||
 			lowerUrl.includes("logo") ||
 			lowerUrl.includes("banner") ||
