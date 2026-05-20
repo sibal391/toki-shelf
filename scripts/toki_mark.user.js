@@ -2,7 +2,7 @@
 // @name         Toki Mark
 // @namespace    http://tampermonkey.net/
 // @version      260518160000
-// @description  비로그인으로 뉴토끼 북마크 관리를 가능하게 해주는 스크립트입니다.
+// @description  Userscript to manage NewToki bookmarks without logging in.
 // @license      MIT
 // @include      *://sbxh*.com/*
 // @include      *://*.sbxh*.com/*
@@ -45,7 +45,6 @@
     const PIN_UP_KEY = 'toki_pin_up_v10';
     const PIN_CLR_KEY = 'toki_pin_clr_v10'; // Pin clear key
     const SORT_ASC_KEY = 'toki_sort_asc_v10';
-    const PIN_PREF_KEY = 'toki_viewer_pinned';
     const SCAN_QUEUE_KEY = 'toki_scan_queue_v20'; // Reset scan queue key
     const SYNC_AT_KEY = 'toki_last_sync_at_v10';
     const REMOTE_AT_KEY = 'toki_last_remote_at_v10';
@@ -117,17 +116,17 @@
         },
 
         ensureV10Structure: (data) => {
-            // 데이터가 비어있거나, 객체가 아니거나, 배열인 경우(데이터 오염 상태) 안전한 빈 구조체 반환
+            // Return a safe empty structure if data is empty, not an object, or an array (data corruption state)
             if (!data || typeof data !== 'object' || Array.isArray(data)) {
                 return { manhwa: {}, webtoon: {}, novel: {} };
             }
 
-            // 구버전(카테고리 분리가 안 된 단일 객체) 구조인 경우 마이그레이션 진행
+            // Perform migration if it is an old version (single object without category separation)
             if (!data.manhwa && !data.webtoon && !data.novel) {
                 const migrated = { manhwa: {}, webtoon: {}, novel: {} };
                 let migratedCount = 0;
                 for (const [id, item] of Object.entries(data)) {
-                    if (!item || typeof item !== 'object') continue; // 손상된 개별 항목 스킵
+                    if (!item || typeof item !== 'object') continue; // Skip corrupted individual item
                     const cat = TokiUtils.getCategoryFromUrl(item.url || '');
                     migrated[cat][id] = item;
                     migratedCount++;
@@ -147,7 +146,7 @@
                 return migrated;
             }
 
-            // 이미 신버전 구조를 갖춘 경우 (혹시 누락된 카테고리가 있다면 채워넣음)
+            // If it already has the new version structure (fill in missing categories if any)
             return {
                 manhwa: data.manhwa || {},
                 webtoon: data.webtoon || {},
@@ -202,7 +201,7 @@
     };
 
     // ==========================================
-    // CSS 인젝션
+    // CSS Injection
     // ==========================================
     const style = document.createElement('style');
     style.innerHTML = `
@@ -334,8 +333,8 @@
         .toki-pc .toki-card { border-radius: 8px; transition: all 0.2s; }
         .toki-pc .toki-card:hover { border-color: #0984e3; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
         .toki-pc .toki-actions { display: flex; gap: 10px; width: 100%; margin-top: 5px; }
-        .toki-pc .toki-btn-main { flex: 1; } /* 첫화부터 보기 / 이어보기(PC) */
-        .toki-pc .toki-btn-sub { flex: 1; }  /* 다음화 / 최신화(PC) */
+        .toki-pc .toki-btn-main { flex: 1; } /* View from first episode / Resume (PC) */
+        .toki-pc .toki-btn-sub { flex: 1; }  /* Next episode / Latest episode (PC) */
         .toki-pc .toki-btn-del { flex: 0 0 85px; background: var(--toki-delete-bg) !important; color: var(--toki-text-sub) !important; }
         .toki-pc .btn-import, .toki-pc .btn-export { background: #2d3436 !important; color: white !important; }
         .toki-pc .toki-title .title-text { flex: none; }
@@ -551,7 +550,7 @@
     document.head.appendChild(style);
 
     // ==========================================
-    // 커스텀 UI 및 유틸리티
+    // Custom UI and Utilities
     // ==========================================
     const TokiUI = {
         toast: function(msg, type = 'default') {
@@ -675,7 +674,7 @@
             if (!encoded) return '';
             try { 
                 const decoded = atob(encoded);
-                if (/[^\x20-\x7E]/.test(decoded)) return ''; // 구버전 방식이 깨진 경우 빈 문자열 반환 (재로그인 유도)
+                if (/[^\x20-\x7E]/.test(decoded)) return ''; // Return empty string if old method is corrupted (forces re-login)
                 return decoded;
             } catch(e) { return ''; }
         }
@@ -689,7 +688,7 @@
         setCredentials: function(token, gistId) {
             localStorage.setItem('toki_gh_token', TokiCrypt.encrypt(token));
             if(gistId) localStorage.setItem('toki_gist_id', gistId);
-            // 새 인증 정보 설정 시 기존 비인증/낡은 Rate Limit 캐시 소거 (98/100 버그 원천 차단)
+            // Clear existing unauthenticated/stale Rate Limit cache when setting new credentials (prevents 98/100 bug)
             localStorage.removeItem('toki_rate_limit_remaining');
             localStorage.removeItem('toki_rate_limit_reset');
             localStorage.removeItem('toki_rate_limit_limit');
@@ -735,8 +734,8 @@
             const reset = headers['x-ratelimit-reset'];
             const limit = headers['x-ratelimit-limit'];
 
-            // 안전 가드: 토큰 동기화 모드인데 limit이 비인증 규격(100 이하)으로 들어오면,
-            // 이는 유효하지 않은 토큰(401 Unauthorized 등)으로 인한 비인증 제한이므로 스토리지 오염을 무시한다.
+            // Safety Guard: If sync mode is active but limit is unauthenticated level (<= 100),
+            // ignore it as it is an unauthenticated rate limit caused by invalid token (e.g. 401 Unauthorized)
             if (limit !== undefined) {
                 const limitVal = parseInt(limit);
                 if (this.getMode() && this.getToken() && limitVal <= 100) {
@@ -748,7 +747,7 @@
             if (remaining !== undefined) localStorage.setItem('toki_rate_limit_remaining', remaining);
             if (reset !== undefined) localStorage.setItem('toki_rate_limit_reset', reset);
 
-            // Remaining이 0이면 임시 로컬 모드로 자동 진입
+            // Automatically enter temporary local mode if Remaining is 0
             if (remaining === '0') {
                 this.enterOfflineFallback(true);
             }
@@ -1027,7 +1026,7 @@
                             return;
                         }
                     } else {
-                        // [최적화] checkNeedPull을 통해 원격지에 새로운 변경 사항이 발견되었을 때만 pull을 선행 실행하여 API 사용량 대폭 절감
+                        // [Optimization] Run pull first only when new remote changes are found via checkNeedPull, significantly reducing API usage
                         const needPull = await self.checkNeedPull();
                         if (needPull) {
                             await self.pull();
@@ -1090,7 +1089,7 @@
                     localStorage.setItem('toki_last_push_time', Date.now().toString());
                     localStorage.setItem(SYNC_AT_KEY, Date.now().toString());
                     
-                    // 성공적으로 푸시되었으므로 미푸시 마커 해제
+                    // Clear unpushed changes marker since push succeeded
                     localStorage.removeItem('toki_unpushed_changes');
 
                     if (isManual) TokiUI.toast('✅ 업로드 완료!', 'success');
@@ -1129,7 +1128,7 @@
 
 
         showSettingsModal: function() {
-            // 기존 모달 제거 (중복 방지)
+            // Remove existing modal (prevent duplication)
             const oldModal = document.querySelector('.toki-sync-modal-bg');
             if (oldModal) oldModal.remove();
 
@@ -1382,7 +1381,7 @@
     };
     function saveSortPref(pref) { localStorage.setItem(PREF_KEY, pref); }
 
-    // SWR 동적 캐싱 (Dynamic TTL)
+    // SWR Dynamic Caching (Dynamic TTL)
     function getTTL(m) {
         let lastUpdated = m.exactUpdatedAt || m.parsedUpdatedAt || m.latestUpdatedAt || m.addedAt;
         if (!lastUpdated) lastUpdated = Date.now(); // Fallback for NaN error prevention
@@ -1407,11 +1406,11 @@
         }
     }
 
-    // JSON 내부 Exact Timestamp 추출 (availableAt > publishedAt+createdAt > createdAt)
-    // HTML 내부 Next.js JSON은 \\\" 이스케이프 형태 → 정규식에서 \\\\?" 로 양쪽 대응
+    // Extract Exact Timestamp inside JSON (availableAt > publishedAt+createdAt > createdAt)
+    // Next.js JSON inside HTML is escaped as \\\" -> regex matches both \\\\?"
     function parseExactUpdatedAt(htmlText) {
         try {
-            const Q = '[\\\\"]+'; // 이스케이프된 따옴표 또는 일반 따옴표 유연하게 대응
+            const Q = '[\\\\"]+'; // Flexibly support escaped or normal quotes
             const reAvail = new RegExp('availableAt' + Q + ':' + Q + '(\\d{4}-[^"\\\\]+?)' + Q);
             const rePub = new RegExp('publishedAt' + Q + ':' + Q + '([^"\\\\]+?)' + Q);
             const reCrt = new RegExp('createdAt' + Q + ':' + Q + '([^"\\\\]+?)' + Q);
@@ -1423,7 +1422,7 @@
             let bestDate = null;
             if (availMatch) {
                 bestDate = new Date(availMatch[1]);
-                // 시간과 분이 00:00인 경우 createdAt의 시분으로 대체
+                // Replace with createdAt time if hour and minute are 00:00
                 if (bestDate.getUTCHours() === 0 && bestDate.getUTCMinutes() === 0 && crtMatch) {
                     const crtDate = new Date(crtMatch[1]);
                     bestDate.setUTCHours(crtDate.getUTCHours(), crtDate.getUTCMinutes(), 0, 0);
@@ -1557,24 +1556,6 @@
         input.click();
     }
 
-    // ==========================================
-    // 1. 전역 뷰어 UI 고정 옵저버
-    // ==========================================
-    const globalPinObserver = new MutationObserver((mutations) => {
-        if (localStorage.getItem(PIN_PREF_KEY) !== 'true') return;
-        let shouldStrip = false;
-        for (const m of mutations) {
-            if (m.target.nodeType === 1 && m.target.classList.contains('vw-hidden') && !m.target.classList.contains('vw-bot-mini')) {
-                shouldStrip = true; break;
-            }
-        }
-        if (shouldStrip) {
-            document.querySelectorAll('.vw-hidden').forEach(el => {
-                if (!el.classList.contains('vw-bot-mini')) el.classList.remove('vw-hidden');
-            });
-        }
-    });
-    globalPinObserver.observe(document.body, { subtree: true, attributeFilter: ['class'] });
 
     function isViewerPage() {
         return /^\/(manhwa|webtoon|novel)\/[^/]+\/[^/?#]+/.test(location.pathname);
@@ -1607,7 +1588,7 @@
     }
 
     // ==========================================
-    // 2. 뷰어 트래킹
+    // 2. Viewer Tracking
     // ==========================================
     function injectViewerUI() {
         if (!location.pathname.match(/^\/(manhwa|webtoon|novel)\/[^/]+\/[^/?#]+/)) return;
@@ -1621,12 +1602,12 @@
             if (marks[category] && marks[category][workId]) {
                 let currentEpText = "";
                 if (category === 'novel') {
-                    // 소설 뷰어의 실제 회차 제목(예: 프롤로그(각성), 1화)인 .ne-h1 엘리먼트를 최우선 수집
+                    // Primary collection of .ne-h1 element, the actual episode title for novel viewer (e.g. Prologue, Ep. 1)
                     const neH1 = document.querySelector('.ne-h1');
                     const crumbStrong = document.querySelector('.crumb strong');
                     currentEpText = neH1 ? neH1.textContent.trim() : (crumbStrong ? crumbStrong.textContent.trim() : document.title.split('|')[0].trim());
                 } else {
-                    // 웹툰/만화는 본문의 회차 정보 노드인 .vw-top-title .vw-ep strong 또는 .vw-ep 엘리먼트를 최우선 수집하여 정확한 화수 보장
+                    // Primary collection of .vw-top-title .vw-ep strong, .vw-top-title .vw-ep, or .vw-ep for webtoon/manhwa to guarantee exact episode number
                     const vwEp = document.querySelector('.vw-top-title .vw-ep strong, .vw-top-title .vw-ep, .vw-ep');
                     currentEpText = vwEp ? vwEp.textContent.trim() : document.title.split('|')[0].trim();
                     if (!/(\d+(?:[\.\-]\d+)?)\s*(화|권)/.test(currentEpText)) {
@@ -1780,35 +1761,7 @@
             }
         }
 
-        const topActions = document.querySelector('.vw-top-actions');
-        if (topActions && !document.getElementById('toki-pin-btn-wrap')) {
-            const pinBtnWrap = document.createElement('div');
-            pinBtnWrap.className = 'vw-settings-wrap';
-            pinBtnWrap.id = 'toki-pin-btn-wrap';
 
-            const isPinned = localStorage.getItem(PIN_PREF_KEY) === 'true';
-            pinBtnWrap.innerHTML = `<button class="vw-icon" id="toki-pin-btn" style="color: ${isPinned ? '#ff4757' : 'inherit'};" title="UI 항상 고정">📌</button>`;
-            topActions.prepend(pinBtnWrap);
-
-            if (isPinned) {
-                document.querySelectorAll('.vw-hidden').forEach(el => {
-                    if (!el.classList.contains('vw-bot-mini')) el.classList.remove('vw-hidden');
-                });
-            }
-
-            pinBtnWrap.onclick = () => {
-                const newPin = !(localStorage.getItem(PIN_PREF_KEY) === 'true');
-                localStorage.setItem(PIN_PREF_KEY, newPin);
-                document.getElementById('toki-pin-btn').style.color = newPin ? '#ff4757' : 'inherit';
-
-                if (newPin) {
-                    document.querySelectorAll('.vw-hidden').forEach(el => {
-                        if (!el.classList.contains('vw-bot-mini')) el.classList.remove('vw-hidden');
-                    });
-                }
-                TokiUI.toast(newPin ? 'UI 고정이 활성화되었습니다.' : 'UI 고정이 해제되었습니다.');
-            };
-        }
 
         const botActions = document.querySelector('.vw-bot-actions');
         if (botActions) {
