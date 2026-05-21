@@ -156,7 +156,8 @@ async function hookNtk() {
 				if (container) container.focus();
 			}, 50);
 
-			if (isFullscreenBefore) {
+			const wasImmersiveBefore = isFullscreenBefore || (viewer && (viewer.viewerMode === "window" || viewer.viewerMode === "fullscreen"));
+			if (wasImmersiveBefore) {
 				viewer.setImmersive(true).catch(() => {
 					window.addEventListener("mousedown", restoreImmersive, { capture: true, once: true });
 					window.addEventListener("keydown", restoreImmersive, { capture: true, once: true });
