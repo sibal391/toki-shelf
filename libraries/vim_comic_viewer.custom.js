@@ -1040,7 +1040,7 @@ function getAbovePageIndex(scrollElement) {
 }
 function findOriginElement(src, page) {
 	const fileName = src.split("/").pop()?.split("?")[0];
-	const originals = [...document.querySelectorAll(`img[src*="${fileName}"], video[src*="${fileName}"]`)].filter((media) => media.src === src && media.parentElement !== page && isVisible(media));
+	const originals = [...document.querySelectorAll(`img[src*="${fileName}"], video[src*="${fileName}"], img[data-src*="${fileName}"]`)].filter((media) => (media.src === src || media.dataset?.src === src) && media.parentElement !== page && isVisible(media));
 	if (originals.length === 1) return originals[0];
 	const visibleLinks = [...document.querySelectorAll(`a[href*="${fileName}"]`)].filter(isVisible);
 	if (visibleLinks.length === 1) return visibleLinks[0];
@@ -1858,6 +1858,7 @@ const setScrollElementAtom = (0, jotai.atom)(null, async (get, set, div) => {
 	const previous = get(scrollElementStateAtom);
 	if (previous?.div === div) return;
 	previous?.resizeObserver.disconnect();
+
 	if (div === null) {
 		set(scrollElementStateAtom, null);
 		return;
