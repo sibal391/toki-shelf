@@ -1870,16 +1870,33 @@ const setScrollElementAtom = (0, jotai.atom)(null, async (get, set, div) => {
 	const resizeObserver = new ResizeObserver(setScrollElementSize);
 	resizeObserver.observe(div);
 	resizeObserver.observe(div.firstElementChild);
-	div.addEventListener("wheel", navigateWithWheel);
+	
+	let lastNavTime = 0;
+	div.addEventListener("wheel", navigateWithWheel, { passive: false, capture: true });
 	function navigateWithWheel(event) {
-		if (get(webtoonModeAtom)) return;
-		const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 10 : 1;
-		const diff = event.deltaY / unit;
-		if (diff >= 1) set(goNextAtom);
-		else if (diff <= -1) set(goPreviousAtom);
+		const isWebtoon = get(webtoonModeAtom);
+		if (isWebtoon) return;
+
 		event.preventDefault();
 		event.stopPropagation();
+		event.stopImmediatePropagation();
+
+		const now = Date.now();
+		if (now - lastNavTime < 300) {
+			return;
+		}
+
+		const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 10 : 1;
+		const diff = event.deltaY / unit;
+		if (diff >= 1) {
+			set(goNextAtom);
+			lastNavTime = now;
+		} else if (diff <= -1) {
+			set(goPreviousAtom);
+			lastNavTime = now;
+		}
 	}
+	
 	set(scrollElementStateAtom, {
 		div,
 		resizeObserver
@@ -1890,7 +1907,7 @@ const setScrollElementAtom = (0, jotai.atom)(null, async (get, set, div) => {
 		await set(setViewerImmersiveAtom, true);
 	}
 	return () => {
-		div.removeEventListener("wheel", navigateWithWheel);
+		div.removeEventListener("wheel", navigateWithWheel, { capture: true });
 	};
 });
 const Svg = styled("svg", {
@@ -3219,3 +3236,5 @@ Object.defineProperty(exports, 'utils', {
     return utils_exports;
   }
 });
+
+
