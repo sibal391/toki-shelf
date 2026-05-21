@@ -5,7 +5,7 @@
 // @description    모바일 화면에 최적화된 터치 기반 뷰어
 // @description:ko 모바일 화면에 최적화된 터치 기반 뷰어
 // @description:en Touch-based viewer optimized for mobile screens
-// @version        260516223500
+// @version        260521103416
 // @match          https://*.net/bbs/*
 // @match          https://*.net/comic/*
 // @match          https://*.com/webtoon/*
@@ -54,6 +54,8 @@
 
 define("main", (require, exports, module) => {
 let vim_comic_viewer = require("vim_comic_viewer");
+const initialPath = location.pathname;
+
 function createImage(src, props) {
 	const image = new Image();
 	Object.assign(image, props);
@@ -100,7 +102,6 @@ async function tryHookNtk() {
 		await hookNtk();
 		return;
 	}
-	// Light immediate event fallback or rapid check
 	const checkTitle = () => {
 		if (document.querySelector("title")?.textContent.includes("뉴토끼")) {
 			hookNtk();
@@ -121,23 +122,34 @@ async function hookNtk() {
 	let viewer = null;
 	let activeLayoutObserver = null;
 
+	window.addEventListener('click', (e) => {
+		const link = e.target.closest('a');
+		if (link && link.href && link.origin === location.origin) {
+			const href = link.getAttribute('href');
+			if (href && !href.startsWith('#') && !href.startsWith('javascript')) {
+				const isMangaRoute = /\/(manhwa|comic|webtoon|novel|bbs|end|manhwa-end)(\/|$)/.test(link.pathname);
+				if (isMangaRoute) {
+					e.preventDefault();
+					e.stopImmediatePropagation();
+					location.href = link.href;
+				}
+			}
+		}
+	}, true);
+
 	const restoreImmersive = async () => {
 		if (viewer && !document.fullscreenElement) {
 			try {
 				await viewer.setImmersive(true);
-				console.log("[Sena] Immersive mode restored via user gesture.");
 			} catch (e) {
-				console.error("[Sena] Failed to restore via gesture:", e);
 			}
 		}
 		window.removeEventListener("touchstart", restoreImmersive, { capture: true });
 		window.removeEventListener("click", restoreImmersive, { capture: true });
 	};
 
-	// Detect if immersive mode was active in previous session and register restoration on first touch/click
 	const wasImmersive = sessionStorage.getItem("vim_comic_viewer.was_immersive") === "true";
 	if (wasImmersive) {
-		console.log("[Sena] Immersive session detected. Pre-initializing viewer to restore on first user interaction...");
 		createViewer().then((v) => {
 			viewer = v;
 			window.addEventListener("touchstart", restoreImmersive, { capture: true, once: true });
@@ -169,7 +181,6 @@ async function hookNtk() {
 
 		wrap.appendChild(button);
 		container.prepend(wrap);
-		console.log("[Sena] Minimalist Mobile Viewer button injected successfully into .vw-top-actions");
 	}
 
 	function setupViewerObserver() {
@@ -201,16 +212,11 @@ async function hookNtk() {
 	onNavigate(async () => {
 		setupViewerObserver();
 		if (viewer) {
-			const isManga = location.pathname.includes("manhwa");
-			viewer.setScriptPreferences({
-				manualPreset: `ntk-${isManga ? "manga" : "webtoon"}`,
-				preferences: { pageDirection: isManga ? "rightToLeft" : "leftToRight" }
-			});
-			await viewer.setOptions({
-				source: comicSource$1,
-				...getSeriesOptions()
-			});
-			console.log("[Sena] SPA Navigation detected. Viewer media source updated successfully.");
+			try {
+				await viewer.setImmersive(false);
+			} catch (e) {}
+			viewer = null;
+			console.log("[Sena] SPA Navigation detected. Viewer instance destroyed to prevent stale data.");
 		}
 	});
 }
@@ -227,10 +233,20 @@ async function createViewer() {
 	return viewer;
 }
 function goPreviousEpisode$1() {
-	document.querySelector(".vw-act[aria-label='이전화']")?.click?.();
+	const btn = document.querySelector(".vw-act[aria-label='이전화']");
+	if (btn && btn.href) {
+		location.href = btn.href;
+	} else {
+		btn?.click?.();
+	}
 }
 function goNextEpisode$1() {
-	document.querySelector(".vw-act[aria-label='다음화']")?.click?.();
+	const btn = document.querySelector(".vw-act[aria-label='다음화']");
+	if (btn && btn.href) {
+		location.href = btn.href;
+	} else {
+		btn?.click?.();
+	}
 }
 async function comicSource$1() {
 	for (let i = 0; i < 30; i++) {
@@ -243,6 +259,10 @@ async function comicSource$1() {
 	return [];
 }
 function getUrlsFromNextF() {
+	if (location.pathname !== initialPath) {
+		console.log("[Sena] SPA state detected. Bypassing stale SSR NextF data.");
+		return [];
+	}
 	try {
 		const nextF = (unsafeWindow && unsafeWindow.self && unsafeWindow.self.__next_f) ||
 		              (window.self && window.self.__next_f) ||
@@ -250,7 +270,8 @@ function getUrlsFromNextF() {
 		if (!nextF || !Array.isArray(nextF)) return [];
 
 		const urls = [];
-		for (const item of nextF) {
+		for (let i = nextF.length - 1; i >= 0; i--) {
+			const item = nextF[i];
 			if (!Array.isArray(item)) continue;
 			const chunkStr = typeof item[1] === "string" ? item[1] : (typeof item[0] === "string" ? item[0] : "");
 			if (!chunkStr || (!chunkStr.includes('"images":') && !chunkStr.includes('images":'))) continue;
@@ -266,50 +287,56 @@ function getUrlsFromNextF() {
 				}
 				try {
 					const images = JSON.parse(jsonStr);
-					if (Array.isArray(images)) {
+					if (Array.isArray(images) && images.length > 0) {
+						let found = false;
 						for (const img of images) {
 							if (img && img.src) {
-								urls.push(img.src);
+								urls.unshift(img.src);
+								found = true;
 							}
 						}
+						if (found) break;
 					}
 				} catch (e) {
-					// Ignored, fallback will handle
 				}
 			}
 		}
 
-		// Fallback: extract any toonflix/uploads URL from nextF chunks via regex
 		if (urls.length === 0) {
-			for (const item of nextF) {
+			for (let i = nextF.length - 1; i >= 0; i--) {
+				const item = nextF[i];
 				if (!Array.isArray(item)) continue;
 				const chunkStr = typeof item[1] === "string" ? item[1] : (typeof item[0] === "string" ? item[0] : "");
 				if (!chunkStr) continue;
 				const urlMatches = chunkStr.match(/https?:\/\/[^\s"'`\\>]+?\.(?:jpg|jpeg|png|webp)/g);
 				if (urlMatches) {
+					let found = false;
 					for (let rawUrl of urlMatches) {
 						rawUrl = rawUrl.replace(/\\/g, '');
 						if (rawUrl.includes('board_uploads') || rawUrl.includes('toonflix') || rawUrl.includes('toon_category')) {
 							if (!urls.includes(rawUrl)) {
-								urls.push(rawUrl);
+								urls.unshift(rawUrl);
+								found = true;
 							}
 						}
 					}
+					if (found) break;
 				}
 			}
 		}
 
 		if (urls.length > 0) {
-			console.log("[Sena] Extracted", urls.length, "urls from self.__next_f successfully!");
 			return [...new Set(urls)];
 		}
 	} catch (err) {
-		console.error("[Sena] Error parsing self.__next_f:", err);
 	}
 	return [];
 }
 
 function getUrlsFromNextData() {
+	if (location.pathname !== initialPath) {
+		return [];
+	}
 	const scripts = Array.from(document.querySelectorAll("script"));
 	for (const script of scripts) {
 		const content = script.textContent || "";
@@ -329,13 +356,11 @@ function getUrlsFromNextData() {
 					if (Array.isArray(images) && images.length > 0) {
 						const urls = images.map(img => img.src).filter(Boolean);
 						if (urls.length > 0) {
-							console.log("[Sena] Successfully extracted", urls.length, "images from Next.js state JSON!");
 							return urls;
 						}
 					}
 				}
 			} catch (e) {
-				console.error("[Sena] Failed to parse images from script block JSON:", e);
 			}
 		}
 	}
@@ -358,13 +383,11 @@ function getUrlsFromNextData() {
 			if (Array.isArray(images) && images.length > 0) {
 				const urls = images.map(img => img.src).filter(Boolean);
 				if (urls.length > 0) {
-					console.log("[Sena] Extracted", urls.length, "images via outerHTML fallback regex!");
 					return urls;
 				}
 			}
 		}
 	} catch (e) {
-		console.error("[Sena] Fallback regex parsing failed:", e);
 	}
 
 	return [];
@@ -373,13 +396,11 @@ function getUrlsFromNextData() {
 function getUrls$1() {
 	const urls = [];
 
-	// 1. Extract from Next.js self.__next_f memory array
 	const nextFUrls = getUrlsFromNextF();
 	if (nextFUrls && nextFUrls.length > 0) {
 		nextFUrls.forEach(u => urls.push(u));
 	}
 
-	// 2. Extract from Next.js state JSON scripts
 	const scriptUrls = getUrlsFromNextData();
 	if (scriptUrls && scriptUrls.length > 0) {
 		scriptUrls.forEach(u => {
@@ -387,11 +408,7 @@ function getUrls$1() {
 		});
 	}
 
-	// IF we successfully found high-quality URLs via memory/JSON parser,
-	// WE MUST SKIP the DOM/selector scanners completely to prevent sidebar ads and banners contamination!
 	if (urls.length === 0) {
-		console.log("[Sena] Next.js parser returned 0 images, executing DOM fallback scanners...");
-		// 3. Scan all possible DOM selectors in HTML for image elements
 		const selectors = [
 			".vw-imgs img",
 			"div.view-padding img",
@@ -420,11 +437,9 @@ function getUrls$1() {
 					}
 				});
 			} catch (e) {
-				// Ignored
 			}
 		});
 
-		// 4. Fallback: inspect ALL <img> tags on page ONLY if primary methods collected nothing
 		if (urls.length === 0) {
 			try {
 				const allImgs = document.querySelectorAll("img");
@@ -448,15 +463,10 @@ function getUrls$1() {
 					}
 				});
 			} catch (e) {
-				// Ignored
 			}
 		}
-	} else {
-		console.log("[Sena] Successfully bypassed DOM scanners. Next.js parser secured", urls.length, "clean images.");
 	}
 
-	// 5. Apply high-precision cleaner filter to exclude all ads, logos, and banners
-	// Note: DO NOT block 'board_uploads' because original manga cuts are located there!
 	const cleanUrls = urls.filter(url => {
 		if (!url) return false;
 		const lowerUrl = url.toLowerCase();
@@ -478,7 +488,6 @@ function getUrls$1() {
 		return !isAd;
 	});
 
-	console.log("[Sena] Hybrid parser successfully aggregated total", cleanUrls.length, "images after filtering out ads!");
 	return cleanUrls;
 }
 async function main() {
@@ -559,7 +568,6 @@ function goNextEpisode() {
 	document.getElementById("goNextBtn")?.click?.();
 }
 function registerEpisodeNavigator() {
-	// 모바일에서는 단축키 대신 제스처와 터치UI를 사용하므로 키 리스너 등록 생략 가능
 }
 function getUrls() {
 	return [...document.querySelectorAll("div.view-padding img")].flatMap(getUrl);
