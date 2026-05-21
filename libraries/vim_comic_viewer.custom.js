@@ -3167,7 +3167,18 @@ function InnerViewer(props) {
 	}, [isFullscreen, mode, isFullscreenPreferred, setViewerFullscreen]);
 	return  (0, react_jsx_runtime.jsxs)(Container$1, {
 		ref: (0, jotai.useSetAtom)(setViewerElementAtom),
-		css: { backgroundColor },
+		css: {
+			backgroundColor,
+			...(!webtoonMode ? {
+				"& [data-overlayscrollbars-viewport]": {
+					overflow: "hidden !important",
+					scrollbarWidth: "none !important"
+				},
+				"& [data-overlayscrollbars-viewport]::-webkit-scrollbar": {
+					display: "none"
+				}
+			} : {})
+		},
 		immersive: mode === "window",
 		children: [
 			 (0, react_jsx_runtime.jsx)(OverlayScroller, {
