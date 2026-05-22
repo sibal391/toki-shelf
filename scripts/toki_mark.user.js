@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Toki Mark
 // @namespace    http://tampermonkey.net/
-// @version      260518160000
+// @version      260523012800
 // @description  비로그인으로 뉴토끼 북마크 관리를 가능하게 해주는 스크립트입니다.
 // @license      MIT
 // @include      *://sbxh*.com/*
@@ -875,7 +875,7 @@
 
                 let content = file.content;
                 if (file.truncated || !content) {
-                    content = await this.request({ url: file.raw_url });
+                    content = await this.request({ url: `${file.raw_url}?cb=${Date.now()}` });
                 }
 
                 let remoteData = {};
@@ -929,11 +929,39 @@
                                 merged[cat][key] = remoteItem;
                                 hasChanges = true;
                             } else {
-                                const remoteTime = TokiUtils.getEffectiveTime(remoteItem);
-                                const localTime = TokiUtils.getEffectiveTime(localItem);
+                                const localReadTime = localItem.lastReadAt || 0;
+                                const remoteReadTime = remoteItem.lastReadAt || 0;
+                                const localUpdateTime = Math.max(localItem.exactUpdatedAt || 0, localItem.parsedUpdatedAt || 0, localItem.latestUpdatedAt || 0, localItem.addedAt || 0);
+                                const remoteUpdateTime = Math.max(remoteItem.exactUpdatedAt || 0, remoteItem.parsedUpdatedAt || 0, remoteItem.latestUpdatedAt || 0, remoteItem.addedAt || 0);
 
-                                if (remoteTime > localTime) {
-                                    merged[cat][key] = remoteItem;
+                                let itemChanged = false;
+                                const mergedItem = { ...localItem };
+
+                                if (remoteReadTime > localReadTime) {
+                                    mergedItem.lastReadEp = remoteItem.lastReadEp;
+                                    mergedItem.lastReadEpLink = remoteItem.lastReadEpLink;
+                                    mergedItem.lastReadAt = remoteItem.lastReadAt;
+                                    mergedItem.nextEp = remoteItem.nextEp;
+                                    mergedItem.nextEpLink = remoteItem.nextEpLink;
+                                    itemChanged = true;
+                                }
+
+                                if (remoteUpdateTime > localUpdateTime) {
+                                    mergedItem.latestEp = remoteItem.latestEp;
+                                    mergedItem.latestEpLink = remoteItem.latestEpLink;
+                                    mergedItem.latestDate = remoteItem.latestDate;
+                                    mergedItem.exactUpdatedAt = remoteItem.exactUpdatedAt;
+                                    mergedItem.parsedUpdatedAt = remoteItem.parsedUpdatedAt;
+                                    mergedItem.latestUpdatedAt = remoteItem.latestUpdatedAt;
+                                    mergedItem.status = remoteItem.status || localItem.status;
+                                    mergedItem.genres = remoteItem.genres || localItem.genres;
+                                    mergedItem.author = remoteItem.author || localItem.author;
+                                    mergedItem.thumb = remoteItem.thumb || localItem.thumb;
+                                    itemChanged = true;
+                                }
+
+                                if (itemChanged) {
+                                    merged[cat][key] = mergedItem;
                                     hasChanges = true;
                                 }
                             }
@@ -1039,7 +1067,7 @@
                             if (file) {
                                 let content = file.content;
                                 if (file.truncated || !content) {
-                                    content = await self.request({ url: file.raw_url });
+                                    content = await self.request({ url: `${file.raw_url}?cb=${Date.now()}` });
                                 }
                                 const parsed = JSON.parse(content || '{}');
                                 const remoteNovel = Object.keys(parsed.novel || {}).length;
@@ -2936,5 +2964,11 @@
         window.TokiUtils = TokiUtils;
         window.TokiSafetyGuard = TokiSafetyGuard;
     }
-
+    window.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && typeof GistSync !== 'undefined' && GistSync.getMode()) {
+            if (localStorage.getItem('toki_unpushed_changes') === 'true') {
+                GistSync.push(true);
+            }
+        }
+    });
 })();
