@@ -434,6 +434,38 @@
         };
     }
 
+    // Preemptive Strike: Abort Anti-Adblock Execution
+    // By throwing an exception inside appendChild, we force NewToki's internal try-catch 
+    // to silently abort, preventing their MutationObserver from ever being registered.
+    const isBlockModal = (node) => {
+        if (!node || node.nodeType !== 1) return false;
+        const id = node.id || '';
+        const zIndex = node.style?.zIndex || '';
+        const role = node.getAttribute('role') || '';
+        
+        return id === 'ntk_blk_overlay' || 
+               id === 'ntk_ad_allow_modal' ||
+               zIndex === '2147483647' || 
+               zIndex === '999999' ||
+               (role === 'dialog' && node.getAttribute('aria-modal') === 'true');
+    };
+
+    const originalAppendChild = win.Node.prototype.appendChild;
+    win.Node.prototype.appendChild = function(node) {
+        if (isBlockModal(node)) {
+            throw new Error('Anti-adblock aborted');
+        }
+        return originalAppendChild.call(this, node);
+    };
+
+    const originalInsertBefore = win.Node.prototype.insertBefore;
+    win.Node.prototype.insertBefore = function(node, child) {
+        if (isBlockModal(node)) {
+            throw new Error('Anti-adblock aborted');
+        }
+        return originalInsertBefore.call(this, node, child);
+    };
+
     // Zero-Delay Surgical Strike Observer
     new MutationObserver((mutations) => {
         // 1. Maintain Ad Baseline Counters
