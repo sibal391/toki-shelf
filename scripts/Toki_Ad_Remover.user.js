@@ -2,10 +2,10 @@
 // @name           Toki Ad Remover
 // @name:ko        토끼 광고 제거기
 // @name:en        Toki Ad Remover
-// @version        260523120500
-// @description    Bypass aggressive anti-adblock solutions using native API spoofing and visual masking.
-// @description:ko 네이티브 API 스푸핑 및 시각적 마스크를 사용하여 고도의 안티 애드블록 솔루션을 우회합니다.
-// @description:en Bypass aggressive anti-adblock solutions using native API spoofing and visual masking.
+// @version        260524023000
+// @description    Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking.
+// @description:ko 네이티브 API 스푸핑, 시각적 마스크, 개발자도구 완전 해제를 사용하여 고도의 안티 애드블록 솔루션을 우회합니다.
+// @description:en Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking.
 // @author         gemini
 // @include        *://sbxh*.com/*
 // @include        *://*.sbxh*.com/*
@@ -21,14 +21,13 @@
     const win = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
     const hookedMap = new WeakMap();
 
-    // Identifies elements used by anti-adblock scripts for layout verification
+    // Visual Masking
     const isAdElement = (el) => {
         if (!el || !el.dataset) return false;
         const ds = el.dataset;
         return !!(ds.br || ds.bs || ds.bp || ds.brs);
     };
 
-    // Keep elements rendered but visually hidden to bypass anti-adblock layouts checks
     const adStyles = `
         div[data-br="1"], div[data-brs="header"], button[data-bs="1"], button[data-bp="1"] {
             height: 1px !important;
@@ -49,9 +48,42 @@
         document.documentElement?.appendChild(style) || document.head?.appendChild(style);
     }
 
-    // --- Stealth Proxy Engine ---
+    // Pre-set Validation Flags
+    try { Object.defineProperty(win, '__ntk_ib_ok', { value: 1, writable: true, configurable: true }); } catch {}
+    try { Object.defineProperty(win, '__ntk_ib_loaded', { value: 1, writable: true, configurable: true }); } catch {}
 
-    // Spoof toString to mask proxy wrappers from anti-adblock integrity checks
+    // Disable DevTools Formatters & window.stop()
+    try {
+        Object.defineProperty(win, 'devtoolsFormatters', {
+            get() { return undefined; },
+            set() { return true; },
+            configurable: false
+        });
+    } catch {}
+
+    win.stop = function() {};
+    hookedMap.set(win.stop, "function stop() { [native code] }");
+
+    // Event Unblocking (Capture Phase)
+    const devToolKeys = new Set(['i', 'j', 'c', 'k', 'e', 'm', 'p']);
+    const ctrlOnlyKeys = new Set(['u', 's']);
+
+    document.addEventListener('keydown', (e) => {
+        const key = (e.key || '').toLowerCase();
+        const isDevToolCombo =
+            e.key === 'F12' || e.code === 'F12' ||
+            ((e.ctrlKey || e.metaKey) && e.shiftKey && devToolKeys.has(key)) ||
+            (e.metaKey && e.altKey && devToolKeys.has(key)) ||
+            ((e.ctrlKey || e.metaKey) && ctrlOnlyKeys.has(key));
+        if (isDevToolCombo) {
+            e.stopImmediatePropagation();
+        }
+    }, { capture: true });
+
+    document.addEventListener('contextmenu', (e) => e.stopImmediatePropagation(), { capture: true });
+    document.addEventListener('dragstart', (e) => e.stopImmediatePropagation(), { capture: true });
+
+    // Stealth Proxy Engine
     const originalToString = win.Function.prototype.toString;
     win.Function.prototype.toString = new Proxy(originalToString, {
         apply(target, thisArg, args) {
@@ -63,7 +95,6 @@
     });
     hookedMap.set(win.Function.prototype.toString, "function toString() { [native code] }");
 
-    // Create a transparent proxy for native functions to bypass signature checks
     const setupStealthProxy = (obj, prop, handler) => {
         const original = obj[prop];
         if (!original) return;
@@ -72,29 +103,20 @@
         hookedMap.set(proxy, `function ${prop}() { [native code] }`);
     };
 
-    // Intercept element property getters and return spoofed values if target is an ad placeholder
     const setupSpoofedGetter = (obj, prop, fakeValue) => {
         const desc = Object.getOwnPropertyDescriptor(obj, prop);
         if (!desc || !desc.get) return;
         const proxyGet = new Proxy(desc.get, {
             apply(target, thisArg, args) {
-                if (isAdElement(thisArg)) {
-                    return fakeValue;
-                }
+                if (isAdElement(thisArg)) return fakeValue;
                 return Reflect.apply(target, thisArg, args);
             }
         });
         hookedMap.set(proxyGet, `function get ${prop}() { [native code] }`);
-        Object.defineProperty(obj, prop, {
-            get: proxyGet,
-            set: desc.set,
-            configurable: true
-        });
+        Object.defineProperty(obj, prop, { get: proxyGet, set: desc.set, configurable: true });
     };
 
-    // --- DevTools Detection Mitigation ---
-
-    // Prevent detection via viewport-to-outer dimension ratio checks (zoom/devtools open)
+    // DevTools Viewport Spoofing
     const setupDevToolsSpoof = (prop, fallbackProp) => {
         let currentObj = win;
         let desc = null;
@@ -112,23 +134,16 @@
         if (!desc || !desc.get) return;
 
         const proxyGet = new Proxy(desc.get, {
-            apply() {
-                return win[fallbackProp];
-            }
+            apply() { return win[fallbackProp]; }
         });
         hookedMap.set(proxyGet, `function get ${prop}() { [native code] }`);
-        Object.defineProperty(owner, prop, {
-            get: proxyGet,
-            set: desc.set,
-            configurable: true
-        });
+        Object.defineProperty(owner, prop, { get: proxyGet, set: desc.set, configurable: true });
     };
 
     setupDevToolsSpoof('outerWidth', 'innerWidth');
     setupDevToolsSpoof('outerHeight', 'innerHeight');
 
-    // --- Time Delta & Debugger Bypass ---
-
+    // Time Delta & Debugger Bypass
     let timeOffset = 0;
     const originalDateNow = win.Date.now;
     const originalPerfNow = win.performance ? win.performance.now.bind(win.performance) : originalDateNow;
@@ -138,9 +153,7 @@
 
     const updateTimeOffset = (realDate, realPerf) => {
         const delta = realDate - lastRealDate;
-        if (delta > 500) {
-            timeOffset += (delta - 16); 
-        }
+        if (delta > 500) timeOffset += (delta - 16); 
         lastRealDate = realDate;
         lastRealPerf = realPerf;
     };
@@ -183,19 +196,15 @@
     });
     hookedMap.set(win.Date.now, "function now() { [native code] }");
 
-    // --- Console & Evaluation Protection ---
-
+    // Console & Evaluation Protection
     ['log', 'debug', 'info', 'warn', 'error', 'dir', 'table', 'clear'].forEach(method => {
         if (win.console && win.console[method]) {
             setupStealthProxy(win.console, method, {
                 apply(target, thisArg, args) {
                     const safeArgs = args.map(arg => {
                         if (typeof arg === 'object' && arg !== null || typeof arg === 'function') {
-                            try {
-                                return Object.prototype.toString.call(arg);
-                            } catch (e) {
-                                return '[object Object]';
-                            }
+                            try { return Object.prototype.toString.call(arg); } 
+                            catch (e) { return '[object Object]'; }
                         }
                         return arg;
                     });
@@ -246,9 +255,7 @@
                 } else if (typeof args[0] === 'function') {
                     try {
                         const fnStr = originalToString.call(args[0]);
-                        if (fnStr.includes('debugger')) {
-                            args[0] = function() {}; 
-                        }
+                        if (fnStr.includes('debugger')) args[0] = function() {}; 
                     } catch (e) {}
                 }
             }
@@ -258,8 +265,7 @@
     setupStealthProxy(win, 'setTimeout', timerDebuggerBlocker);
     setupStealthProxy(win, 'setInterval', timerDebuggerBlocker);
 
-    // --- DOM & Layout Spoofing ---
-
+    // DOM & Layout Spoofing
     setupSpoofedGetter(win.Element.prototype, 'offsetHeight', 100);
     setupSpoofedGetter(win.Element.prototype, 'offsetWidth', 380);
     setupSpoofedGetter(win.HTMLImageElement.prototype, 'naturalWidth', 380);
@@ -309,14 +315,25 @@
         }
     });
 
-    // --- Canvas Pixel-Verification Bypass ---
+    // Shadow DOM Neutralization
+    const shadowRoots = new WeakMap();
+    setupStealthProxy(win.Element.prototype, 'attachShadow', {
+        apply(target, thisArg, args) {
+            if (args[0] && args[0].mode === 'closed') {
+                args[0] = Object.assign({}, args[0], { mode: 'open' });
+            }
+            const root = Reflect.apply(target, thisArg, args);
+            shadowRoots.set(thisArg, root);
+            return root;
+        }
+    });
 
+    // Canvas Pixel-Verification Bypass
     setupStealthProxy(win.CanvasRenderingContext2D.prototype, 'getImageData', {
         apply(target, thisArg, args) {
             const imageData = Reflect.apply(target, thisArg, args);
             let isBlank = true;
 
-            // Sample pixels to verify if the defense script is checking for a blocked canvas
             const sampleLimit = Math.min(imageData.data.length, 400);
             for (let i = 0; i < sampleLimit; i += 4) {
                 if (imageData.data[i + 3] !== 0) {
@@ -325,7 +342,6 @@
                 }
             }
 
-            // Fill with pseudo-random noise if the canvas is blocked/blank
             if (isBlank) {
                 const data = imageData.data;
                 for (let i = 0; i < data.length; i += 4) {
@@ -339,20 +355,47 @@
         }
     });
 
-    // --- Dynamic Integrity & Attribute Bypass ---
-
     const originalDefineProperty = Object.defineProperty;
     win.Object.defineProperty = new Proxy(originalDefineProperty, {
         apply(target, thisArg, args) {
-            if (args[1] === '__bSeen') {
-                args[2].value = 24;
-            }
+            if (args[1] === '__bSeen') args[2].value = 24;
             return Reflect.apply(target, thisArg, args);
         }
     });
     hookedMap.set(win.Object.defineProperty, "function defineProperty() { [native code] }");
 
-    new MutationObserver(() => {
+    // Proactive Block State Defense
+    const originalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+        if (key === 'ntk_blk' || key === 'ntk_dev_warn') return;
+        return originalSetItem.call(this, key, value);
+    };
+
+    const cookieDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie') || 
+                       Object.getOwnPropertyDescriptor(HTMLDocument.prototype, 'cookie');
+    if (cookieDesc && cookieDesc.set) {
+        const originalCookieSet = cookieDesc.set;
+        Object.defineProperty(document, 'cookie', {
+            set(val) {
+                if (val.indexOf('ntk_blk=') !== -1) return;
+                originalCookieSet.call(this, val);
+            },
+            get: cookieDesc.get,
+            configurable: true
+        });
+    }
+
+    const originalIDBPut = IDBObjectStore.prototype.put;
+    if (typeof IDBObjectStore !== 'undefined') {
+        IDBObjectStore.prototype.put = function(item, key) {
+            if (item === 'ntk_blk' || key === 'ntk_blk') return {}; 
+            return originalIDBPut.apply(this, arguments);
+        };
+    }
+
+    // Zero-Delay Surgical Strike Observer
+    new MutationObserver((mutations) => {
+        // 1. Maintain Ad Baseline Counters
         const root = document.documentElement;
         if (root) {
             const k1 = root.getAttribute('data-ab');
@@ -361,6 +404,51 @@
             if (k2) win[k2] = 24;
             win.__bSeen = 24;
         }
+
+        // 2. High-Performance Interception (O(1) execution)
+        let overlayRemoved = false;
+        for (const mutation of mutations) {
+            for (const node of mutation.addedNodes) {
+                if (node.nodeType === 1) { // Node.ELEMENT_NODE
+                    const id = node.id || '';
+                    const zIndex = node.style?.zIndex || '';
+                    const role = node.getAttribute('role') || '';
+                    
+                    if (
+                        id === 'ntk_blk_overlay' || 
+                        id === 'ntk_ad_allow_modal' ||
+                        zIndex === '2147483647' || 
+                        zIndex === '999999' ||
+                        (role === 'dialog' && node.getAttribute('aria-modal') === 'true')
+                    ) {
+                        node.remove();
+                        overlayRemoved = true;
+                    }
+                }
+            }
+        }
+
+        // 3. Restore scrolling if overlay was blocked
+        if (overlayRemoved) {
+            document.documentElement?.style.removeProperty('overflow');
+            document.body?.style.removeProperty('overflow');
+        }
     }).observe(document, { childList: true, subtree: true });
+
+    // Initial Sweep for hardcoded elements
+    const onReady = () => {
+        ['ntk_blk_overlay', 'ntk_ad_allow_modal'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        });
+        document.documentElement?.style.removeProperty('overflow');
+        document.body?.style.removeProperty('overflow');
+    };
+    
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', onReady);
+    } else {
+        onReady();
+    }
 
 })();

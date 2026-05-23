@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260523012800
+// @version        260524022100
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -21,27 +21,6 @@
 
     const isTokiSite = /^(.*\.)?(sbxh\d*|newtoki\d*|manatoki\d*)\.(com|net)$/i.test(location.hostname);
     if (!isTokiSite) return;
-
-    // Bypass keydown restrictions that attempt to block DevTools
-    (function bypassDevToolsBlocker() {
-        const isDevToolsKey = (e) => {
-            if (!(e instanceof KeyboardEvent)) return false;
-            const keyCode = e.keyCode || e.which;
-            const key = e.key ? e.key.toLowerCase() : '';
-
-            if (keyCode === 123 || key === 'f12') return true;
-            if ((e.ctrlKey || e.metaKey) && e.shiftKey && (keyCode === 73 || keyCode === 67 || keyCode === 74 || key === 'i' || key === 'c' || key === 'j')) return true;
-            if ((e.ctrlKey || e.metaKey) && (keyCode === 85 || key === 'u')) return true;
-
-            return false;
-        };
-
-        window.addEventListener('keydown', function(e) {
-            if (isDevToolsKey(e)) {
-                e.stopImmediatePropagation();
-            }
-        }, true);
-    })();
 
     const STORAGE_KEY = 'toki_local_bookmarks_v10';
     const PREF_KEY = 'toki_sort_pref_v10';
