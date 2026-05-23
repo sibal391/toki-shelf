@@ -675,9 +675,6 @@ async function setFullscreenElement(element) {
 function focusWithoutScroll(element) {
 	element?.focus({ preventScroll: true });
 }
-function isUserGesturePermissionError(error) {
-	return error?.message === "Permissions check failed";
-}
 const fullscreenElementAtom = (0, jotai.atom)(null);
 const viewerElementAtom = (0, jotai.atom)(null);
 const isViewerFullscreenAtom = (0, jotai.atom)((get) => {

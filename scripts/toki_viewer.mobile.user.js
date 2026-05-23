@@ -139,9 +139,7 @@ define('main', (require, exports, module) => {
 			if (viewer && !document.fullscreenElement) {
 				try {
 					await viewer.setImmersive(true);
-				} catch (e) {
-					// Ignore failures on background restore
-				}
+				} catch (e) {}
 			}
 			window.removeEventListener('touchstart', restoreImmersive, { capture: true });
 			window.removeEventListener('click', restoreImmersive, { capture: true });
@@ -149,10 +147,13 @@ define('main', (require, exports, module) => {
 
 		const wasImmersive = sessionStorage.getItem('vim_comic_viewer.was_immersive') === 'true';
 		if (wasImmersive) {
+			window.scrollTo(0, 0);
 			createViewer().then((v) => {
 				viewer = v;
-				window.addEventListener('touchstart', restoreImmersive, { capture: true, once: true });
-				window.addEventListener('click', restoreImmersive, { capture: true, once: true });
+				viewer.setImmersive(true).catch(() => {
+					window.addEventListener('touchstart', restoreImmersive, { capture: true, once: true });
+					window.addEventListener('click', restoreImmersive, { capture: true, once: true });
+				});
 			});
 		}
 
@@ -211,13 +212,37 @@ define('main', (require, exports, module) => {
 		onNavigate(async () => {
 			setupViewerObserver();
 			if (viewer) {
+				const wasImmersive = sessionStorage.getItem('vim_comic_viewer.was_immersive') === 'true';
 				try {
 					await viewer.setImmersive(false);
-				} catch (e) {
-					// Silent catch
-				}
+				} catch (e) {}
 				viewer = null;
-				console.log('[TokiViewer] SPA Navigation detected. Viewer instance destroyed.');
+				
+				if (wasImmersive) {
+					window.scrollTo({ top: 0, behavior: 'instant' });
+					
+					const restoreViewer = async () => {
+						viewer = await createViewer();
+						try {
+							await viewer.setImmersive(true);
+						} catch (e) {
+							window.addEventListener('touchstart', restoreImmersive, { capture: true, once: true });
+							window.addEventListener('click', restoreImmersive, { capture: true, once: true });
+						}
+					};
+
+					if (document.querySelector('.vw-top-actions')) {
+						restoreViewer();
+					} else {
+						const observer = new MutationObserver((_, obs) => {
+							if (document.querySelector('.vw-top-actions')) {
+								obs.disconnect();
+								restoreViewer();
+							}
+						});
+						observer.observe(document.body, { childList: true, subtree: true });
+					}
+				}
 			}
 		});
 	}
