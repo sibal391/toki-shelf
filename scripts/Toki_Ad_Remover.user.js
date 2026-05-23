@@ -280,6 +280,15 @@
         }
     });
 
+    setupStealthProxy(win.Element.prototype, 'getClientRects', {
+        apply(target, thisArg, args) {
+            if (isAdElement(thisArg)) {
+                return [{ x: 10, y: 10, width: 380, height: 100, top: 10, right: 390, bottom: 110, left: 10 }];
+            }
+            return Reflect.apply(target, thisArg, args);
+        }
+    });
+
     setupStealthProxy(win, 'getComputedStyle', {
         apply(target, thisArg, args) {
             const el = args[0];
@@ -303,7 +312,7 @@
                     if (p === 'getPropertyValue') {
                         const gpv = function(propName) {
                             if (propName in spoofedValues) return spoofedValues[propName];
-                            return t.getPropertyValue(propName);
+                            return typeof t.getPropertyValue === 'function' ? t.getPropertyValue(propName) : '';
                         };
                         hookedMap.set(gpv, "function getPropertyValue() { [native code] }");
                         return gpv;
@@ -314,6 +323,38 @@
             });
         }
     });
+
+    // Dummy Button Injector for when AdGuard blocks the ad network
+    const injectDummyAdContent = () => {
+        document.querySelectorAll('div[data-br="1"][data-br-n]').forEach(wrapper => {
+            const expectedCount = parseInt(wrapper.getAttribute("data-br-n") || "0", 10);
+            if (expectedCount <= 0) return;
+            
+            const buttons = Array.from(wrapper.children).filter(el => el.tagName === 'BUTTON');
+            
+            for (let i = buttons.length; i < expectedCount; i++) {
+                const btn = document.createElement('button');
+                btn.setAttribute('data-bs', '1');
+                
+                const dummy = document.createElement('span');
+                dummy.textContent = 'ad';
+                dummy.style.opacity = '0.0001';
+                btn.appendChild(dummy);
+                
+                wrapper.appendChild(btn);
+            }
+        });
+
+        document.querySelectorAll('button[data-bs="1"], button[data-bp="1"]').forEach(btn => {
+            if (!btn.textContent.trim() && !btn.querySelector("img") && !btn.querySelector("svg")) {
+                const dummy = document.createElement('span');
+                dummy.textContent = 'ad';
+                dummy.style.opacity = '0.0001';
+                btn.appendChild(dummy);
+            }
+        });
+    };
+    setInterval(injectDummyAdContent, 1000);
 
     // Shadow DOM Neutralization
     const shadowRoots = new WeakMap();
