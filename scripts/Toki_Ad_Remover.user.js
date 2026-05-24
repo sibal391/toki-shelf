@@ -2,7 +2,7 @@
 // @name           Toki Ad Remover
 // @name:ko        토끼 광고 제거기
 // @name:en        Toki Ad Remover
-// @version        260524112032
+// @version        260525031000
 // @description    Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking. (AdGuard incompatible)
 // @description:ko 네이티브 API 스푸핑, 시각적 마스크, 개발자도구 완전 해제를 사용하여 고도의 안티 애드블록 솔루션을 우회합니다. (애드가드 미사용 권장)
 // @description:en Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking. (AdGuard incompatible)
@@ -64,11 +64,11 @@
     win.stop = function() {};
     hookedMap.set(win.stop, "function stop() { [native code] }");
 
-    // Event Unblocking (Capture Phase)
+    // Event Unblocking (Absolute Capture Phase on Window)
     const devToolKeys = new Set(['i', 'j', 'c', 'k', 'e', 'm', 'p']);
     const ctrlOnlyKeys = new Set(['u', 's']);
 
-    document.addEventListener('keydown', (e) => {
+    win.addEventListener('keydown', (e) => {
         const key = (e.key || '').toLowerCase();
         const isDevToolCombo =
             e.key === 'F12' || e.code === 'F12' ||
@@ -77,11 +77,46 @@
             ((e.ctrlKey || e.metaKey) && ctrlOnlyKeys.has(key));
         if (isDevToolCombo) {
             e.stopImmediatePropagation();
+            e.stopPropagation();
         }
     }, { capture: true });
 
-    document.addEventListener('contextmenu', (e) => e.stopImmediatePropagation(), { capture: true });
-    document.addEventListener('dragstart', (e) => e.stopImmediatePropagation(), { capture: true });
+    win.addEventListener('contextmenu', (e) => {
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+    }, { capture: true });
+    
+    win.addEventListener('mousedown', (e) => {
+        // Block site from detecting right clicks
+        if (e.button === 2) {
+            e.stopImmediatePropagation();
+            e.stopPropagation();
+        }
+    }, { capture: true });
+
+    win.addEventListener('dragstart', (e) => {
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+    }, { capture: true });
+
+    // Blob & Worker Interception (Defeat Web Worker debugger loops)
+    const originalBlob = win.Blob;
+    if (originalBlob) {
+        win.Blob = new Proxy(originalBlob, {
+            construct(target, args) {
+                if (args[0] && Array.isArray(args[0])) {
+                    args[0] = args[0].map(part => {
+                        if (typeof part === 'string') {
+                            return part.replace(/debugger\s*;/g, '').replace(/debugger/g, '');
+                        }
+                        return part;
+                    });
+                }
+                return Reflect.construct(target, args);
+            }
+        });
+        hookedMap.set(win.Blob, "function Blob() { [native code] }");
+    }
 
     // Stealth Proxy Engine
     const originalToString = win.Function.prototype.toString;
@@ -197,7 +232,7 @@
     hookedMap.set(win.Date.now, "function now() { [native code] }");
 
     // Console & Evaluation Protection
-    ['log', 'debug', 'info', 'warn', 'error', 'dir', 'table', 'clear'].forEach(method => {
+    ['log', 'debug', 'info', 'warn', 'error', 'dir', 'table'].forEach(method => {
         if (win.console && win.console[method]) {
             setupStealthProxy(win.console, method, {
                 apply(target, thisArg, args) {
@@ -213,6 +248,8 @@
             });
         }
     });
+    
+
 
     const debuggerBlockerHandler = {
         apply(target, thisArg, args) {
@@ -430,7 +467,6 @@
     win.CSSStyleDeclaration.prototype.setProperty = function(property, value, priority) {
         if (property === 'overflow' && value === 'hidden' && priority === 'important') {
             if (this === document.body?.style || this === document.documentElement?.style) {
-                console.warn('[Toki-Ad-Remover] Blocked anti-adblock overflow: hidden !important');
                 return;
             }
         }
