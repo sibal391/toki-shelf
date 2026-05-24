@@ -599,6 +599,8 @@ const defaultPreferences = {
 	singlePageCount: 1,
 	maxZoomOutExponent: 3,
 	maxZoomInExponent: 3,
+	webtoonMaxZoomOutExponent: 7,
+	webtoonMaxZoomInExponent: 7,
 	pageDirection: "rightToLeft",
 	isFullscreenPreferred: false,
 	fullscreenNoticeCount: 0,
@@ -627,6 +629,8 @@ const [singlePageCountStorageAtom] = atomWithPreferences("singlePageCount");
 
 const [maxZoomOutExponentAtom] = atomWithPreferences("maxZoomOutExponent");
 const [maxZoomInExponentAtom] = atomWithPreferences("maxZoomInExponent");
+const [webtoonMaxZoomOutExponentAtom] = atomWithPreferences("webtoonMaxZoomOutExponent");
+const [webtoonMaxZoomInExponentAtom] = atomWithPreferences("webtoonMaxZoomInExponent");
 const [pageDirectionAtom] = atomWithPreferences("pageDirection");
 const [isFullscreenPreferredAtom, isFullscreenPreferredPromiseAtom] = atomWithPreferences("isFullscreenPreferred");
 const [fullscreenNoticeCountAtom, fullscreenNoticeCountPromiseAtom] = atomWithPreferences("fullscreenNoticeCount");
@@ -831,8 +835,9 @@ function createPageAtom(params) {
 		const scrollElementSize = get(scrollElementSizeAtom);
 		const compactWidthIndex = get(singlePageCountAtom);
 		const isMobileSingle = isAndroid && get(mobileSinglePageAtom);
-		const maxZoomInExponent = get(maxZoomInExponentAtom);
-		const maxZoomOutExponent = get(maxZoomOutExponentAtom);
+		const webtoonMode = get(webtoonModeAtom);
+		const maxZoomInExponent = get(webtoonMode ? webtoonMaxZoomInExponentAtom : maxZoomInExponentAtom);
+		const maxZoomOutExponent = get(webtoonMode ? webtoonMaxZoomOutExponentAtom : maxZoomOutExponentAtom);
 		const source = state.source;
 		const width = source instanceof HTMLImageElement ? source.naturalWidth : source instanceof HTMLVideoElement ? source.videoWidth : void 0;
 		const height = source instanceof HTMLImageElement ? source.naturalHeight : source instanceof HTMLVideoElement ? source.videoHeight : void 0;
@@ -855,7 +860,6 @@ function createPageAtom(params) {
 			src: source.src,
 			onError: reload
 		};
-		const webtoonMode = get(webtoonModeAtom);
 		const divCss = {
 			...webtoonMode ? {
 				height: "auto"
@@ -1659,6 +1663,8 @@ const effectivePreferencesAtom = (0, jotai.atom)((get) => ({
 	singlePageCount: get(singlePageCountStorageAtom),
 	maxZoomOutExponent: get(maxZoomOutExponentAtom),
 	maxZoomInExponent: get(maxZoomInExponentAtom),
+	webtoonMaxZoomOutExponent: get(webtoonMaxZoomOutExponentAtom),
+	webtoonMaxZoomInExponent: get(webtoonMaxZoomInExponentAtom),
 	pageDirection: get(pageDirectionAtom),
 	isFullscreenPreferred: get(isFullscreenPreferredAtom),
 	fullscreenNoticeCount: get(fullscreenNoticeCountAtom),
@@ -1676,6 +1682,8 @@ const effectivePreferencesAtom = (0, jotai.atom)((get) => ({
 			updateIfDefined(singlePageCountAtom, preferences.singlePageCount),
 			updateIfDefined(maxZoomOutExponentAtom, preferences.maxZoomOutExponent),
 			updateIfDefined(maxZoomInExponentAtom, preferences.maxZoomInExponent),
+			updateIfDefined(webtoonMaxZoomOutExponentAtom, preferences.webtoonMaxZoomOutExponent),
+			updateIfDefined(webtoonMaxZoomInExponentAtom, preferences.webtoonMaxZoomInExponent),
 			updateIfDefined(pageDirectionAtom, preferences.pageDirection),
 			updateIfDefined(isFullscreenPreferredAtom, preferences.isFullscreenPreferred),
 			updateIfDefined(fullscreenNoticeCountAtom, preferences.fullscreenNoticeCount),
@@ -2231,6 +2239,8 @@ const ModeButton = styled("button", {
 function SettingsTab() {
 	const [maxZoomOutExponent, setMaxZoomOutExponent] = (0, jotai.useAtom)(maxZoomOutExponentAtom);
 	const [maxZoomInExponent, setMaxZoomInExponent] = (0, jotai.useAtom)(maxZoomInExponentAtom);
+	const [webtoonMaxZoomOutExponent, setWebtoonMaxZoomOutExponent] = (0, jotai.useAtom)(webtoonMaxZoomOutExponentAtom);
+	const [webtoonMaxZoomInExponent, setWebtoonMaxZoomInExponent] = (0, jotai.useAtom)(webtoonMaxZoomInExponentAtom);
 	const [singlePageCount, setSinglePageCount] = (0, jotai.useAtom)(singlePageCountAtom);
 	const [backgroundColor, setBackgroundColor] = (0, jotai.useAtom)(backgroundColorAtom);
 	const [pageDirection, setPageDirection] = (0, jotai.useAtom)(pageDirectionAtom);
@@ -2251,10 +2261,14 @@ function SettingsTab() {
 	const webtoonAutoScrollInputId = (0, react.useId)();
 	const webtoonFrictionInputId = (0, react.useId)();
 	const webtoonWidthInputId = (0, react.useId)();
+	const webtoonZoomOutExponentInputId = (0, react.useId)();
+	const webtoonZoomInExponentInputId = (0, react.useId)();
 	const strings = (0, jotai.useAtomValue)(i18nAtom);
 	const [isResetConfirming, setResetConfirming] = (0, react.useState)(false);
 	const maxZoomOut = formatMultiplier(maxZoomOutExponent);
 	const maxZoomIn = formatMultiplier(maxZoomInExponent);
+	const webtoonMaxZoomOut = formatMultiplier(webtoonMaxZoomOutExponent);
+	const webtoonMaxZoomIn = formatMultiplier(webtoonMaxZoomInExponent);
 	function tryReset() {
 		if (!isResetConfirming) {
 			setResetConfirming(true);
@@ -2262,6 +2276,8 @@ function SettingsTab() {
 		}
 		setMaxZoomInExponent(jotai_utils.RESET);
 		setMaxZoomOutExponent(jotai_utils.RESET);
+		setWebtoonMaxZoomInExponent(jotai_utils.RESET);
+		setWebtoonMaxZoomOutExponent(jotai_utils.RESET);
 		setSinglePageCount(jotai_utils.RESET);
 		setBackgroundColor(jotai_utils.RESET);
 		setPageDirection(jotai_utils.RESET);
@@ -2348,6 +2364,40 @@ function SettingsTab() {
 		] }),
 		webtoonMode &&  (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
 			 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsxs)(ConfigLabel, {
+				htmlFor: webtoonZoomOutExponentInputId,
+				children: [
+					strings.maxZoomOut,
+					": ",
+					webtoonMaxZoomOut
+				]
+			}),  (0, react_jsx_runtime.jsx)("input", {
+				type: "number",
+				min: 0,
+				step: .1,
+				id: webtoonZoomOutExponentInputId,
+				value: webtoonMaxZoomOutExponent,
+				onChange: (event) => {
+					setWebtoonMaxZoomOutExponent(event.currentTarget.valueAsNumber || 0);
+				}
+			})] }),
+			 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsxs)(ConfigLabel, {
+				htmlFor: webtoonZoomInExponentInputId,
+				children: [
+					strings.maxZoomIn,
+					": ",
+					webtoonMaxZoomIn
+				]
+			}),  (0, react_jsx_runtime.jsx)("input", {
+				type: "number",
+				min: 0,
+				step: .1,
+				id: webtoonZoomInExponentInputId,
+				value: webtoonMaxZoomInExponent,
+				onChange: (event) => {
+					setWebtoonMaxZoomInExponent(event.currentTarget.valueAsNumber || 0);
+				}
+			})] }),
+			 (0, react_jsx_runtime.jsxs)(ConfigRow, { children: [ (0, react_jsx_runtime.jsxs)(ConfigLabel, {
 				htmlFor: webtoonSpeedInputId,
 				children: [
 					strings.webtoonSpeed,
@@ -2387,9 +2437,9 @@ function SettingsTab() {
 				]
 			}),  (0, react_jsx_runtime.jsx)("input", {
 				type: "range",
-				min: 50,
-				max: 100,
-				step: 5,
+				min: 30,
+				max: 200,
+				step: 10,
 				id: webtoonWidthInputId,
 				value: webtoonWidth,
 				onChange: (event) => {
