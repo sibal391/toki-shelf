@@ -1879,7 +1879,8 @@ const setScrollElementAtom = (0, jotai.atom)(null, async (get, set, div) => {
 	resizeObserver.observe(div);
 	resizeObserver.observe(div.firstElementChild);
 	
-	let lastNavTime = 0;
+	let scrollAccumulator = 0;
+	let lastWheelTime = 0;
 	div.addEventListener("wheel", navigateWithWheel, { passive: false, capture: true });
 	function navigateWithWheel(event) {
 		const isWebtoon = get(webtoonModeAtom);
@@ -1890,18 +1891,33 @@ const setScrollElementAtom = (0, jotai.atom)(null, async (get, set, div) => {
 		event.stopImmediatePropagation();
 
 		const now = Date.now();
-		if (now - lastNavTime < 300) {
-			return;
+		if (now - lastWheelTime > 150) {
+			scrollAccumulator = 0;
+		}
+		lastWheelTime = now;
+
+		let delta = event.deltaY;
+		if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+			delta *= 33.33;
+		} else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+			delta *= 100;
 		}
 
-		const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 10 : 1;
-		const diff = event.deltaY / unit;
-		if (diff >= 1) {
-			set(goNextAtom);
-			lastNavTime = now;
-		} else if (diff <= -1) {
-			set(goPreviousAtom);
-			lastNavTime = now;
+		scrollAccumulator += delta;
+		let pagesToMove = 0;
+		while (scrollAccumulator >= 60) {
+			pagesToMove++;
+			scrollAccumulator -= 100;
+		}
+		while (scrollAccumulator <= -60) {
+			pagesToMove--;
+			scrollAccumulator += 100;
+		}
+
+		if (pagesToMove > 0) {
+			for (let i = 0; i < pagesToMove; i++) set(goNextAtom);
+		} else if (pagesToMove < 0) {
+			for (let i = 0; i < -pagesToMove; i++) set(goPreviousAtom);
 		}
 	}
 	

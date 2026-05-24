@@ -1930,6 +1930,47 @@ const setScrollElementAtom = (0, jotai.atom)(null, async (get, set, div) => {
 		set(scrollElementAtom, null);
 		return;
 	}
+	let scrollAccumulator = 0;
+	let lastWheelTime = 0;
+	div.addEventListener("wheel", navigateWithWheel, { passive: false, capture: true });
+	function navigateWithWheel(event) {
+		const isWebtoon = get(webtoonModeAtom);
+		if (isWebtoon) return;
+
+		event.preventDefault();
+		event.stopPropagation();
+		event.stopImmediatePropagation();
+
+		const now = Date.now();
+		if (now - lastWheelTime > 150) {
+			scrollAccumulator = 0;
+		}
+		lastWheelTime = now;
+
+		let delta = event.deltaY;
+		if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+			delta *= 33.33;
+		} else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+			delta *= 100;
+		}
+
+		scrollAccumulator += delta;
+		let pagesToMove = 0;
+		while (scrollAccumulator >= 60) {
+			pagesToMove++;
+			scrollAccumulator -= 100;
+		}
+		while (scrollAccumulator <= -60) {
+			pagesToMove--;
+			scrollAccumulator += 100;
+		}
+
+		if (pagesToMove > 0) {
+			for (let i = 0; i < pagesToMove; i++) set(goNextAtom);
+		} else if (pagesToMove < 0) {
+			for (let i = 0; i < -pagesToMove; i++) set(goPreviousAtom);
+		}
+	}
 	ensureViewerConnected(get(viewerElementAtom));
 	if (div && !div.isConnected) {
 		const connected = await new Promise((resolve) => {
@@ -1955,16 +1996,6 @@ const setScrollElementAtom = (0, jotai.atom)(null, async (get, set, div) => {
 	activeResizeObserver = new ResizeObserver(setScrollElementSize);
 	activeResizeObserver.observe(div);
 	activeResizeObserver.observe(div.firstElementChild);
-	div.addEventListener("wheel", navigateWithWheel);
-	function navigateWithWheel(event) {
-		if (get(webtoonModeAtom)) return;
-		const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 10 : 1;
-		const diff = event.deltaY / unit;
-		if (diff >= 1) set(goNextAtom);
-		else if (diff <= -1) set(goPreviousAtom);
-		event.preventDefault();
-		event.stopPropagation();
-	}
 	set(scrollElementAtom, div);
 	setScrollElementSize();
 	if (get(wasImmersiveAtom) && !get(isViewerImmersiveAtom)) {
