@@ -846,7 +846,8 @@ function createPageAtom(params) {
 			imgSize: {
 				width,
 				height
-			}
+			},
+			webtoonMode
 		});
 		const shouldBeOriginalSize = shouldMediaBeOriginalSize({
 			maxZoomInExponent,
@@ -922,9 +923,14 @@ function createPageAtom(params) {
 	set(loadAtom, "load");
 	return aggregateAtom;
 }
-function getImageToViewerSizeRatio({ viewerSize, imgSize }) {
+function getImageToViewerSizeRatio({ viewerSize, imgSize, webtoonMode }) {
 	if (!imgSize.height && !imgSize.width) return 1;
-	return Math.max((imgSize.height ?? 0) / viewerSize.height, (imgSize.width ?? 0) / viewerSize.width);
+	
+	const vWidth = viewerSize.width > 0 ? viewerSize.width : 1;
+	const vHeight = viewerSize.height > 0 ? viewerSize.height : 1;
+
+	if (webtoonMode) return (imgSize.width ?? 0) / vWidth;
+	return Math.max((imgSize.height ?? 0) / vHeight, (imgSize.width ?? 0) / vWidth);
 }
 function shouldMediaBeOriginalSize({ maxZoomOutExponent, maxZoomInExponent, mediaRatio }) {
 	const minZoomRatio = Math.sqrt(2) ** maxZoomOutExponent;
