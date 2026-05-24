@@ -6,8 +6,8 @@
 // @description:ko 모바일 화면에 최적화된 터치 기반 뷰어
 // @description:en Touch-based viewer optimized for mobile screens
 // @version        260521103416
-// @include        *://sbxh*.com/webtoon/*
-// @include        *://sbxh*.com/manhwa/*
+// @include        *://sbxh*.com/*
+// @include        *://*.sbxh*.com/*
 // @author         nanikit & gemini
 // @license        MIT
 // @connect        *

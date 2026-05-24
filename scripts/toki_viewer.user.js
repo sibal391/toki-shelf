@@ -6,8 +6,8 @@
 // @description:ko i,j,k 키를 눌러보세요
 // @description:en press i to open
 // @version        260523104300
-// @include        *://sbxh*.com/webtoon/*
-// @include        *://sbxh*.com/manhwa/*
+// @include        *://sbxh*.com/*
+// @include        *://*.sbxh*.com/*
 // @author         nanikit
 // @license        MIT
 // @connect        *

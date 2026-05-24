@@ -2,10 +2,10 @@
 // @name           Toki Ad Remover
 // @name:ko        토끼 광고 제거기
 // @name:en        Toki Ad Remover
-// @version        260524112031
-// @description    Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking.
-// @description:ko 네이티브 API 스푸핑, 시각적 마스크, 개발자도구 완전 해제를 사용하여 고도의 안티 애드블록 솔루션을 우회합니다.
-// @description:en Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking.
+// @version        260524112032
+// @description    Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking. (AdGuard incompatible)
+// @description:ko 네이티브 API 스푸핑, 시각적 마스크, 개발자도구 완전 해제를 사용하여 고도의 안티 애드블록 솔루션을 우회합니다. (애드가드 미사용 권장)
+// @description:en Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking. (AdGuard incompatible)
 // @author         gemini
 // @include        *://sbxh*.com/*
 // @include        *://*.sbxh*.com/*
@@ -147,13 +147,13 @@
     let timeOffset = 0;
     const originalDateNow = win.Date.now;
     const originalPerfNow = win.performance ? win.performance.now.bind(win.performance) : originalDateNow;
-    
+
     let lastRealDate = originalDateNow();
     let lastRealPerf = originalPerfNow();
 
     const updateTimeOffset = (realDate, realPerf) => {
         const delta = realDate - lastRealDate;
-        if (delta > 500) timeOffset += (delta - 16); 
+        if (delta > 500) timeOffset += (delta - 16);
         lastRealDate = realDate;
         lastRealPerf = realPerf;
     };
@@ -203,7 +203,7 @@
                 apply(target, thisArg, args) {
                     const safeArgs = args.map(arg => {
                         if (typeof arg === 'object' && arg !== null || typeof arg === 'function') {
-                            try { return Object.prototype.toString.call(arg); } 
+                            try { return Object.prototype.toString.call(arg); }
                             catch (e) { return '[object Object]'; }
                         }
                         return arg;
@@ -255,7 +255,7 @@
                 } else if (typeof args[0] === 'function') {
                     try {
                         const fnStr = originalToString.call(args[0]);
-                        if (fnStr.includes('debugger')) args[0] = function() {}; 
+                        if (fnStr.includes('debugger')) args[0] = function() {};
                     } catch (e) {}
                 }
             }
@@ -324,38 +324,6 @@
         }
     });
 
-    // Dummy Button Injector for when AdGuard blocks the ad network
-    const injectDummyAdContent = () => {
-        document.querySelectorAll('div[data-br="1"][data-br-n]').forEach(wrapper => {
-            const expectedCount = parseInt(wrapper.getAttribute("data-br-n") || "0", 10);
-            if (expectedCount <= 0) return;
-            
-            const buttons = Array.from(wrapper.children).filter(el => el.tagName === 'BUTTON');
-            
-            for (let i = buttons.length; i < expectedCount; i++) {
-                const btn = document.createElement('button');
-                btn.setAttribute('data-bs', '1');
-                
-                const dummy = document.createElement('span');
-                dummy.textContent = 'ad';
-                dummy.style.opacity = '0.0001';
-                btn.appendChild(dummy);
-                
-                wrapper.appendChild(btn);
-            }
-        });
-
-        document.querySelectorAll('button[data-bs="1"], button[data-bp="1"]').forEach(btn => {
-            if (!btn.textContent.trim() && !btn.querySelector("img") && !btn.querySelector("svg")) {
-                const dummy = document.createElement('span');
-                dummy.textContent = 'ad';
-                dummy.style.opacity = '0.0001';
-                btn.appendChild(dummy);
-            }
-        });
-    };
-    setInterval(injectDummyAdContent, 1000);
-
     // Shadow DOM Neutralization
     const shadowRoots = new WeakMap();
     setupStealthProxy(win.Element.prototype, 'attachShadow', {
@@ -412,7 +380,7 @@
         return originalSetItem.call(this, key, value);
     };
 
-    const cookieDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie') || 
+    const cookieDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie') ||
                        Object.getOwnPropertyDescriptor(HTMLDocument.prototype, 'cookie');
     if (cookieDesc && cookieDesc.set) {
         const originalCookieSet = cookieDesc.set;
@@ -429,23 +397,21 @@
     const originalIDBPut = IDBObjectStore.prototype.put;
     if (typeof IDBObjectStore !== 'undefined') {
         IDBObjectStore.prototype.put = function(item, key) {
-            if (item === 'ntk_blk' || key === 'ntk_blk') return {}; 
+            if (item === 'ntk_blk' || key === 'ntk_blk') return {};
             return originalIDBPut.apply(this, arguments);
         };
     }
 
     // Preemptive Strike: Abort Anti-Adblock Execution
-    // By throwing an exception inside appendChild, we force NewToki's internal try-catch 
-    // to silently abort, preventing their MutationObserver from ever being registered.
     const isBlockModal = (node) => {
         if (!node || node.nodeType !== 1) return false;
         const id = node.id || '';
         const zIndex = node.style?.zIndex || '';
         const role = node.getAttribute('role') || '';
-        
-        return id === 'ntk_blk_overlay' || 
+
+        return id === 'ntk_blk_overlay' ||
                id === 'ntk_ad_allow_modal' ||
-               zIndex === '2147483647' || 
+               zIndex === '2147483647' ||
                zIndex === '999999' ||
                (role === 'dialog' && node.getAttribute('aria-modal') === 'true');
     };
@@ -500,11 +466,11 @@
                     const id = node.id || '';
                     const zIndex = node.style?.zIndex || '';
                     const role = node.getAttribute('role') || '';
-                    
+
                     if (
-                        id === 'ntk_blk_overlay' || 
+                        id === 'ntk_blk_overlay' ||
                         id === 'ntk_ad_allow_modal' ||
-                        zIndex === '2147483647' || 
+                        zIndex === '2147483647' ||
                         zIndex === '999999' ||
                         (role === 'dialog' && node.getAttribute('aria-modal') === 'true')
                     ) {
@@ -531,7 +497,7 @@
         document.documentElement?.style.removeProperty('overflow');
         document.body?.style.removeProperty('overflow');
     };
-    
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', onReady);
     } else {
