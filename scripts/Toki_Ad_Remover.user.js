@@ -407,13 +407,12 @@
         if (!node || node.nodeType !== 1) return false;
         const id = node.id || '';
         const zIndex = node.style?.zIndex || '';
-        const role = node.getAttribute('role') || '';
 
         return id === 'ntk_blk_overlay' ||
                id === 'ntk_ad_allow_modal' ||
+               id === 'ntk_devtools_overlay' || 
                zIndex === '2147483647' ||
-               zIndex === '999999' ||
-               (role === 'dialog' && node.getAttribute('aria-modal') === 'true');
+               zIndex === '999999';
     };
 
     const originalAppendChild = win.Node.prototype.appendChild;
@@ -470,9 +469,9 @@
                     if (
                         id === 'ntk_blk_overlay' ||
                         id === 'ntk_ad_allow_modal' ||
+                        id === 'ntk_devtools_overlay' ||
                         zIndex === '2147483647' ||
-                        zIndex === '999999' ||
-                        (role === 'dialog' && node.getAttribute('aria-modal') === 'true')
+                        zIndex === '999999'
                     ) {
                         node.remove();
                         overlayRemoved = true;
