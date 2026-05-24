@@ -2,7 +2,7 @@
 // @name           Toki Ad Remover
 // @name:ko        토끼 광고 제거기
 // @name:en        Toki Ad Remover
-// @version        260524023000
+// @version        260524112031
 // @description    Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking.
 // @description:ko 네이티브 API 스푸핑, 시각적 마스크, 개발자도구 완전 해제를 사용하여 고도의 안티 애드블록 솔루션을 우회합니다.
 // @description:en Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking.
@@ -453,9 +453,23 @@
     const originalAppendChild = win.Node.prototype.appendChild;
     win.Node.prototype.appendChild = function(node) {
         if (isBlockModal(node)) {
+            // NewToki Anti-Adblock fallback cleanup
+            document.documentElement?.style?.removeProperty('overflow');
+            if (document.body) document.body.style.removeProperty('overflow');
             throw new Error('Anti-adblock aborted');
         }
         return originalAppendChild.call(this, node);
+    };
+
+    const originalSetProperty = win.CSSStyleDeclaration.prototype.setProperty;
+    win.CSSStyleDeclaration.prototype.setProperty = function(property, value, priority) {
+        if (property === 'overflow' && value === 'hidden' && priority === 'important') {
+            if (this === document.body?.style || this === document.documentElement?.style) {
+                console.warn('[Toki-Ad-Remover] Blocked anti-adblock overflow: hidden !important');
+                return;
+            }
+        }
+        return originalSetProperty.call(this, property, value, priority);
     };
 
     const originalInsertBefore = win.Node.prototype.insertBefore;
