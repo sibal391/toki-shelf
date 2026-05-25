@@ -23,9 +23,12 @@
 
     // Visual Masking
     const isAdElement = (el) => {
-        if (!el || !el.dataset) return false;
-        const ds = el.dataset;
-        return !!(ds.br || ds.bs || ds.bp || ds.brs);
+        if (!el || el.nodeType !== 1 || !el.closest) return false;
+        try {
+            return el.closest('[data-br="1"], [data-brs="header"], [data-bs="1"], [data-bp="1"]') !== null;
+        } catch (e) {
+            return false;
+        }
     };
 
     const adStyles = `
@@ -51,6 +54,40 @@
     // Pre-set Validation Flags
     try { Object.defineProperty(win, '__ntk_ib_ok', { value: 1, writable: true, configurable: true }); } catch {}
     try { Object.defineProperty(win, '__ntk_ib_loaded', { value: 1, writable: true, configurable: true }); } catch {}
+    // Impression Pixel Spoofing (Handle Adblocker blocks)
+    const OriginalImage = win.Image;
+    win.Image = new Proxy(OriginalImage, {
+        construct(target, args) {
+            const img = Reflect.construct(target, args);
+            img.addEventListener('error', (e) => {
+                e.stopImmediatePropagation();
+                setTimeout(() => {
+                    try {
+                        img.dispatchEvent(new Event('load'));
+                    } catch (err) {}
+                }, 10);
+            });
+            return img;
+        }
+    });
+    hookedMap.set(win.Image, "function Image() { [native code] }");
+
+    const originalCreateElement = win.Document.prototype.createElement;
+    win.Document.prototype.createElement = new Proxy(originalCreateElement, {
+        apply(target, thisArg, args) {
+            const el = Reflect.apply(target, thisArg, args);
+            if (args[0] && typeof args[0] === 'string' && args[0].toLowerCase() === 'img') {
+                el.addEventListener('error', (e) => {
+                    e.stopImmediatePropagation();
+                    setTimeout(() => {
+                        try { el.dispatchEvent(new Event('load')); } catch (err) {}
+                    }, 10);
+                });
+            }
+            return el;
+        }
+    });
+    hookedMap.set(win.Document.prototype.createElement, "function createElement() { [native code] }");
 
     // Disable DevTools Formatters & window.stop()
     try {
@@ -303,25 +340,24 @@
     setupStealthProxy(win, 'setInterval', timerDebuggerBlocker);
 
     // DOM & Layout Spoofing
-    setupSpoofedGetter(win.Element.prototype, 'offsetHeight', 100);
-    setupSpoofedGetter(win.Element.prototype, 'offsetWidth', 380);
-    setupSpoofedGetter(win.HTMLImageElement.prototype, 'naturalWidth', 380);
-    setupSpoofedGetter(win.HTMLImageElement.prototype, 'naturalHeight', 100);
+    setupSpoofedGetter(win.Element.prototype, 'offsetHeight', 50);
+    setupSpoofedGetter(win.Element.prototype, 'offsetWidth', 200);
+    setupSpoofedGetter(win.HTMLImageElement.prototype, 'naturalWidth', 200);
+    setupSpoofedGetter(win.HTMLImageElement.prototype, 'naturalHeight', 50);
+    setupSpoofedGetter(win.HTMLImageElement.prototype, 'complete', true);
+
+    const spoofRect = { x: 10, y: 10, width: 200, height: 50, top: 10, right: 210, bottom: 60, left: 10 };
 
     setupStealthProxy(win.Element.prototype, 'getBoundingClientRect', {
         apply(target, thisArg, args) {
-            if (isAdElement(thisArg)) {
-                return { x: 10, y: 10, width: 380, height: 100, top: 10, right: 390, bottom: 110, left: 10 };
-            }
+            if (isAdElement(thisArg)) return spoofRect;
             return Reflect.apply(target, thisArg, args);
         }
     });
 
     setupStealthProxy(win.Element.prototype, 'getClientRects', {
         apply(target, thisArg, args) {
-            if (isAdElement(thisArg)) {
-                return [{ x: 10, y: 10, width: 380, height: 100, top: 10, right: 390, bottom: 110, left: 10 }];
-            }
+            if (isAdElement(thisArg)) return [spoofRect];
             return Reflect.apply(target, thisArg, args);
         }
     });
@@ -337,10 +373,17 @@
                 'display': 'block',
                 'visibility': 'visible',
                 'position': 'static',
-                'height': '100px',
-                'width': '380px',
+                'height': '50px',
+                'width': '200px',
                 'z-index': '1',
-                'zIndex': '1'
+                'zIndex': '1',
+                'overflow': 'visible',
+                'overflowX': 'visible',
+                'overflowY': 'visible',
+                'pointer-events': 'auto',
+                'pointerEvents': 'auto',
+                'filter': 'none',
+                'transform': 'none'
             };
 
             return new Proxy(realStyle, {
