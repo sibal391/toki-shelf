@@ -431,6 +431,20 @@
         });
     }
 
+    // Title Change Interception (Block "접근 차단" title change)
+    const titleDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'title') || Object.getOwnPropertyDescriptor(HTMLDocument.prototype, 'title');
+    if (titleDesc && titleDesc.set) {
+        const originalTitleSet = titleDesc.set;
+        Object.defineProperty(document, 'title', {
+            set(val) {
+                if (typeof val === 'string' && val.includes('접근 차단')) return;
+                originalTitleSet.call(this, val);
+            },
+            get: titleDesc.get,
+            configurable: true
+        });
+    }
+
     const originalIDBPut = IDBObjectStore.prototype.put;
     if (typeof IDBObjectStore !== 'undefined') {
         IDBObjectStore.prototype.put = function(item, key) {
