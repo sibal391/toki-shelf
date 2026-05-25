@@ -2,7 +2,7 @@
 // @name           Toki Ad Remover
 // @name:ko        토끼 광고 제거기
 // @name:en        Toki Ad Remover
-// @version        260525124325
+// @version        260525130800
 // @description    Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking. (AdGuard incompatible)
 // @description:ko 네이티브 API 스푸핑, 시각적 마스크, 개발자도구 완전 해제를 사용하여 고도의 안티 애드블록 솔루션을 우회합니다. (애드가드 미사용 권장)
 // @description:en Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking. (AdGuard incompatible)
@@ -420,7 +420,11 @@
 
             if (isBlank) {
                 const data = imageData.data;
-                crypto.getRandomValues(new Uint8Array(data.buffer));
+                const maxBytes = 65536;
+                for (let offset = 0; offset < data.buffer.byteLength; offset += maxBytes) {
+                    const length = Math.min(maxBytes, data.buffer.byteLength - offset);
+                    crypto.getRandomValues(new Uint8Array(data.buffer, offset, length));
+                }
                 for (let i = 3; i < data.length; i += 4) {
                     data[i] = 255; // Ensure alpha is fully opaque
                 }
@@ -491,10 +495,15 @@
 
     const originalAppendChild = win.Node.prototype.appendChild;
 
+    let ntkSandbox = null;
     const discardBlockedNode = (node) => {
         restoreScroll();
-        const fragment = document.createDocumentFragment();
-        return originalAppendChild.call(fragment, node);
+        if (!ntkSandbox) {
+            ntkSandbox = document.createElement('div');
+            ntkSandbox.style.cssText = 'display:none!important; width:0; height:0; overflow:hidden;';
+            (document.documentElement || document).appendChild(ntkSandbox);
+        }
+        return originalAppendChild.call(ntkSandbox, node);
     };
 
     win.Node.prototype.appendChild = function(node) {
