@@ -48,7 +48,7 @@
 define("main", (require, exports, module) => {
 	const vim_comic_viewer = require("vim_comic_viewer");
 
-	function createImage(src, props) {
+	function createImage(src, props = {}) {
 		const image = new Image();
 		Object.assign(image, props);
 		image.src = src;
@@ -76,17 +76,17 @@ define("main", (require, exports, module) => {
 			originalReplaceState.apply(history, args);
 			callback();
 		};
-		addEventListener("popstate", callback);
+		window.addEventListener("popstate", callback);
 		return () => {
 			history.pushState = originalPushState;
 			history.replaceState = originalReplaceState;
-			removeEventListener("popstate", callback);
+			window.removeEventListener("popstate", callback);
 		};
 	}
 
-	const commonOptions = {
-		onPreviousSeries: goPreviousEpisode$1,
-		onNextSeries: goNextEpisode$1
+	const ntkOptions = {
+		onPreviousSeries: () => document.querySelector(".vw-act[aria-label='이전화']")?.click?.(),
+		onNextSeries: () => document.querySelector(".vw-act[aria-label='다음화']")?.click?.()
 	};
 
 	async function tryHookNtk() {
@@ -133,21 +133,12 @@ define("main", (require, exports, module) => {
 			const isFullscreenBefore = !!document.fullscreenElement;
 
 			if (!viewer) {
-				viewer = await createViewer();
+				viewer = await createNtkViewer();
 			} else {
-				try {
-					if (viewer.container && viewer.container.parentElement) {
-						if (!document.body.contains(viewer.container.parentElement)) {
-							document.body.prepend(viewer.container.parentElement);
-						}
-					}
-				} catch (error) {
-					console.error("Failed to restore viewer element:", error);
-				}
-
+				restoreViewerElement(viewer);
 				await viewer.setOptions({
-					source: comicSource$1,
-					...commonOptions
+					source: getNtkComicSource,
+					...ntkOptions
 				});
 				
 				setTimeout(() => {
@@ -155,7 +146,7 @@ define("main", (require, exports, module) => {
 					if (container) container.focus();
 				}, 50);
 
-				const wasImmersiveBefore = isFullscreenBefore || (viewer && (viewer.viewerMode === "window" || viewer.viewerMode === "fullscreen"));
+				const wasImmersiveBefore = isFullscreenBefore || viewer.viewerMode === "window" || viewer.viewerMode === "fullscreen";
 				if (wasImmersiveBefore) {
 					viewer.setImmersive(true).catch(() => {
 						window.addEventListener("mousedown", restoreImmersive, { capture: true, once: true });
@@ -173,10 +164,20 @@ define("main", (require, exports, module) => {
 		});
 	}
 
-	async function createViewer() {
+	function restoreViewerElement(viewer) {
+		try {
+			if (viewer.container?.parentElement && !document.body.contains(viewer.container.parentElement)) {
+				document.body.prepend(viewer.container.parentElement);
+			}
+		} catch (error) {
+			console.error("Failed to restore viewer element:", error);
+		}
+	}
+
+	async function createNtkViewer() {
 		const viewer = await (0, vim_comic_viewer.initialize)({
-			source: comicSource$1,
-			...commonOptions
+			source: getNtkComicSource,
+			...ntkOptions
 		});
 		const isManga = location.pathname.includes("manhwa");
 		viewer.setScriptPreferences({
@@ -186,18 +187,9 @@ define("main", (require, exports, module) => {
 		return viewer;
 	}
 
-	function goPreviousEpisode$1() {
-		document.querySelector(".vw-act[aria-label='이전화']")?.click?.();
-	}
-
-	function goNextEpisode$1() {
-		document.querySelector(".vw-act[aria-label='다음화']")?.click?.();
-	}
-
-	async function comicSource$1() {
-		// Poll for valid image sources on navigation transitions
+	async function getNtkComicSource() {
 		for (let i = 0; i < 30; i++) {
-			const urls = getUrls$1();
+			const urls = extractNtkUrls();
 			if (urls.length) {
 				return urls.map((url) => () => createImage(url, { loading: "lazy" }));
 			}
@@ -206,7 +198,7 @@ define("main", (require, exports, module) => {
 		return [];
 	}
 
-	function getUrls$1() {
+	function extractNtkUrls() {
 		let nextUrls = [];
 
 		try {
@@ -251,14 +243,14 @@ define("main", (require, exports, module) => {
 	}
 
 	async function hookToki(origin) {
-		markVisitedLinks();
+		await markVisitedLinks();
 		registerEpisodeNavigator();
-		const buttons = duplicateViewerButton();
-		const source = await comicSource();
+		const buttons = injectViewerButtons();
+		const source = await getTokiComicSource();
 		const controller = await (0, vim_comic_viewer.initialize)({
 			source: () => source.map((url) => () => createImage(url)),
-			onPreviousSeries: goPreviousEpisode,
-			onNextSeries: goNextEpisode
+			onPreviousSeries: () => document.getElementById("goPrevBtn")?.click?.(),
+			onNextSeries: () => document.getElementById("goNextBtn")?.click?.()
 		});
 		controller.setScriptPreferences({
 			manualPreset: origin,
@@ -272,54 +264,36 @@ define("main", (require, exports, module) => {
 	}
 
 	function getOrigin() {
-		return [
-			"manatoki",
-			"newtoki",
-			"booktoki"
-		].find(originIncludes) ?? "unknown";
+		return ["manatoki", "newtoki", "booktoki"].find(o => location.origin.includes(o)) ?? "unknown";
 	}
 
-	function originIncludes(str) {
-		return location.origin.includes(str);
-	}
-
-	function duplicateViewerButton() {
+	function injectViewerButtons() {
 		const template = document.createElement("template");
-		template.innerHTML = `<a class="show_viewer" alt="뷰어로 보기">
-			<i class="ion-ios-book at-tip" aria-hidden="true" style="color: blue;"></i>
-		</a>`;
+		template.innerHTML = `<a class="show_viewer" alt="뷰어로 보기"><i class="ion-ios-book at-tip" aria-hidden="true" style="color: blue;"></i></a>`;
 		const templateButton = template.content.firstElementChild;
+		
 		const buttons = [];
-		const divs = document.querySelectorAll(".toon-nav");
-		for (const div of divs) {
+		const navContainers = document.querySelectorAll(".toon-nav");
+		for (const nav of navContainers) {
 			const button = templateButton.cloneNode(true);
-			div.prepend(button);
+			nav.prepend(button);
 			buttons.push(button);
 		}
 		return buttons;
 	}
 
-	async function comicSource() {
+	async function getTokiComicSource() {
 		while (true) {
-			const urls = getUrls();
+			const urls = extractTokiUrls();
 			if (urls.length) return urls;
 			await vim_comic_viewer.utils.timeout(200);
 		}
 	}
 
-	function goPreviousEpisode() {
-		document.getElementById("goPrevBtn")?.click?.();
-	}
-
-	// This is standard navigation bindings, left as a simple fallback
-	function goNextEpisode() {
-		document.getElementById("goNextBtn")?.click?.();
-	}
-
 	function registerEpisodeNavigator() {
-		addEventListener("keydown", (event) => {
-			const { ctrlKey, shiftKey, altKey } = event;
-			if (ctrlKey || shiftKey || altKey || vim_comic_viewer.utils.isTyping(event)) return;
+		window.addEventListener("keydown", (event) => {
+			if (event.ctrlKey || event.shiftKey || event.altKey || vim_comic_viewer.utils.isTyping(event)) return;
+			
 			switch (event.key) {
 				case "t":
 					document.getElementById("sticky-wrapper")?.scrollIntoView({ block: "center" });
@@ -331,14 +305,12 @@ define("main", (require, exports, module) => {
 		});
 	}
 
-	function getUrls() {
-		return [...document.querySelectorAll("div.view-padding img")].flatMap(getUrl);
-	}
-
-	function getUrl(image) {
-		if (image.offsetParent === null) return [];
-		const data = Object.values(image.dataset);
-		return data.length ? data : [image.src];
+	function extractTokiUrls() {
+		return [...document.querySelectorAll("div.view-padding img")].flatMap(image => {
+			if (image.offsetParent === null) return [];
+			const data = Object.values(image.dataset);
+			return data.length ? data : [image.src];
+		});
 	}
 
 	async function markVisitedLinks() {
@@ -346,9 +318,13 @@ define("main", (require, exports, module) => {
 		const visitedLinks = new Set(await GM.getValue("visitedPaths", []));
 		for (const link of links) {
 			const url = link.getAttribute("href");
-			if (!url) return;
-			const path = new URL(url).pathname;
-			if (visitedLinks.has(path)) link.style.color = "#e2e2e2";
+			if (!url) continue;
+			
+			const path = new URL(url, location.origin).pathname;
+			if (visitedLinks.has(path)) {
+				link.style.color = "#e2e2e2";
+			}
+			
 			link.addEventListener("click", async () => {
 				visitedLinks.add(path);
 				await GM.setValue("visitedPaths", [...visitedLinks]);
@@ -363,66 +339,71 @@ define("tampermonkey_grants", function() { Object.assign(this.window, { GM, unsa
 requirejs.config({ deps: ["tampermonkey_grants"] });
 load();
 
+function fetchUrl(url) {
+	return new Promise((resolve, reject) => {
+		GM.xmlHttpRequest({
+			method: "GET",
+			url: url,
+			onload: resolve,
+			onerror: reject
+		});
+	});
+}
+
+async function fetchAndCacheGist(url) {
+	const gistIdMatch = url.match(/\/([a-f0-9]{32})\/raw\//);
+	let latestCode = null;
+
+	if (gistIdMatch) {
+		const gistId = gistIdMatch[1];
+		const filename = url.split("/").pop();
+		const apiUrl = `https://api.github.com/gists/${gistId}?t=${Date.now()}`;
+		
+		try {
+			const response = await fetchUrl(apiUrl);
+			if (response.status === 200 && response.responseText) {
+				const gistData = JSON.parse(response.responseText);
+				const fileData = gistData.files && gistData.files[filename];
+				if (fileData?.content && fileData.content.trim().length > 100) {
+					latestCode = fileData.content;
+				}
+			}
+		} catch (e) {
+			console.error("Gist API polling failure:", e);
+		}
+	}
+	
+	if (!latestCode) {
+		const gistUrl = url + (url.includes("?") ? "&" : "?") + "t=" + Date.now();
+		try {
+			const response = await fetchUrl(gistUrl);
+			if (response.status === 200 && response.responseText?.trim().length > 100) {
+				latestCode = response.responseText;
+			}
+		} catch (e) {
+			console.error("Gist fallback polling failure:", e);
+		}
+	}
+
+	if (latestCode) {
+		const currentCached = await GM.getValue("vim_comic_viewer_cached_code");
+		if (latestCode !== currentCached) {
+			await GM.setValue("vim_comic_viewer_cached_code", latestCode);
+		}
+	}
+}
+
 async function load() {
 	const links = GM.info.script.resources.filter(x => x.name.startsWith("link:"));
 	await Promise.all(links.map(async ({ name, url }) => {
 		let script;
 		if (name === "link:vim_comic_viewer") {
-			const cached = await GM.getValue("vim_comic_viewer_cached_code");
-			if (cached) {
-				script = cached;
-			} else {
+			script = await GM.getValue("vim_comic_viewer_cached_code");
+			if (!script) {
 				script = await GM.getResourceText(name);
 			}
 			if (url) {
-				const gistIdMatch = url.match(/\/([a-f0-9]{32})\/raw\//);
-				if (gistIdMatch) {
-					const gistId = gistIdMatch[1];
-					const filename = url.split("/").pop();
-					const apiUrl = `https://api.github.com/gists/${gistId}?t=${Date.now()}`;
-					GM.xmlHttpRequest({
-						method: "GET",
-						url: apiUrl,
-						onload: async (response) => {
-							if (response.status === 200 && response.responseText) {
-								try {
-									const gistData = JSON.parse(response.responseText);
-									const fileData = gistData.files && gistData.files[filename];
-									if (fileData && fileData.content && fileData.content.trim().length > 100) {
-										const latestCode = fileData.content;
-										const currentCached = await GM.getValue("vim_comic_viewer_cached_code");
-										if (latestCode !== currentCached) {
-											await GM.setValue("vim_comic_viewer_cached_code", latestCode);
-										}
-										return;
-									}
-								} catch (e) {
-									console.error("Gist API polling failure:", e);
-								}
-							}
-							fallbackRequest();
-						},
-						onerror: () => fallbackRequest()
-					});
-				} else {
-					fallbackRequest();
-				}
-
-				function fallbackRequest() {
-					const gistUrl = url + (url.includes("?") ? "&" : "?") + "t=" + Date.now();
-					GM.xmlHttpRequest({
-						method: "GET",
-						url: gistUrl,
-						onload: async (response) => {
-							if (response.status === 200 && response.responseText && response.responseText.trim().length > 100) {
-								const currentCached = await GM.getValue("vim_comic_viewer_cached_code");
-								if (response.responseText !== currentCached) {
-									await GM.setValue("vim_comic_viewer_cached_code", response.responseText);
-								}
-							}
-						}
-					});
-				}
+				fetchAndCacheGist(url).catch(console.error);
 			}
 		} else {
 			script = await GM.getResourceText(name);
