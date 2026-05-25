@@ -2,7 +2,7 @@
 // @name           Toki Ad Remover
 // @name:ko        토끼 광고 제거기
 // @name:en        Toki Ad Remover
-// @version        260525031000
+// @version        260525124325
 // @description    Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking. (AdGuard incompatible)
 // @description:ko 네이티브 API 스푸핑, 시각적 마스크, 개발자도구 완전 해제를 사용하여 고도의 안티 애드블록 솔루션을 우회합니다. (애드가드 미사용 권장)
 // @description:en Bypass aggressive anti-adblock solutions using native API spoofing, visual masking, and full DevTools unblocking. (AdGuard incompatible)
@@ -21,14 +21,48 @@
     const win = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
     const hookedMap = new WeakMap();
 
-    // Visual Masking
+    const TARGET_MODAL_IDS = new Set(['ntk_blk_overlay', 'ntk_ad_allow_modal', 'ntk_devtools_overlay']);
+    const MAX_PIXEL_SAMPLES = 400;
+
+    const setWindowFlag = (key, value) => {
+        try { Object.defineProperty(win, key, { value, writable: true, configurable: true }); } catch {}
+    };
+
+    const mockImageLoad = (el) => {
+        el.addEventListener('error', (e) => {
+            e.stopImmediatePropagation();
+            setTimeout(() => {
+                try { el.dispatchEvent(new Event('load')); } catch (err) {}
+            }, 10);
+        });
+    };
+
+    const blockEvent = (e) => {
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+    };
+
+    const stripDebugger = (str) => typeof str === 'string' ? str.replace(/debugger\s*;?/g, '') : str;
+
+    const sanitizeDebuggerArgs = (args) => {
+        if (args.length > 0 && typeof args[args.length - 1] === 'string') {
+            if (args[args.length - 1].includes('debugger')) {
+                const newArgs = [...args];
+                newArgs[newArgs.length - 1] = stripDebugger(newArgs[newArgs.length - 1]);
+                return newArgs;
+            }
+        }
+        return args;
+    };
+
+    const restoreScroll = () => {
+        document.documentElement?.style.removeProperty('overflow');
+        document.body?.style.removeProperty('overflow');
+    };
+
     const isAdElement = (el) => {
         if (!el || el.nodeType !== 1 || !el.closest) return false;
-        try {
-            return el.closest('[data-br="1"], [data-brs="header"], [data-bs="1"], [data-bp="1"]') !== null;
-        } catch (e) {
-            return false;
-        }
+        return !!el.closest('[data-br="1"], [data-brs="header"], [data-bs="1"], [data-bp="1"]');
     };
 
     const adStyles = `
@@ -51,22 +85,15 @@
         document.documentElement?.appendChild(style) || document.head?.appendChild(style);
     }
 
-    // Pre-set Validation Flags
-    try { Object.defineProperty(win, '__ntk_ib_ok', { value: 1, writable: true, configurable: true }); } catch {}
-    try { Object.defineProperty(win, '__ntk_ib_loaded', { value: 1, writable: true, configurable: true }); } catch {}
-    // Impression Pixel Spoofing (Handle Adblocker blocks)
+    setWindowFlag('__ntk_ib_ok', 1);
+    setWindowFlag('__ntk_ib_loaded', 1);
+
+    // Handle adblocker blocked images by spoofing load events
     const OriginalImage = win.Image;
     win.Image = new Proxy(OriginalImage, {
         construct(target, args) {
             const img = Reflect.construct(target, args);
-            img.addEventListener('error', (e) => {
-                e.stopImmediatePropagation();
-                setTimeout(() => {
-                    try {
-                        img.dispatchEvent(new Event('load'));
-                    } catch (err) {}
-                }, 10);
-            });
+            mockImageLoad(img);
             return img;
         }
     });
@@ -77,19 +104,13 @@
         apply(target, thisArg, args) {
             const el = Reflect.apply(target, thisArg, args);
             if (args[0] && typeof args[0] === 'string' && args[0].toLowerCase() === 'img') {
-                el.addEventListener('error', (e) => {
-                    e.stopImmediatePropagation();
-                    setTimeout(() => {
-                        try { el.dispatchEvent(new Event('load')); } catch (err) {}
-                    }, 10);
-                });
+                mockImageLoad(el);
             }
             return el;
         }
     });
     hookedMap.set(win.Document.prototype.createElement, "function createElement() { [native code] }");
 
-    // Disable DevTools Formatters & window.stop()
     try {
         Object.defineProperty(win, 'devtoolsFormatters', {
             get() { return undefined; },
@@ -101,7 +122,6 @@
     win.stop = function() {};
     hookedMap.set(win.stop, "function stop() { [native code] }");
 
-    // Event Unblocking (Absolute Capture Phase on Window)
     const devToolKeys = new Set(['i', 'j', 'c', 'k', 'e', 'm', 'p']);
     const ctrlOnlyKeys = new Set(['u', 's']);
 
@@ -113,40 +133,28 @@
             (e.metaKey && e.altKey && devToolKeys.has(key)) ||
             ((e.ctrlKey || e.metaKey) && ctrlOnlyKeys.has(key));
         if (isDevToolCombo) {
-            e.stopImmediatePropagation();
-            e.stopPropagation();
+            blockEvent(e);
         }
     }, { capture: true });
 
-    win.addEventListener('contextmenu', (e) => {
-        e.stopImmediatePropagation();
-        e.stopPropagation();
-    }, { capture: true });
+    win.addEventListener('contextmenu', blockEvent, { capture: true });
     
     win.addEventListener('mousedown', (e) => {
-        // Block site from detecting right clicks
         if (e.button === 2) {
-            e.stopImmediatePropagation();
-            e.stopPropagation();
+            blockEvent(e);
         }
     }, { capture: true });
 
-    win.addEventListener('dragstart', (e) => {
-        e.stopImmediatePropagation();
-        e.stopPropagation();
-    }, { capture: true });
+    win.addEventListener('dragstart', blockEvent, { capture: true });
 
-    // Blob & Worker Interception (Defeat Web Worker debugger loops)
+    // Defeat Web Worker debugger loops
     const originalBlob = win.Blob;
     if (originalBlob) {
         win.Blob = new Proxy(originalBlob, {
             construct(target, args) {
                 if (args[0] && Array.isArray(args[0])) {
                     args[0] = args[0].map(part => {
-                        if (typeof part === 'string') {
-                            return part.replace(/debugger\s*;/g, '').replace(/debugger/g, '');
-                        }
-                        return part;
+                        return stripDebugger(part);
                     });
                 }
                 return Reflect.construct(target, args);
@@ -155,7 +163,6 @@
         hookedMap.set(win.Blob, "function Blob() { [native code] }");
     }
 
-    // Stealth Proxy Engine
     const originalToString = win.Function.prototype.toString;
     win.Function.prototype.toString = new Proxy(originalToString, {
         apply(target, thisArg, args) {
@@ -188,7 +195,6 @@
         Object.defineProperty(obj, prop, { get: proxyGet, set: desc.set, configurable: true });
     };
 
-    // DevTools Viewport Spoofing
     const setupDevToolsSpoof = (prop, fallbackProp) => {
         let currentObj = win;
         let desc = null;
@@ -215,19 +221,17 @@
     setupDevToolsSpoof('outerWidth', 'innerWidth');
     setupDevToolsSpoof('outerHeight', 'innerHeight');
 
-    // Time Delta & Debugger Bypass
+    // Neutralize performance-based timing checks
     let timeOffset = 0;
     const originalDateNow = win.Date.now;
     const originalPerfNow = win.performance ? win.performance.now.bind(win.performance) : originalDateNow;
 
     let lastRealDate = originalDateNow();
-    let lastRealPerf = originalPerfNow();
 
-    const updateTimeOffset = (realDate, realPerf) => {
+    const updateTimeOffset = (realDate) => {
         const delta = realDate - lastRealDate;
         if (delta > 500) timeOffset += (delta - 16);
         lastRealDate = realDate;
-        lastRealPerf = realPerf;
     };
 
     if (win.performance) {
@@ -235,7 +239,7 @@
             apply(target, thisArg, args) {
                 const currentPerf = Reflect.apply(target, thisArg, args);
                 const currentDate = originalDateNow();
-                updateTimeOffset(currentDate, currentPerf);
+                updateTimeOffset(currentDate);
                 return currentPerf - timeOffset;
             }
         });
@@ -246,8 +250,7 @@
         construct(target, args) {
             if (args.length === 0) {
                 const currentDate = originalDateNow();
-                const currentPerf = originalPerfNow();
-                updateTimeOffset(currentDate, currentPerf);
+                updateTimeOffset(currentDate);
                 return Reflect.construct(target, [currentDate - timeOffset]);
             }
             return Reflect.construct(target, args);
@@ -261,14 +264,12 @@
     win.Date.now = new Proxy(originalDateNow, {
         apply(target, thisArg, args) {
             const currentDate = Reflect.apply(target, thisArg, args);
-            const currentPerf = originalPerfNow();
-            updateTimeOffset(currentDate, currentPerf);
+            updateTimeOffset(currentDate);
             return currentDate - timeOffset;
         }
     });
     hookedMap.set(win.Date.now, "function now() { [native code] }");
 
-    // Console & Evaluation Protection
     ['log', 'debug', 'info', 'warn', 'error', 'dir', 'table'].forEach(method => {
         if (win.console && win.console[method]) {
             setupStealthProxy(win.console, method, {
@@ -290,24 +291,10 @@
 
     const debuggerBlockerHandler = {
         apply(target, thisArg, args) {
-            if (args.length > 0 && typeof args[args.length - 1] === 'string') {
-                if (args[args.length - 1].includes('debugger')) {
-                    const newArgs = [...args];
-                    newArgs[newArgs.length - 1] = newArgs[newArgs.length - 1].replace(/debugger\s*;/g, '').replace(/debugger/g, '');
-                    return Reflect.apply(target, thisArg, newArgs);
-                }
-            }
-            return Reflect.apply(target, thisArg, args);
+            return Reflect.apply(target, thisArg, sanitizeDebuggerArgs(args));
         },
         construct(target, args) {
-            if (args.length > 0 && typeof args[args.length - 1] === 'string') {
-                if (args[args.length - 1].includes('debugger')) {
-                    const newArgs = [...args];
-                    newArgs[newArgs.length - 1] = newArgs[newArgs.length - 1].replace(/debugger\s*;/g, '').replace(/debugger/g, '');
-                    return Reflect.construct(target, newArgs);
-                }
-            }
-            return Reflect.construct(target, args);
+            return Reflect.construct(target, sanitizeDebuggerArgs(args));
         }
     };
 
@@ -325,7 +312,7 @@
         apply(target, thisArg, args) {
             if (args.length > 0) {
                 if (typeof args[0] === 'string' && args[0].includes('debugger')) {
-                    args[0] = args[0].replace(/debugger\s*;/g, '').replace(/debugger/g, '');
+                    args[0] = stripDebugger(args[0]);
                 } else if (typeof args[0] === 'function') {
                     try {
                         const fnStr = originalToString.call(args[0]);
@@ -339,7 +326,7 @@
     setupStealthProxy(win, 'setTimeout', timerDebuggerBlocker);
     setupStealthProxy(win, 'setInterval', timerDebuggerBlocker);
 
-    // DOM & Layout Spoofing
+    // Spoof layout dimensions for ad elements to bypass size checks
     setupSpoofedGetter(win.Element.prototype, 'offsetHeight', 50);
     setupSpoofedGetter(win.Element.prototype, 'offsetWidth', 200);
     setupSpoofedGetter(win.HTMLImageElement.prototype, 'naturalWidth', 200);
@@ -404,7 +391,7 @@
         }
     });
 
-    // Shadow DOM Neutralization
+    // Force open mode for Shadow DOM to allow inspection
     const shadowRoots = new WeakMap();
     setupStealthProxy(win.Element.prototype, 'attachShadow', {
         apply(target, thisArg, args) {
@@ -417,13 +404,13 @@
         }
     });
 
-    // Canvas Pixel-Verification Bypass
+    // Bypass canvas pixel verification checks
     setupStealthProxy(win.CanvasRenderingContext2D.prototype, 'getImageData', {
         apply(target, thisArg, args) {
             const imageData = Reflect.apply(target, thisArg, args);
             let isBlank = true;
 
-            const sampleLimit = Math.min(imageData.data.length, 400);
+            const sampleLimit = Math.min(imageData.data.length, MAX_PIXEL_SAMPLES);
             for (let i = 0; i < sampleLimit; i += 4) {
                 if (imageData.data[i + 3] !== 0) {
                     isBlank = false;
@@ -433,11 +420,9 @@
 
             if (isBlank) {
                 const data = imageData.data;
-                for (let i = 0; i < data.length; i += 4) {
-                    data[i] = Math.floor(Math.random() * 255);
-                    data[i + 1] = Math.floor(Math.random() * 255);
-                    data[i + 2] = Math.floor(Math.random() * 255);
-                    data[i + 3] = 255;
+                crypto.getRandomValues(new Uint8Array(data.buffer));
+                for (let i = 3; i < data.length; i += 4) {
+                    data[i] = 255; // Ensure alpha is fully opaque
                 }
             }
             return imageData;
@@ -453,7 +438,7 @@
     });
     hookedMap.set(win.Object.defineProperty, "function defineProperty() { [native code] }");
 
-    // Proactive Block State Defense
+    // Prevent anti-adblock from persisting block states
     const originalSetItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function(key, value) {
         if (key === 'ntk_blk' || key === 'ntk_dev_warn') return;
@@ -474,7 +459,7 @@
         });
     }
 
-    // Title Change Interception (Block "접근 차단" title change)
+    // Block "접근 차단" title change
     const titleDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'title') || Object.getOwnPropertyDescriptor(HTMLDocument.prototype, 'title');
     if (titleDesc && titleDesc.set) {
         const originalTitleSet = titleDesc.set;
@@ -496,27 +481,25 @@
         };
     }
 
-    // Preemptive Strike: Abort Anti-Adblock Execution
     const isBlockModal = (node) => {
         if (!node || node.nodeType !== 1) return false;
         const id = node.id || '';
         const zIndex = node.style?.zIndex || '';
 
-        return id === 'ntk_blk_overlay' ||
-               id === 'ntk_ad_allow_modal' ||
-               id === 'ntk_devtools_overlay' || 
-               zIndex === '2147483647' ||
-               zIndex === '999999';
+        return TARGET_MODAL_IDS.has(id) || zIndex === '2147483647' || zIndex === '999999';
     };
 
     const originalAppendChild = win.Node.prototype.appendChild;
+
+    const discardBlockedNode = (node) => {
+        restoreScroll();
+        const fragment = document.createDocumentFragment();
+        return originalAppendChild.call(fragment, node);
+    };
+
     win.Node.prototype.appendChild = function(node) {
         if (isBlockModal(node)) {
-            // NewToki Anti-Adblock fallback cleanup
-            document.documentElement?.style?.removeProperty('overflow');
-            if (document.body) document.body.style.removeProperty('overflow');
-            const fragment = document.createDocumentFragment();
-            return originalAppendChild.call(fragment, node);
+            return discardBlockedNode(node);
         }
         return originalAppendChild.call(this, node);
     };
@@ -534,65 +517,53 @@
     const originalInsertBefore = win.Node.prototype.insertBefore;
     win.Node.prototype.insertBefore = function(node, child) {
         if (isBlockModal(node)) {
-            const fragment = document.createDocumentFragment();
-            return originalAppendChild.call(fragment, node);
+            return discardBlockedNode(node);
         }
         return originalInsertBefore.call(this, node, child);
     };
 
-    // Zero-Delay Surgical Strike Observer
-    new MutationObserver((mutations) => {
-        // 1. Maintain Ad Baseline Counters
-        const root = document.documentElement;
-        if (root) {
-            const k1 = root.getAttribute('data-ab');
-            const k2 = root.getAttribute('data-rb');
-            if (k1) win[k1] = 24;
-            if (k2) win[k2] = 24;
-            win.__bSeen = 24;
-        }
+    let observerRootInit = false;
+    let k1Cache = null;
+    let k2Cache = null;
 
-        // 2. High-Performance Interception (O(1) execution)
+    new MutationObserver((mutations) => {
+        // Fulfill expected baseline counters for anti-adblock
+        if (!observerRootInit) {
+            const root = document.documentElement;
+            if (root) {
+                k1Cache = root.getAttribute('data-ab');
+                k2Cache = root.getAttribute('data-rb');
+                observerRootInit = true;
+            }
+        }
+        if (k1Cache) win[k1Cache] = 24;
+        if (k2Cache) win[k2Cache] = 24;
+        win.__bSeen = 24;
+
         let overlayRemoved = false;
         for (const mutation of mutations) {
             for (const node of mutation.addedNodes) {
-                if (node.nodeType === 1) { // Node.ELEMENT_NODE
-                    const id = node.id || '';
-                    const zIndex = node.style?.zIndex || '';
-                    const role = node.getAttribute('role') || '';
-
-                    if (
-                        id === 'ntk_blk_overlay' ||
-                        id === 'ntk_ad_allow_modal' ||
-                        id === 'ntk_devtools_overlay' ||
-                        zIndex === '2147483647' ||
-                        zIndex === '999999'
-                    ) {
-                        if (node.style) {
-                            node.style.setProperty('display', 'none', 'important');
-                            node.style.setProperty('pointer-events', 'none', 'important');
-                        }
-                        overlayRemoved = true;
+                if (isBlockModal(node)) {
+                    if (node.style) {
+                        node.style.setProperty('display', 'none', 'important');
+                        node.style.setProperty('pointer-events', 'none', 'important');
                     }
+                    overlayRemoved = true;
                 }
             }
         }
 
-        // 3. Restore scrolling if overlay was blocked
         if (overlayRemoved) {
-            document.documentElement?.style.removeProperty('overflow');
-            document.body?.style.removeProperty('overflow');
+            restoreScroll();
         }
     }).observe(document, { childList: true, subtree: true });
 
-    // Initial Sweep for hardcoded elements
     const onReady = () => {
-        ['ntk_blk_overlay', 'ntk_ad_allow_modal'].forEach(id => {
+        TARGET_MODAL_IDS.forEach(id => {
             const el = document.getElementById(id);
             if (el) el.remove();
         });
-        document.documentElement?.style.removeProperty('overflow');
-        document.body?.style.removeProperty('overflow');
+        restoreScroll();
     };
 
     if (document.readyState === 'loading') {
