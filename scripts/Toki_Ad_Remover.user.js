@@ -515,7 +515,8 @@
             // NewToki Anti-Adblock fallback cleanup
             document.documentElement?.style?.removeProperty('overflow');
             if (document.body) document.body.style.removeProperty('overflow');
-            throw new Error('Anti-adblock aborted');
+            const fragment = document.createDocumentFragment();
+            return originalAppendChild.call(fragment, node);
         }
         return originalAppendChild.call(this, node);
     };
@@ -533,7 +534,8 @@
     const originalInsertBefore = win.Node.prototype.insertBefore;
     win.Node.prototype.insertBefore = function(node, child) {
         if (isBlockModal(node)) {
-            throw new Error('Anti-adblock aborted');
+            const fragment = document.createDocumentFragment();
+            return originalAppendChild.call(fragment, node);
         }
         return originalInsertBefore.call(this, node, child);
     };
@@ -566,7 +568,10 @@
                         zIndex === '2147483647' ||
                         zIndex === '999999'
                     ) {
-                        node.remove();
+                        if (node.style) {
+                            node.style.setProperty('display', 'none', 'important');
+                            node.style.setProperty('pointer-events', 'none', 'important');
+                        }
                         overlayRemoved = true;
                     }
                 }
