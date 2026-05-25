@@ -49,6 +49,9 @@ define('main', (require, exports, module) => {
 	const vim_comic_viewer = require('vim_comic_viewer');
 	const initialPath = location.pathname;
 
+	const MAX_RETRY_COUNT = 30;
+	const RETRY_INTERVAL_MS = 200;
+
 	function createImage(src, props) {
 		const image = new Image();
 		Object.assign(image, props);
@@ -85,41 +88,47 @@ define('main', (require, exports, module) => {
 		};
 	}
 
+	function navigateToEpisode(selector) {
+		const btn = document.querySelector(selector);
+		if (btn && btn.href) {
+			location.href = btn.href;
+		} else {
+			btn?.click?.();
+		}
+	}
+
 	function getSeriesOptions() {
 		return {
-			onPreviousSeries: goPreviousEpisode$1,
-			onNextSeries: goNextEpisode$1,
+			onPreviousSeries: () => navigateToEpisode(".vw-act[aria-label='이전화']"),
+			onNextSeries: () => navigateToEpisode(".vw-act[aria-label='다음화']"),
 			hasPreviousSeries: !!document.querySelector(".vw-act[aria-label='이전화']"),
 			hasNextSeries: !!document.querySelector(".vw-act[aria-label='다음화']")
 		};
 	}
 
+	function isNtk() {
+		return location.href.includes('newtoki') || document.querySelector('title')?.textContent.includes('뉴토끼');
+	}
+
 	async function tryHookNtk() {
-		if (location.href.includes('newtoki') || document.querySelector('title')?.textContent.includes('뉴토끼')) {
+		if (isNtk()) {
 			await hookNtk();
 			return;
 		}
-		const checkTitle = () => {
-			if (document.querySelector('title')?.textContent.includes('뉴토끼')) {
+		
+		const titleObserver = new MutationObserver((_, obs) => {
+			if (isNtk()) {
+				obs.disconnect();
 				hookNtk();
-				return true;
 			}
-			return false;
-		};
-		if (!checkTitle()) {
-			const titleObserver = new MutationObserver((_, obs) => {
-				if (checkTitle()) {
-					obs.disconnect();
-				}
-			});
-			titleObserver.observe(document.head || document.documentElement, { childList: true, subtree: true });
-		}
+		});
+		titleObserver.observe(document.head || document.documentElement, { childList: true, subtree: true });
 	}
 
-	async function hookNtk() {
-		let viewer = null;
-		let activeLayoutObserver = null;
+	let ntkViewer = null;
+	let activeLayoutObserver = null;
 
+	function setupClickInterceptor() {
 		window.addEventListener('click', (e) => {
 			const link = e.target.closest('a');
 			if (link && link.href && link.origin === location.origin) {
@@ -134,97 +143,101 @@ define('main', (require, exports, module) => {
 				}
 			}
 		}, true);
+	}
 
-		const restoreImmersive = async () => {
-			if (viewer && !document.fullscreenElement) {
-				try {
-					await viewer.setImmersive(true);
-				} catch (e) {}
+	const restoreImmersive = async () => {
+		if (ntkViewer && !document.fullscreenElement) {
+			try {
+				await ntkViewer.setImmersive(true);
+			} catch (e) {}
+		}
+		window.removeEventListener('touchstart', restoreImmersive, { capture: true });
+		window.removeEventListener('click', restoreImmersive, { capture: true });
+	};
+
+	function injectViewerButtonDirect(container) {
+		if (container.querySelector('.vw-top-viewer-trigger')) return;
+
+		const wrap = document.createElement('div');
+		wrap.className = 'vw-viewer-wrap';
+
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'vw-icon vw-top-viewer-trigger';
+		button.title = '뷰어 모드';
+		button.setAttribute('aria-label', '뷰어 모드');
+		button.innerHTML = '📖';
+
+		button.addEventListener('click', async (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			if (!ntkViewer) {
+				ntkViewer = await createViewer();
 			}
-			window.removeEventListener('touchstart', restoreImmersive, { capture: true });
-			window.removeEventListener('click', restoreImmersive, { capture: true });
-		};
+			await ntkViewer.setImmersive(true);
+		});
+
+		wrap.appendChild(button);
+		container.prepend(wrap);
+	}
+
+	function setupViewerObserver() {
+		if (activeLayoutObserver) {
+			activeLayoutObserver.disconnect();
+		}
+
+		const initialContainer = document.querySelector('.vw-top-actions');
+		if (initialContainer) {
+			injectViewerButtonDirect(initialContainer);
+			return;
+		}
+
+		activeLayoutObserver = new MutationObserver((_, obs) => {
+			const container = document.querySelector('.vw-top-actions');
+			if (container) {
+				injectViewerButtonDirect(container);
+				obs.disconnect();
+				if (activeLayoutObserver === obs) {
+					activeLayoutObserver = null;
+				}
+			}
+		});
+		activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
+	}
+
+	async function hookNtk() {
+		setupClickInterceptor();
 
 		const wasImmersive = sessionStorage.getItem('vim_comic_viewer.was_immersive') === 'true';
 		if (wasImmersive) {
 			window.scrollTo(0, 0);
 			createViewer().then((v) => {
-				viewer = v;
-				viewer.setImmersive(true).catch(() => {
+				ntkViewer = v;
+				ntkViewer.setImmersive(true).catch(() => {
 					window.addEventListener('touchstart', restoreImmersive, { capture: true, once: true });
 					window.addEventListener('click', restoreImmersive, { capture: true, once: true });
 				});
 			});
 		}
 
-		function injectViewerButtonDirect(container) {
-			if (container.querySelector('.vw-top-viewer-trigger')) return;
-
-			const wrap = document.createElement('div');
-			wrap.className = 'vw-viewer-wrap';
-
-			const button = document.createElement('button');
-			button.type = 'button';
-			button.className = 'vw-icon vw-top-viewer-trigger';
-			button.title = '뷰어 모드';
-			button.setAttribute('aria-label', '뷰어 모드');
-			button.innerHTML = '📖';
-
-			button.addEventListener('click', async (e) => {
-				e.preventDefault();
-				e.stopPropagation();
-				if (!viewer) {
-					viewer = await createViewer();
-				}
-				await viewer.setImmersive(true);
-			});
-
-			wrap.appendChild(button);
-			container.prepend(wrap);
-		}
-
-		function setupViewerObserver() {
-			if (activeLayoutObserver) {
-				activeLayoutObserver.disconnect();
-			}
-
-			const initialContainer = document.querySelector('.vw-top-actions');
-			if (initialContainer) {
-				injectViewerButtonDirect(initialContainer);
-				return;
-			}
-
-			activeLayoutObserver = new MutationObserver((_, obs) => {
-				const container = document.querySelector('.vw-top-actions');
-				if (container) {
-					injectViewerButtonDirect(container);
-					obs.disconnect();
-					if (activeLayoutObserver === obs) {
-						activeLayoutObserver = null;
-					}
-				}
-			});
-			activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
-		}
-
 		setupViewerObserver();
 
 		onNavigate(async () => {
 			setupViewerObserver();
-			if (viewer) {
+			if (ntkViewer) {
 				const wasImmersive = sessionStorage.getItem('vim_comic_viewer.was_immersive') === 'true';
 				try {
-					await viewer.setImmersive(false);
+					await ntkViewer.setImmersive(false);
 				} catch (e) {}
-				viewer = null;
+				ntkViewer = null;
 				
 				if (wasImmersive) {
 					window.scrollTo({ top: 0, behavior: 'instant' });
 					
 					const restoreViewer = async () => {
-						viewer = await createViewer();
+						ntkViewer = await createViewer();
 						try {
-							await viewer.setImmersive(true);
+							await ntkViewer.setImmersive(true);
 						} catch (e) {
 							window.addEventListener('touchstart', restoreImmersive, { capture: true, once: true });
 							window.addEventListener('click', restoreImmersive, { capture: true, once: true });
@@ -249,7 +262,7 @@ define('main', (require, exports, module) => {
 
 	async function createViewer() {
 		const viewer = await (0, vim_comic_viewer.initialize)({
-			source: comicSource$1,
+			source: getNtkComicSource,
 			...getSeriesOptions()
 		});
 		const isManga = location.pathname.includes('manhwa');
@@ -260,31 +273,13 @@ define('main', (require, exports, module) => {
 		return viewer;
 	}
 
-	function goPreviousEpisode$1() {
-		const btn = document.querySelector(".vw-act[aria-label='이전화']");
-		if (btn && btn.href) {
-			location.href = btn.href;
-		} else {
-			btn?.click?.();
-		}
-	}
-
-	function goNextEpisode$1() {
-		const btn = document.querySelector(".vw-act[aria-label='다음화']");
-		if (btn && btn.href) {
-			location.href = btn.href;
-		} else {
-			btn?.click?.();
-		}
-	}
-
-	async function comicSource$1() {
-		for (let i = 0; i < 30; i++) {
-			const urls = getUrls$1();
+	async function getNtkComicSource() {
+		for (let i = 0; i < MAX_RETRY_COUNT; i++) {
+			const urls = getNtkImageUrls();
 			if (urls.length) {
 				return urls.map((url) => () => createImage(url));
 			}
-			await vim_comic_viewer.utils.timeout(200);
+			await vim_comic_viewer.utils.timeout(RETRY_INTERVAL_MS);
 		}
 		return [];
 	}
@@ -293,14 +288,10 @@ define('main', (require, exports, module) => {
 	 * Extracts image paths from Next.js server-side hydration payload (__next_f)
 	 */
 	function getUrlsFromNextF() {
-		if (location.pathname !== initialPath) {
-			return [];
-		}
+		if (location.pathname !== initialPath) return [];
 		try {
-			const nextF = (unsafeWindow && unsafeWindow.self && unsafeWindow.self.__next_f) ||
-			              (window.self && window.self.__next_f) ||
-			              (window.__next_f);
-			if (!nextF || !Array.isArray(nextF)) return [];
+			const nextF = (unsafeWindow?.self?.__next_f) || (window.self?.__next_f) || (window.__next_f);
+			if (!Array.isArray(nextF)) return [];
 
 			const urls = [];
 			for (let i = nextF.length - 1; i >= 0; i--) {
@@ -309,11 +300,9 @@ define('main', (require, exports, module) => {
 				const chunkStr = typeof item[1] === 'string' ? item[1] : (typeof item[0] === 'string' ? item[0] : '');
 				if (!chunkStr || (!chunkStr.includes('"images":') && !chunkStr.includes('images":'))) continue;
 
-				const match = chunkStr.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) ||
-				              chunkStr.match(/"images"\s*:\s*(\[.*?\])/);
+				const match = chunkStr.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) || chunkStr.match(/"images"\s*:\s*(\[.*?\])/);
 				if (match) {
-					let jsonStr = match[1];
-					jsonStr = jsonStr.replace(/\\"/g, '"').replace(/\\\\/g, '\\').replace(/\\/g, '');
+					let jsonStr = match[1].replace(/\\"/g, '"').replace(/\\\\/g, '\\').replace(/\\/g, '');
 					const closeIdx = jsonStr.lastIndexOf(']');
 					if (closeIdx !== -1) {
 						jsonStr = jsonStr.substring(0, closeIdx + 1);
@@ -323,16 +312,14 @@ define('main', (require, exports, module) => {
 						if (Array.isArray(images) && images.length > 0) {
 							let found = false;
 							for (const img of images) {
-								if (img && img.src) {
+								if (img?.src) {
 									urls.unshift(img.src);
 									found = true;
 								}
 							}
 							if (found) break;
 						}
-					} catch (e) {
-						// JSON parsing error
-					}
+					} catch (e) {}
 				}
 			}
 
@@ -342,12 +329,13 @@ define('main', (require, exports, module) => {
 					if (!Array.isArray(item)) continue;
 					const chunkStr = typeof item[1] === 'string' ? item[1] : (typeof item[0] === 'string' ? item[0] : '');
 					if (!chunkStr) continue;
+					
 					const urlMatches = chunkStr.match(/https?:\/\/[^\s"'`\\>]+?\.(?:jpg|jpeg|png|webp)/g);
 					if (urlMatches) {
 						let found = false;
 						for (let rawUrl of urlMatches) {
 							rawUrl = rawUrl.replace(/\\/g, '');
-							if (rawUrl.includes('board_uploads') || rawUrl.includes('toonflix') || rawUrl.includes('toon_category')) {
+							if (['board_uploads', 'toonflix', 'toon_category'].some(kw => rawUrl.includes(kw))) {
 								if (!urls.includes(rawUrl)) {
 									urls.unshift(rawUrl);
 									found = true;
@@ -362,9 +350,7 @@ define('main', (require, exports, module) => {
 			if (urls.length > 0) {
 				return [...new Set(urls)];
 			}
-		} catch (err) {
-			// Fail-safe
-		}
+		} catch (err) {}
 		return [];
 	}
 
@@ -372,47 +358,34 @@ define('main', (require, exports, module) => {
 	 * Extracts image paths from script elements (e.g. Next.js inline configurations)
 	 */
 	function getUrlsFromNextData() {
-		if (location.pathname !== initialPath) {
-			return [];
-		}
-		const scripts = Array.from(document.querySelectorAll('script'));
-		for (const script of scripts) {
+		if (location.pathname !== initialPath) return [];
+		
+		for (const script of document.querySelectorAll('script')) {
 			const content = script.textContent || '';
-			if (content.includes('"images":') || content.includes('images":')) {
-				try {
-					const match = content.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) ||
-					              content.match(/"images"\s*:\s*(\[.*?\])/);
-					if (match) {
-						let jsonStr = match[1];
-						if (jsonStr.includes('\\"')) {
-							jsonStr = jsonStr.replace(/\\"/g, '"');
-						}
-						if (jsonStr.includes('\\\\')) {
-							jsonStr = jsonStr.replace(/\\\\/g, '\\');
-						}
-						const images = JSON.parse(jsonStr);
-						if (Array.isArray(images) && images.length > 0) {
-							const urls = images.map(img => img.src).filter(Boolean);
-							if (urls.length > 0) {
-								return urls;
-							}
-						}
+			if (!content.includes('"images":') && !content.includes('images":')) continue;
+			
+			try {
+				const match = content.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) || content.match(/"images"\s*:\s*(\[.*?\])/);
+				if (match) {
+					let jsonStr = match[1];
+					if (jsonStr.includes('\\"')) jsonStr = jsonStr.replace(/\\"/g, '"');
+					if (jsonStr.includes('\\\\')) jsonStr = jsonStr.replace(/\\\\/g, '\\');
+					
+					const images = JSON.parse(jsonStr);
+					if (Array.isArray(images) && images.length > 0) {
+						const urls = images.map(img => img?.src).filter(Boolean);
+						if (urls.length > 0) return urls;
 					}
-				} catch (e) {
-					// Fallthrough
 				}
-			}
+			} catch (e) {}
 		}
 
 		try {
 			const html = document.documentElement.outerHTML;
-			const match = html.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) ||
-			              html.match(/"images"\s*:\s*(\[.*?\])/);
+			const match = html.match(/\\?"images\\?"\s*:\s*(\[.*?\])/) || html.match(/"images"\s*:\s*(\[.*?\])/);
 			if (match) {
 				let jsonStr = match[1];
-				if (jsonStr.includes('\\"')) {
-					jsonStr = jsonStr.replace(/\\"/g, '"');
-				}
+				if (jsonStr.includes('\\"')) jsonStr = jsonStr.replace(/\\"/g, '"');
 				jsonStr = jsonStr.replace(/\\/g, '');
 				const closeBracketIdx = jsonStr.indexOf(']');
 				if (closeBracketIdx !== -1) {
@@ -420,114 +393,67 @@ define('main', (require, exports, module) => {
 				}
 				const images = JSON.parse(jsonStr);
 				if (Array.isArray(images) && images.length > 0) {
-					const urls = images.map(img => img.src).filter(Boolean);
-					if (urls.length > 0) {
-						return urls;
-					}
+					const urls = images.map(img => img?.src).filter(Boolean);
+					if (urls.length > 0) return urls;
 				}
 			}
-		} catch (e) {
-			// Fail-safe
-		}
+		} catch (e) {}
 
 		return [];
 	}
 
-	function getUrls$1() {
+	function getNtkImageUrls() {
 		const urls = [];
 
 		const nextFUrls = getUrlsFromNextF();
 		if (nextFUrls && nextFUrls.length > 0) {
-			nextFUrls.forEach(u => urls.push(u));
+			urls.push(...nextFUrls);
 		}
 
 		const scriptUrls = getUrlsFromNextData();
 		if (scriptUrls && scriptUrls.length > 0) {
-			scriptUrls.forEach(u => {
+			for (const u of scriptUrls) {
 				if (!urls.includes(u)) urls.push(u);
-			});
+			}
 		}
 
 		if (urls.length === 0) {
 			const selectors = [
-				'.vw-imgs img',
-				'div.view-padding img',
-				'.c-ADXBy img',
-				'.c-cWVoJO img',
-				'.view-content img',
-				'div.view-body img',
-				'.view-img img',
-				'main.vw-main img',
-				'div.vw-root img',
-				'div.toon-view img'
+				'.vw-imgs img', 'div.view-padding img', '.c-ADXBy img', '.c-cWVoJO img',
+				'.view-content img', 'div.view-body img', '.view-img img', 'main.vw-main img',
+				'div.vw-root img', 'div.toon-view img'
 			];
 
-			selectors.forEach(sel => {
+			for (const sel of selectors) {
 				try {
-					const elements = document.querySelectorAll(sel);
-					elements.forEach(el => {
-						const srcCandidate = el.getAttribute('src') || el.src ||
-						                     el.getAttribute('data-src') ||
-						                     el.getAttribute('data-original') ||
-						                     (el.dataset && Object.values(el.dataset)[0]);
-						if (srcCandidate && typeof srcCandidate === 'string' && srcCandidate.startsWith('http')) {
-							if (!urls.includes(srcCandidate)) {
-								urls.push(srcCandidate);
-							}
+					document.querySelectorAll(sel).forEach(el => {
+						const src = el.getAttribute('src') || el.src || el.getAttribute('data-src') || el.getAttribute('data-original') || (el.dataset && Object.values(el.dataset)[0]);
+						if (typeof src === 'string' && src.startsWith('http') && !urls.includes(src)) {
+							urls.push(src);
 						}
 					});
-				} catch (e) {
-					// Silent fail
-				}
-			});
+				} catch (e) {}
+			}
 
 			if (urls.length === 0) {
 				try {
-					const allImgs = document.querySelectorAll('img');
-					allImgs.forEach(img => {
-						const src = img.getAttribute('src') || img.src ||
-						            img.getAttribute('data-src') ||
-						            (img.dataset && Object.values(img.dataset)[0]);
-						if (src && typeof src === 'string' && src.startsWith('http')) {
+					document.querySelectorAll('img').forEach(img => {
+						const src = img.getAttribute('src') || img.src || img.getAttribute('data-src') || (img.dataset && Object.values(img.dataset)[0]);
+						if (typeof src === 'string' && src.startsWith('http')) {
 							const lowerSrc = src.toLowerCase();
-							if (
-								lowerSrc.includes('board_uploads') ||
-								lowerSrc.includes('toonflix') ||
-								lowerSrc.includes('toon_category') ||
-								lowerSrc.includes('data/file') ||
-								lowerSrc.includes('data/toon')
-							) {
-								if (!urls.includes(src)) {
-									urls.push(src);
-								}
+							if (['board_uploads', 'toonflix', 'toon_category', 'data/file', 'data/toon'].some(kw => lowerSrc.includes(kw))) {
+								if (!urls.includes(src)) urls.push(src);
 							}
 						}
 					});
-				} catch (e) {
-					// Silent fail
-				}
+				} catch (e) {}
 			}
 		}
 
 		return urls.filter(url => {
 			if (!url) return false;
 			const lowerUrl = url.toLowerCase();
-			return !(
-				lowerUrl.includes('toon_category') ||
-				lowerUrl.includes('logo') ||
-				lowerUrl.includes('banner') ||
-				lowerUrl.includes('avatar') ||
-				lowerUrl.includes('thumb') ||
-				lowerUrl.includes('favicon') ||
-				lowerUrl.includes('icon') ||
-				lowerUrl.includes('ad_') ||
-				lowerUrl.includes('widget') ||
-				lowerUrl.includes('partner') ||
-				lowerUrl.includes('google') ||
-				lowerUrl.includes('analytics') ||
-				lowerUrl.includes('popup') ||
-				lowerUrl.includes('loading')
-			);
+			return !['toon_category', 'logo', 'banner', 'avatar', 'thumb', 'favicon', 'icon', 'ad_', 'widget', 'partner', 'google', 'analytics', 'popup', 'loading'].some(kw => lowerUrl.includes(kw));
 		});
 	}
 
@@ -544,11 +470,11 @@ define('main', (require, exports, module) => {
 		markVisitedLinks();
 		registerEpisodeNavigator();
 		const buttons = duplicateViewerButton();
-		const source = await comicSource();
+		const source = await getGeneralComicSource();
 		const controller = await (0, vim_comic_viewer.initialize)({
 			source: () => source.map((url) => () => createImage(url)),
-			onPreviousSeries: goPreviousEpisode,
-			onNextSeries: goNextEpisode
+			onPreviousSeries: () => navigateToEpisode('#goPrevBtn'),
+			onNextSeries: () => navigateToEpisode('#goNextBtn')
 		});
 		controller.setScriptPreferences({
 			manualPreset: origin,
@@ -563,11 +489,7 @@ define('main', (require, exports, module) => {
 	}
 
 	function getOrigin() {
-		return ['manatoki', 'booktoki'].find(originIncludes) ?? 'unknown';
-	}
-
-	function originIncludes(str) {
-		return location.origin.includes(str);
+		return ['manatoki', 'booktoki'].find(o => location.origin.includes(o)) ?? 'unknown';
 	}
 
 	function duplicateViewerButton() {
@@ -589,41 +511,32 @@ define('main', (require, exports, module) => {
 			<i class="ion-ios-book" aria-hidden="true" style="margin-right: 6px; font-size: 16px;"></i> 뷰어 모드
 		</a>`;
 		const templateButton = template.content.firstElementChild;
-		const buttons = [];
-		const divs = document.querySelectorAll('.toon-nav');
-		for (const div of divs) {
+		return Array.from(document.querySelectorAll('.toon-nav')).map(div => {
 			const button = templateButton.cloneNode(true);
 			div.prepend(button);
-			buttons.push(button);
-		}
-		return buttons;
+			return button;
+		});
 	}
 
-	async function comicSource() {
+	async function getGeneralComicSource() {
 		while (true) {
-			const urls = getUrls();
+			const urls = getGeneralImageUrls();
 			if (urls.length) return urls;
-			await vim_comic_viewer.utils.timeout(200);
+			await vim_comic_viewer.utils.timeout(RETRY_INTERVAL_MS);
 		}
 	}
 
-	function goPreviousEpisode() {
-		document.getElementById('goPrevBtn')?.click?.();
-	}
 
-	function goNextEpisode() {
-		document.getElementById('goNextBtn')?.click?.();
-	}
 
 	function registerEpisodeNavigator() {
 		// Reserved for potential manual routing overrides
 	}
 
-	function getUrls() {
-		return [...document.querySelectorAll('div.view-padding img')].flatMap(getUrl);
+	function getGeneralImageUrls() {
+		return [...document.querySelectorAll('div.view-padding img')].flatMap(getImageUrlFromElement);
 	}
 
-	function getUrl(image) {
+	function getImageUrlFromElement(image) {
 		if (image.offsetParent === null) return [];
 		const data = Object.values(image.dataset);
 		return data.length ? data : [image.src];
@@ -656,69 +569,73 @@ define('tampermonkey_grants', function() {
 requirejs.config({ deps: ['tampermonkey_grants'] });
 load();
 
+function fetchText(url) {
+	return new Promise((resolve, reject) => {
+		GM.xmlHttpRequest({
+			method: 'GET',
+			url,
+			onload: (response) => {
+				if (response.status === 200 && response.responseText) {
+					resolve(response.responseText);
+				} else {
+					reject(new Error(`HTTP ${response.status}`));
+				}
+			},
+			onerror: reject
+		});
+	});
+}
+
+async function updateLibraryBackground(url) {
+	if (!url) return;
+	try {
+		const latestCode = await fetchLatestLibraryCode(url);
+		if (latestCode) {
+			await updateCachedLibrary(latestCode);
+		}
+	} catch (e) {
+		console.error('[TokiViewer] Library update failed:', e);
+	}
+}
+
+async function fetchLatestLibraryCode(url) {
+	const gistIdMatch = url.match(/\/([a-f0-9]{32})\/raw\//);
+	if (gistIdMatch) {
+		const gistId = gistIdMatch[1];
+		const filename = url.split('/').pop();
+		const apiUrl = `https://api.github.com/gists/${gistId}?t=${Date.now()}`;
+		try {
+			const jsonText = await fetchText(apiUrl);
+			const gistData = JSON.parse(jsonText);
+			const fileData = gistData.files?.[filename];
+			if (fileData?.content?.trim().length > 100) {
+				return fileData.content;
+			}
+		} catch (e) {
+			console.error('[TokiViewer] Failed to fetch or parse library metadata:', e);
+		}
+	}
+
+	const gistUrl = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+	const text = await fetchText(gistUrl);
+	return text.trim().length > 100 ? text : null;
+}
+
+async function updateCachedLibrary(latestCode) {
+	const currentCached = await GM.getValue('vim_comic_viewer_mobile_cached_code');
+	if (latestCode !== currentCached) {
+		await GM.setValue('vim_comic_viewer_mobile_cached_code', latestCode);
+		console.log('[TokiViewer] Mobile library updated.');
+	}
+}
+
 async function load() {
 	const links = GM.info.script.resources.filter(x => x.name.startsWith('link:'));
 	await Promise.all(links.map(async ({ name, url }) => {
 		let script;
 		if (name === 'link:vim_comic_viewer') {
-			const cached = await GM.getValue('vim_comic_viewer_mobile_cached_code');
-			if (cached) {
-				script = cached;
-			} else {
-				script = await GM.getResourceText(name);
-			}
-			if (url) {
-				const gistIdMatch = url.match(/\/([a-f0-9]{32})\/raw\//);
-				if (gistIdMatch) {
-					const gistId = gistIdMatch[1];
-					const filename = url.split('/').pop();
-					const apiUrl = `https://api.github.com/gists/${gistId}?t=${Date.now()}`;
-					GM.xmlHttpRequest({
-						method: 'GET',
-						url: apiUrl,
-						onload: async (response) => {
-							if (response.status === 200 && response.responseText) {
-								try {
-									const gistData = JSON.parse(response.responseText);
-									const fileData = gistData.files && gistData.files[filename];
-									if (fileData && fileData.content && fileData.content.trim().length > 100) {
-										const latestCode = fileData.content;
-										const currentCached = await GM.getValue('vim_comic_viewer_mobile_cached_code');
-										if (latestCode !== currentCached) {
-											await GM.setValue('vim_comic_viewer_mobile_cached_code', latestCode);
-											console.log('[TokiViewer] Mobile library updated via Gist API.');
-										}
-										return;
-									}
-								} catch (e) {
-									console.error('[TokiViewer] Failed to parse library metadata:', e);
-								}
-							}
-							fallbackRequest();
-						},
-						onerror: () => fallbackRequest()
-					});
-				} else {
-					fallbackRequest();
-				}
-
-				function fallbackRequest() {
-					const gistUrl = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
-					GM.xmlHttpRequest({
-						method: 'GET',
-						url: gistUrl,
-						onload: async (response) => {
-							if (response.status === 200 && response.responseText && response.responseText.trim().length > 100) {
-								const currentCached = await GM.getValue('vim_comic_viewer_mobile_cached_code');
-								if (response.responseText !== currentCached) {
-									await GM.setValue('vim_comic_viewer_mobile_cached_code', response.responseText);
-									console.log('[TokiViewer] Mobile library updated via fallback Gist.');
-								}
-							}
-						}
-					});
-				}
-			}
+			script = await GM.getValue('vim_comic_viewer_mobile_cached_code') || await GM.getResourceText(name);
+			updateLibraryBackground(url);
 		} else {
 			script = await GM.getResourceText(name);
 		}
