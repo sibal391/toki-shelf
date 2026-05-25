@@ -2964,9 +2964,13 @@ function useWebtoonEngine({ viewport, active }) {
 		};
 
 		let lastTime = performance.now();
+		let smoothedDt = 0.0166;
 		const update = (time) => {
-			const dt = Math.min((time - lastTime) / 1000, 0.1);
+			const rawDt = Math.min((time - lastTime) / 1000, 0.033);
 			lastTime = time;
+			
+			smoothedDt = smoothedDt * 0.9 + rawDt * 0.1;
+			const dt = smoothedDt;
 
 			let targetVelocity = 0;
 			if (keysPressedRef.current.has("next")) targetVelocity = 1200 * speed;
@@ -2981,7 +2985,7 @@ function useWebtoonEngine({ viewport, active }) {
 			}
 
 			if (Math.abs(velocityRef.current) > 0.1) {
-				viewport.scrollTop += velocityRef.current * dt;
+				viewport.scrollBy(0, velocityRef.current * dt);
 			}
 
 			rafIdRef.current = requestAnimationFrame(update);
