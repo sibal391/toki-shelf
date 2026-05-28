@@ -430,7 +430,7 @@
         return false;
     });
 
-    hookDocumentSetter('title', (val) => typeof val === 'string' && val.includes('접근 차단'));
+    hookDocumentSetter('title', (val) => typeof val === 'string' && (val.includes('접근 차단') || val.includes('광고 차단')));
 
     const originalIDBPut = typeof IDBObjectStore !== 'undefined' ? IDBObjectStore.prototype.put : null;
     if (originalIDBPut) {
@@ -449,14 +449,9 @@
     };
 
     const originalAppendChild = win.Node.prototype.appendChild;
-    let ntkSandbox = null;
     const discardBlockedNode = (node) => {
         restoreScroll();
-        if (!ntkSandbox) {
-            ntkSandbox = document.createElement('div');
-            // DOM 트리에 추가하지 않고 분리된(detached) 상태로 유지 (메모리 및 DOM 충돌 방지)
-        }
-        return originalAppendChild.call(ntkSandbox, node);
+        throw new Error('Blocked Modal by Sena');
     };
 
     win.Node.prototype.appendChild = function(node) {
