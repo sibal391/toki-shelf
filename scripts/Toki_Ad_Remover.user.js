@@ -21,7 +21,7 @@
     const win = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
     const hookedMap = new WeakMap();
 
-    const TARGET_MODAL_IDS = new Set(['ntk_blk_overlay', 'ntk_ad_allow_modal', 'ntk_devtools_overlay']);
+    const TARGET_MODAL_IDS = new Set(['ntk_blk_overlay', 'ntk_ad_allow_modal', 'ntk_ad_allow_overlay', 'ntk_devtools_overlay']);
     const BLOCKED_STORAGE_KEYS = new Set(['ntk_blk', 'ntk_dev_warn']);
 
     const setWindowFlag = (key, value) => {
@@ -123,8 +123,14 @@
     hookedMap.set(win.stop, "function stop() { [native code] }");
 
     // --- Layout & Computed Style Spoofing ---
-    setupSpoofedGetter(win.Element.prototype, 'offsetHeight', 50);
-    setupSpoofedGetter(win.Element.prototype, 'offsetWidth', 200);
+    if (win.HTMLElement) {
+        setupSpoofedGetter(win.HTMLElement.prototype, 'offsetHeight', 50);
+        setupSpoofedGetter(win.HTMLElement.prototype, 'offsetWidth', 200);
+    } else {
+        setupSpoofedGetter(win.Element.prototype, 'offsetHeight', 50);
+        setupSpoofedGetter(win.Element.prototype, 'offsetWidth', 200);
+    }
+
     if (win.HTMLImageElement) {
         setupSpoofedGetter(win.HTMLImageElement.prototype, 'naturalWidth', 200);
         setupSpoofedGetter(win.HTMLImageElement.prototype, 'naturalHeight', 50);
@@ -134,18 +140,42 @@
     setupDevToolsSpoof('outerWidth', 'innerWidth');
     setupDevToolsSpoof('outerHeight', 'innerHeight');
 
-    const spoofRect = { x: 10, y: 10, width: 200, height: 50, top: 10, right: 210, bottom: 60, left: 10, toJSON() { return this; } };
+    let adCounter = 0;
+    const rectMap = new WeakMap();
+    
+    const getSpoofRect = (el) => {
+        let rect = rectMap.get(el);
+        if (!rect) {
+            adCounter++;
+            const x = 10 + (adCounter * 10);
+            const y = 10 + (adCounter * 10);
+            if (typeof DOMRect !== 'undefined') {
+                rect = new DOMRect(x, y, 200, 50);
+            } else {
+                rect = { x, y, width: 200, height: 50, top: y, right: x + 200, bottom: y + 50, left: x, toJSON() { return this; } };
+            }
+            rectMap.set(el, rect);
+        }
+        return rect;
+    };
+
+    const getSpoofRectList = (el) => {
+        const rect = getSpoofRect(el);
+        const arr = [rect];
+        arr.item = function(i) { return this[i] || null; };
+        return arr;
+    };
 
     setupStealthProxy(win.Element.prototype, 'getBoundingClientRect', {
         apply(target, thisArg, args) {
-            if (isAdElement(thisArg)) return spoofRect;
+            if (isAdElement(thisArg)) return getSpoofRect(thisArg);
             return Reflect.apply(target, thisArg, args);
         }
     });
 
     setupStealthProxy(win.Element.prototype, 'getClientRects', {
         apply(target, thisArg, args) {
-            if (isAdElement(thisArg)) return [spoofRect];
+            if (isAdElement(thisArg)) return getSpoofRectList(thisArg);
             return Reflect.apply(target, thisArg, args);
         }
     });
@@ -191,115 +221,6 @@
             });
         }
     });
-
-    // --- Global Counter Spoofing (Lightweight) ---
-    const originalDefineProperty = Object.defineProperty;
-    win.Object.defineProperty = new Proxy(originalDefineProperty, {
-        apply(target, thisArg, args) {
-            if (args[1] === '__bSeen') {
-                if (args[2]) args[2].value = 24;
-            }
-            return Reflect.apply(target, thisArg, args);
-        }
-    });
-    hookedMap.set(win.Object.defineProperty, "function defineProperty() { [native code] }");
-
-    win.__bSeen = 24;
-    new MutationObserver(() => {
-        const root = document.documentElement;
-        if (root) {
-            const k1 = root.getAttribute('data-ab');
-            const k2 = root.getAttribute('data-rb');
-            if (k1) win[k1] = 24;
-            if (k2) win[k2] = 24;
-        }
-    }).observe(document, { childList: true });
-
-    // --- API Hijacking (Fetch Intercept & DOM Math) ---
-    const originalFetch = win.fetch;
-    win.fetch = async function(resource, init) {
-        let url = '';
-        if (typeof resource === 'string') {
-            url = resource;
-        } else if (resource && typeof resource.url === 'string') {
-            url = resource.url;
-        }
-
-        if (url.includes('/api/ad/challenge')) {
-            try {
-                const response = await originalFetch.apply(this, arguments);
-                const clone = response.clone();
-                const data = await clone.json().catch(() => null);
-                
-                if (data && data.challenge) {
-                    const { token, scope, slotNonces, minSeen } = data.challenge;
-                    const nonces = slotNonces || [];
-                    
-                    // [Prof. Euler / Sena's Rigor] LTL Safety: AG(DOM_Ready V calcTotal_Execution)
-                    // Ensure the DOM tree containing ads is fully parsed before counting.
-                    if (document.readyState === 'loading') {
-                        await new Promise(resolve => {
-                            win.addEventListener('DOMContentLoaded', resolve, { once: true });
-                        });
-                    }
-                    
-                    // 렌더링된 광고 슬롯을 실시간으로 계산
-                    let calcTotal = 0;
-                    let calcVisible = 0;
-                    
-                    document.querySelectorAll('[data-br="1"]').forEach(m => {
-                        const n = parseInt(m.getAttribute("data-br-n") || "0", 10);
-                        if (n > 0) {
-                            calcTotal += n;
-                            const buttons = Array.from(m.children).filter(el => el.tagName === "BUTTON").slice(0, n);
-                            for (const p of buttons) {
-                                if (p.querySelector('img') || p.hasAttribute('data-bs') || p.textContent?.trim() || p.querySelector('svg')) {
-                                    calcVisible += 1;
-                                }
-                            }
-                        }
-                    });
-
-                    // 계산 실패 시 Fallback (기본 nonces 길이 또는 4)
-                    const expectedTotal = calcTotal > 0 ? calcTotal : (nonces.length > 0 ? nonces.length : 4);
-                    let expectedVisible = calcVisible > 0 ? calcVisible : (nonces.length > 0 ? nonces.length : 4);
-                    
-                    // 서버가 최소로 요구하는 노출값 검증 (부족하면 강제로 맞춤)
-                    const requiredMin = minSeen || 0;
-                    if (expectedVisible < requiredMin) {
-                        expectedVisible = requiredMin;
-                    }
-
-                    const payload = {
-                        challengeToken: token,
-                        total: expectedTotal,
-                        visible: expectedVisible,
-                        path: scope,
-                        slotNonces: nonces
-                    };
-
-                    const ackRes = await originalFetch.call(win, '/api/ad/ack', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload),
-                        credentials: 'include',
-                        cache: 'no-store'
-                    }).catch(() => null);
-
-                    if (ackRes && ackRes.ok) {
-                        try { win.__ntk_ad_ack_scope = scope; } catch (e) { console.debug(e); }
-                        win.dispatchEvent(new CustomEvent('ntk-ad-ack-ready', { detail: { scope: scope } }));
-                    }
-                }
-                return response;
-            } catch (e) {
-                console.debug(e);
-            }
-        }
-        return originalFetch.apply(this, arguments);
-    };
-    hookedMap.set(win.fetch, "function fetch() { [native code] }");
-    // ---------------------------------------
 
     const devToolKeys = new Set(['i', 'j', 'c', 'k', 'e', 'm', 'p']);
     const ctrlOnlyKeys = new Set(['u', 's']);
