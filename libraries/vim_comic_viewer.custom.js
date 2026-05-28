@@ -7,7 +7,7 @@
 // @namespace      https://greasyfork.org/en/users/713014-nanikit
 // @exclude        *
 // @match          http://unused-field.space/
-// @author         nanikit
+// @author         nanikit & gemini
 // @license        MIT
 // @grant          GM.addValueChangeListener
 // @grant          GM.getValue
@@ -1025,7 +1025,20 @@ function toWindowScroll({ middle, lastMiddle, noSyncScroll, forFullscreen, scrol
 	const page = getScrollPage(middle, scrollElement);
 	const src = page?.querySelector("img[src], video[src]")?.src;
 	if (!src) return;
-	const original = findOriginElement(src, page);
+	let original = findOriginElement(src, page);
+	// Fallback: for sites where images load asynchronously (e.g. newtoki),
+	// DOM may contain placeholder <div> instead of <img> for pages not yet loaded.
+	// Use the N-th child of the image container by page index.
+	if (!original) {
+		const pageIndex = Math.floor(middle);
+		const vwImgsContainer = document.querySelector(".vw-imgs");
+		if (vwImgsContainer && pageIndex >= 0 && pageIndex < vwImgsContainer.children.length) {
+			const candidate = vwImgsContainer.children[pageIndex];
+			if (candidate && !page?.contains(candidate)) {
+				original = candidate;
+			}
+		}
+	}
 	if (!original) return;
 	const rect = original.getBoundingClientRect();
 	const ratio = middle - Math.floor(middle);
@@ -1444,10 +1457,12 @@ const setViewerOptionsAtom = (0, jotai.atom)(null, async (get, set, options) => 
 		const { source } = options;
 		const previousOptions = get(viewerOptionsAtom);
 		if (!(source && source !== previousOptions.source)) return;
-		set(viewerStatusAtom, (previous) => previous === "complete" ? "complete" : "loading");
+		set(viewerStatusAtom, "loading");
+		set(pageAtomsAtom, []);
 		set(viewerOptionsAtom, options);
 		await set(refreshMediaSourceAtom, { cause: "load" });
 		set(lastWindowToViewerMiddleAtom, "reset");
+		set(pageScrollMiddleAtom, 0);
 		set(viewerStatusAtom, "complete");
 	} catch (error) {
 		set(viewerStatusAtom, "error");
@@ -3320,4 +3335,4 @@ Object.defineProperty(exports, 'utils', {
   }
 });
 
-
+

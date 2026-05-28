@@ -7,7 +7,7 @@
 // @namespace      local.vim_comic_viewer
 // @exclude        *
 // @match          http://unused-field.space/
-// @author         Sena & User
+// @author         nanikit & gemini
 // @license        MIT
 // @grant          GM.addValueChangeListener
 // @grant          GM.getValue
@@ -1021,7 +1021,17 @@ function toWindowScroll({ middle, lastMiddle, noSyncScroll, forFullscreen, scrol
 	const page = getScrollPage(middle, scrollElement);
 	const src = page?.querySelector("img[src], video[src]")?.src;
 	if (!src) return;
-	const original = findOriginElement(src, page);
+	let original = findOriginElement(src, page);
+	if (!original) {
+		const pageIndex = Math.floor(middle);
+		const vwImgsContainer = document.querySelector(".vw-imgs");
+		if (vwImgsContainer && pageIndex >= 0 && pageIndex < vwImgsContainer.children.length) {
+			const candidate = vwImgsContainer.children[pageIndex];
+			if (candidate && !page?.contains(candidate)) {
+				original = candidate;
+			}
+		}
+	}
 	if (!original) {
 		if (forFullscreen && scrollElement) {
 			const children = getPagesFromScrollElement(scrollElement);
@@ -1505,7 +1515,9 @@ const setViewerOptionsAtom = (0, jotai.atom)(null, async (get, set, options) => 
 		const { source } = options;
 		const previousOptions = get(viewerOptionsAtom);
 		if (!(source && source !== previousOptions.source)) return;
-		set(viewerStatusAtom, (previous) => previous === "complete" ? "complete" : "loading");
+		set(viewerStatusAtom, "loading");
+		set(pageAtomsAtom, []);
+		set(pageScrollMiddleAtom, 0);
 		const wrappedOptions = {
 			...options,
 			onNextSeries: options.onNextSeries ? async () => {

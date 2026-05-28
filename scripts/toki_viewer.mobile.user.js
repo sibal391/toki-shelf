@@ -48,6 +48,8 @@
 define('main', (require, exports, module) => {
 	const vim_comic_viewer = require('vim_comic_viewer');
 	const initialPath = location.pathname;
+	let lastExtractedPath = location.pathname;
+	let lastExtractedUrls = [];
 
 	const MAX_RETRY_COUNT = 30;
 	const RETRY_INTERVAL_MS = 200;
@@ -89,12 +91,7 @@ define('main', (require, exports, module) => {
 	}
 
 	function navigateToEpisode(selector) {
-		const btn = document.querySelector(selector);
-		if (btn && btn.href) {
-			location.href = btn.href;
-		} else {
-			btn?.click?.();
-		}
+		document.querySelector(selector)?.click?.();
 	}
 
 	function getSeriesOptions() {
@@ -127,23 +124,6 @@ define('main', (require, exports, module) => {
 
 	let ntkViewer = null;
 	let activeLayoutObserver = null;
-
-	function setupClickInterceptor() {
-		window.addEventListener('click', (e) => {
-			const link = e.target.closest('a');
-			if (link && link.href && link.origin === location.origin) {
-				const href = link.getAttribute('href');
-				if (href && !href.startsWith('#') && !href.startsWith('javascript')) {
-					const isMangaRoute = /\/(manhwa|comic|webtoon|novel|bbs|end|manhwa-end)(\/|$)/.test(link.pathname);
-					if (isMangaRoute) {
-						e.preventDefault();
-						e.stopImmediatePropagation();
-						location.href = link.href;
-					}
-				}
-			}
-		}, true);
-	}
 
 	const restoreImmersive = async () => {
 		if (ntkViewer && !document.fullscreenElement) {
@@ -206,7 +186,19 @@ define('main', (require, exports, module) => {
 	}
 
 	async function hookNtk() {
-		setupClickInterceptor();
+		window.addEventListener("keydown", (event) => {
+			if (event.ctrlKey || event.shiftKey || event.altKey || vim_comic_viewer.utils.isTyping(event)) return;
+			
+			if (event.key === "ArrowLeft") {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				getSeriesOptions().onPreviousSeries();
+			} else if (event.key === "ArrowRight") {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				getSeriesOptions().onNextSeries();
+			}
+		}, { capture: true });
 
 		const wasImmersive = sessionStorage.getItem('vim_comic_viewer.was_immersive') === 'true';
 		if (wasImmersive) {
@@ -226,43 +218,51 @@ define('main', (require, exports, module) => {
 			setupViewerObserver();
 			if (ntkViewer) {
 				const wasImmersive = sessionStorage.getItem('vim_comic_viewer.was_immersive') === 'true';
-				try {
-					await ntkViewer.setImmersive(false);
-				} catch (e) {}
-				ntkViewer = null;
-				
 				if (wasImmersive) {
 					window.scrollTo({ top: 0, behavior: 'instant' });
 					
-					const restoreViewer = async () => {
-						ntkViewer = await createViewer();
-						try {
-							await ntkViewer.setImmersive(true);
-						} catch (e) {
-							window.addEventListener('touchstart', restoreImmersive, { capture: true, once: true });
-							window.addEventListener('click', restoreImmersive, { capture: true, once: true });
-						}
+					const updateViewer = async () => {
+						await ntkViewer.setOptions({
+							source: getSourceFunction(),
+							...getSeriesOptions()
+						});
 					};
 
 					if (document.querySelector('.vw-top-actions')) {
-						restoreViewer();
+						updateViewer();
 					} else {
 						const observer = new MutationObserver((_, obs) => {
 							if (document.querySelector('.vw-top-actions')) {
 								obs.disconnect();
-								restoreViewer();
+								updateViewer();
 							}
 						});
 						observer.observe(document.body, { childList: true, subtree: true });
 					}
+				} else {
+					try {
+						await ntkViewer.setImmersive(false);
+					} catch (e) {}
+					ntkViewer = null;
 				}
 			}
 		});
 	}
 
+	let cachedSourcePath = null;
+	let cachedSourceFunc = null;
+
+	function getSourceFunction() {
+		if (cachedSourcePath !== location.pathname) {
+			cachedSourcePath = location.pathname;
+			cachedSourceFunc = () => getNtkComicSource();
+		}
+		return cachedSourceFunc;
+	}
+
 	async function createViewer() {
-		const viewer = await (0, vim_comic_viewer.initialize)({
-			source: getNtkComicSource,
+		const viewer = await vim_comic_viewer.initialize({
+			source: getSourceFunction(),
 			...getSeriesOptions()
 		});
 		const isManga = location.pathname.includes('manhwa');
@@ -402,8 +402,43 @@ define('main', (require, exports, module) => {
 		return [];
 	}
 
+	function getReactImages() {
+		const el = document.querySelector(".vw-imgs") || document.querySelector(".vw-root") || document.querySelector(".vw-main") || document.querySelector(".c-ADXBy");
+		if (!el) return null;
+		const fiberKey = Object.keys(el).find(k => k.startsWith("__reactFiber$"));
+		if (!fiberKey) return null;
+		let node = el[fiberKey];
+		while (node) {
+			let state = node.memoizedState;
+			while (state) {
+				const val = state.memoizedState;
+				if (Array.isArray(val) && val.length > 0) {
+					const first = val[0];
+					if (first && typeof first === 'object' && 'page' in first && ('src' in first || 'width' in first)) {
+						const reactUrls = [];
+						for (const item of val) {
+							if (item.src) reactUrls.push(item.src);
+						}
+						if (reactUrls.length < val.length) {
+							return []; // API fetch not yet complete, still missing some src
+						}
+						return reactUrls;
+					}
+				}
+				state = state.next;
+			}
+			node = node.return;
+		}
+		return null;
+	}
+
 	function getNtkImageUrls() {
-		const urls = [];
+		let urls = [];
+
+		const reactUrls = getReactImages();
+		if (reactUrls) {
+			return reactUrls;
+		}
 
 		const nextFUrls = getUrlsFromNextF();
 		if (nextFUrls && nextFUrls.length > 0) {
@@ -418,6 +453,9 @@ define('main', (require, exports, module) => {
 		}
 
 		if (urls.length === 0) {
+			const placeholders = document.querySelectorAll(".vw-imgs [aria-hidden='true'], .c-ADXBy [aria-hidden='true']");
+			if (placeholders.length > 0) return []; // Still loading
+
 			const selectors = [
 				'.vw-imgs img', 'div.view-padding img', '.c-ADXBy img', '.c-cWVoJO img',
 				'.view-content img', 'div.view-body img', '.view-img img', 'main.vw-main img',
@@ -450,11 +488,23 @@ define('main', (require, exports, module) => {
 			}
 		}
 
-		return urls.filter(url => {
+		const finalUrls = urls.filter(url => {
 			if (!url) return false;
 			const lowerUrl = url.toLowerCase();
 			return !['toon_category', 'logo', 'banner', 'avatar', 'thumb', 'favicon', 'icon', 'ad_', 'widget', 'partner', 'google', 'analytics', 'popup', 'loading'].some(kw => lowerUrl.includes(kw));
 		});
+
+		if (location.pathname !== lastExtractedPath) {
+			if (finalUrls.length === lastExtractedUrls.length && finalUrls.every((u, i) => u === lastExtractedUrls[i])) {
+				return [];
+			}
+			lastExtractedPath = location.pathname;
+			lastExtractedUrls = finalUrls;
+		} else if (finalUrls.length > 0) {
+			lastExtractedUrls = finalUrls;
+		}
+
+		return finalUrls;
 	}
 
 	async function main() {
@@ -529,7 +579,19 @@ define('main', (require, exports, module) => {
 
 
 	function registerEpisodeNavigator() {
-		// Reserved for potential manual routing overrides
+		window.addEventListener("keydown", (event) => {
+			if (event.ctrlKey || event.shiftKey || event.altKey || vim_comic_viewer.utils.isTyping(event)) return;
+			
+			if (event.key === "ArrowLeft") {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				navigateToEpisode('#goPrevBtn');
+			} else if (event.key === "ArrowRight") {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				navigateToEpisode('#goNextBtn');
+			}
+		}, { capture: true });
 	}
 
 	function getGeneralImageUrls() {

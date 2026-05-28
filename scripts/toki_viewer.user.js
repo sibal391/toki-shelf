@@ -47,6 +47,9 @@
 
 define("main", (require, exports, module) => {
 	const vim_comic_viewer = require("vim_comic_viewer");
+	const initialPath = location.pathname;
+	let lastExtractedPath = location.pathname;
+	let lastExtractedUrls = [];
 
 	function createImage(src, props = {}) {
 		const image = new Image();
@@ -108,6 +111,20 @@ define("main", (require, exports, module) => {
 		let viewer = null;
 		let lastPath = "";
 
+		window.addEventListener("keydown", (event) => {
+			if (event.ctrlKey || event.shiftKey || event.altKey || vim_comic_viewer.utils.isTyping(event)) return;
+			
+			if (event.key === "ArrowLeft") {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				ntkOptions.onPreviousSeries();
+			} else if (event.key === "ArrowRight") {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				ntkOptions.onNextSeries();
+			}
+		}, { capture: true });
+
 		const restoreImmersive = async (event) => {
 			if (event && event.cancelable) {
 				event.preventDefault();
@@ -137,13 +154,16 @@ define("main", (require, exports, module) => {
 			} else {
 				restoreViewerElement(viewer);
 				await viewer.setOptions({
-					source: getNtkComicSource,
+					source: getSourceFunction(),
 					...ntkOptions
 				});
 				
 				setTimeout(() => {
 					const container = viewer.container?.querySelector("div[data-overlayscrollbars-viewport]");
-					if (container) container.focus();
+					if (container) {
+						container.scrollTo({ top: 0, behavior: "instant" });
+						container.focus();
+					}
 				}, 50);
 
 				const wasImmersiveBefore = isFullscreenBefore || viewer.viewerMode === "window" || viewer.viewerMode === "fullscreen";
@@ -174,9 +194,20 @@ define("main", (require, exports, module) => {
 		}
 	}
 
+	let cachedSourcePath = null;
+	let cachedSourceFunc = null;
+
+	function getSourceFunction() {
+		if (cachedSourcePath !== location.pathname) {
+			cachedSourcePath = location.pathname;
+			cachedSourceFunc = () => getNtkComicSource();
+		}
+		return cachedSourceFunc;
+	}
+
 	async function createNtkViewer() {
 		const viewer = await (0, vim_comic_viewer.initialize)({
-			source: getNtkComicSource,
+			source: getSourceFunction(),
 			...ntkOptions
 		});
 		const isManga = location.pathname.includes("manhwa");
@@ -198,39 +229,88 @@ define("main", (require, exports, module) => {
 		return [];
 	}
 
-	function extractNtkUrls() {
-		let nextUrls = [];
-
-		try {
-			for (const script of document.querySelectorAll("script")) {
-				const text = script.textContent;
-				if (!text) continue;
-				
-				const imagesBlockMatch = text.match(/(?:\\"|")images(?:\\"|"):\s*\[(.*?)\]/);
-				if (imagesBlockMatch && imagesBlockMatch[1]) {
-					const block = imagesBlockMatch[1];
-					const srcRegex = /(?:\\"|")src(?:\\"|"):\s*(?:\\"|")(https?:\/\/[^\\]+?)(?:\\"|")/g;
-					const urls = [];
-					let match;
-
-					while ((match = srcRegex.exec(block)) !== null) {
-						urls.push(match[1]);
-					}
-
-					if (urls.length > nextUrls.length) {
-						nextUrls = urls;
+	function getReactImages() {
+		const el = document.querySelector(".vw-imgs") || document.querySelector(".vw-root") || document.querySelector(".vw-main") || document.querySelector(".c-ADXBy");
+		if (!el) return null;
+		const fiberKey = Object.keys(el).find(k => k.startsWith("__reactFiber$"));
+		if (!fiberKey) return null;
+		let node = el[fiberKey];
+		while (node) {
+			let state = node.memoizedState;
+			while (state) {
+				const val = state.memoizedState;
+				if (Array.isArray(val) && val.length > 0) {
+					const first = val[0];
+					if (first && typeof first === 'object' && 'page' in first && ('src' in first || 'width' in first)) {
+						const reactUrls = [];
+						for (const item of val) {
+							if (item.src) reactUrls.push(item.src);
+						}
+						if (reactUrls.length < val.length) {
+							return []; // API fetch not yet complete, still missing some src
+						}
+						return reactUrls;
 					}
 				}
+				state = state.next;
 			}
-		} catch (error) {
-			console.warn("Failed to extract image URLs from state:", error);
+			node = node.return;
+		}
+		return null;
+	}
+
+	function extractNtkUrls() {
+		let urls = getReactImages();
+
+		if (!urls) {
+			let nextUrls = [];
+
+			if (location.pathname === initialPath) {
+				try {
+					for (const script of document.querySelectorAll("script")) {
+						const text = script.textContent;
+						if (!text) continue;
+						
+						const imagesBlockMatch = text.match(/(?:\\"|")images(?:\\"|"):\s*\[(.*?)\]/);
+						if (imagesBlockMatch && imagesBlockMatch[1]) {
+							const block = imagesBlockMatch[1];
+							const srcRegex = /(?:\\"|")src(?:\\"|"):\s*(?:\\"|")(https?:\/\/[^\\]+?)(?:\\"|")/g;
+							const extUrls = [];
+							let match;
+
+							while ((match = srcRegex.exec(block)) !== null) {
+								extUrls.push(match[1]);
+							}
+
+							if (extUrls.length > nextUrls.length) {
+								nextUrls = extUrls;
+							}
+						}
+					}
+				} catch (error) {
+					console.warn("Failed to extract image URLs from state:", error);
+				}
+			}
+
+			const placeholders = document.querySelectorAll(".vw-imgs [aria-hidden='true'], .c-ADXBy [aria-hidden='true']");
+			const domUrls = placeholders.length > 0 ? [] : [...document.querySelectorAll(".vw-imgs img, .c-ADXBy img")]
+				.map((element) => element.dataset.src || element.src)
+				.filter(Boolean);
+
+			urls = nextUrls.length > domUrls.length ? nextUrls : domUrls;
 		}
 
-		const domUrls = [...document.querySelectorAll(".vw-imgs img")]
-			.map((element) => element.dataset.src || element.src)
-			.filter(Boolean);
+		if (location.pathname !== lastExtractedPath) {
+			if (urls.length === lastExtractedUrls.length && urls.every((u, i) => u === lastExtractedUrls[i])) {
+				return [];
+			}
+			lastExtractedPath = location.pathname;
+			lastExtractedUrls = urls;
+		} else if (urls.length > 0) {
+			lastExtractedUrls = urls;
+		}
 
-		return nextUrls.length > domUrls.length ? nextUrls : domUrls;
+		return urls;
 	}
 
 	async function main() {
@@ -301,8 +381,18 @@ define("main", (require, exports, module) => {
 				case "m":
 					document.querySelector(".view-good")?.scrollIntoView({ block: "center" });
 					break;
+				case "ArrowLeft":
+					event.preventDefault();
+					event.stopImmediatePropagation();
+					document.getElementById("goPrevBtn")?.click?.();
+					break;
+				case "ArrowRight":
+					event.preventDefault();
+					event.stopImmediatePropagation();
+					document.getElementById("goNextBtn")?.click?.();
+					break;
 			}
-		});
+		}, { capture: true });
 	}
 
 	function extractTokiUrls() {
