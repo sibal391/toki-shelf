@@ -2,7 +2,7 @@
 // @name           Toki Ad Remover
 // @name:ko        토끼 광고 제거기
 // @name:en        Toki Ad Remover
-// @version        260527221500
+// @version        260528160828
 // @description    Bypass aggressive anti-adblock solutions with lightweight DOM counting and payload spoofing. (AdGuard incompatible)
 // @description:ko 서버가 요구하는 검증 페이로드를 직접 제출하여 가장 가볍게 안티 애드블록을 우회합니다. (애드가드 미사용 권장)
 // @description:en Bypass aggressive anti-adblock solutions with lightweight DOM counting and payload spoofing. (AdGuard incompatible)
@@ -117,6 +117,59 @@
             set() { return true; },
             configurable: false
         });
+        
+        Object.defineProperty(win, '__ntkDevtoolsTripped', {
+            get() { return false; },
+            set(val) {},
+            configurable: true
+        });
+
+        const dummyDD = function() { return { success: false, reason: 'blocked' }; };
+        dummyDD.isRunning = true;
+        dummyDD.isSuspend = true;
+        dummyDD.isDevToolOpened = () => false;
+        Object.defineProperty(win, 'DisableDevtool', {
+            get: () => dummyDD,
+            set: () => {},
+            configurable: true
+        });
+    } catch (e) { console.debug(e); }
+
+    try {
+        const originalConsoleWarn = win.console.warn;
+        win.console.warn = function(...args) {
+            if (args.length > 0 && typeof args[0] === 'string' && args[0].includes("You don't have permission to use DEVTOOL!")) {
+                throw new Error("DevTools detection neutralized by Sena");
+            }
+            return originalConsoleWarn.apply(this, args);
+        };
+        hookedMap.set(win.console.warn, "function warn() { [native code] }");
+
+        const hrefDesc = Object.getOwnPropertyDescriptor(win.Location.prototype, 'href');
+        if (hrefDesc && hrefDesc.set) {
+            const originalHrefSet = hrefDesc.set;
+            Object.defineProperty(win.Location.prototype, 'href', {
+                set(url) {
+                    if (typeof url === 'string' && (url.includes('theajack.github.io') || url.includes('google.com'))) {
+                        return;
+                    }
+                    return originalHrefSet.call(this, url);
+                },
+                get: hrefDesc.get,
+                configurable: true
+            });
+        }
+        
+        const originalReplace = win.Location.prototype.replace;
+        if (originalReplace) {
+            win.Location.prototype.replace = function(url) {
+                if (typeof url === 'string' && (url.includes('theajack.github.io') || url.includes('google.com'))) {
+                    return;
+                }
+                return originalReplace.apply(this, arguments);
+            };
+            hookedMap.set(win.Location.prototype.replace, "function replace() { [native code] }");
+        }
     } catch (e) { console.debug(e); }
 
     win.stop = function() {};
@@ -302,7 +355,13 @@
                 } else if (typeof args[0] === 'function') {
                     try {
                         const fnStr = originalToString.call(args[0]);
-                        if (fnStr.includes('debugger')) args[0] = function() {};
+                        if (fnStr.includes('debugger')) {
+                            args[0] = function() {};
+                        } else if (fnStr.includes('isSuspend') && fnStr.includes('ondevtoolclose')) {
+                            args[0] = function() {};
+                        } else if (fnStr.includes('auto:formatters') || (fnStr.includes('console.log({})') && fnStr.includes('console.clear()'))) {
+                            args[0] = function() {};
+                        }
                     } catch (e) { /* ignore */ }
                 }
             }
@@ -372,7 +431,9 @@
     const originalAppendChild = win.Node.prototype.appendChild;
     const discardBlockedNode = (node) => {
         restoreScroll();
-        throw new Error('Blocked Modal by Sena');
+        const dummyFragment = document.createDocumentFragment();
+        dummyFragment.appendChild(node);
+        return node;
     };
 
     win.Node.prototype.appendChild = function(node) {
