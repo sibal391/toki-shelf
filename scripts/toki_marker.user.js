@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260528175425
+// @version        2600528185317
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -1655,7 +1655,7 @@
 
                 fetch(`/${category}/${workId}`).then(res => res.text()).then(text => {
                     const doc = new DOMParser().parseFromString(text, 'text/html');
-                    const epList = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a'));
+                    const epList = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a')).filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
                     
                     const currentPath = location.pathname;
                     let lastIdx = epList.findIndex(el => {
@@ -1934,11 +1934,14 @@
                 const genreEls = document.querySelectorAll('.hero-v2-tags .hero-v2-tag, .nd-tags .nd-tag, .nd-genres .nd-genre');
                 const genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
 
-                const latestEpEl = document.querySelector('.ep-list-v2 .ep-row-v2-title strong, .nd-ep-list .nd-ep-row strong, .ep-row-v2-link strong, .novel-eps li a .ne-title, .novel-eps li a .ne-num');
+                const epItems = Array.from(document.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a')).filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
+                const freeEpItem = epItems.length > 0 ? epItems[0] : null;
+                const getEpNode = (el) => el.querySelector('.ne-title, .ep-row-v2-title strong, .nd-ep-row strong, .ep-row-v2-link strong, .ne-num') || el;
+                
+                const latestEpEl = freeEpItem ? getEpNode(freeEpItem) : null;
                 const latestEp = latestEpEl ? extractShortEp(latestEpEl.textContent) : '';
-                const latestEpLinkEl = document.querySelector('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a');
-                const latestEpLink = latestEpLinkEl ? latestEpLinkEl.getAttribute('href') : '';
-                const latestDateEl = document.querySelector('.ep-list-v2 .ep-row-v2-date, .nd-ep-list .nd-ep-row-date, .ep-row-v2-date, .novel-eps .ne-date');
+                const latestEpLink = freeEpItem ? freeEpItem.getAttribute('href') : '';
+                const latestDateEl = freeEpItem ? freeEpItem.querySelector('.ep-row-v2-date, .nd-ep-row-date, .ne-date') : null;
                 const latestDate = latestDateEl ? latestDateEl.innerText.trim() : '';
                 const firstEpBtn = document.querySelector('.cta-ghost, .nd-first-ep, .nd-actions .btn--primary');
                 const firstEpLink = firstEpBtn ? firstEpBtn.getAttribute('href') : '';
@@ -2065,8 +2068,7 @@
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(text, 'text/html');
 
-                const epList = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a'));
-                const latestDateEl = doc.querySelector('.ep-list-v2 .ep-row-v2-date, .novel-eps .ne-date');
+                const epList = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a')).filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
                 const genreEls = doc.querySelectorAll('.hero-v2-tags .hero-v2-tag');
 
                 m.status = parseStatus(doc);
@@ -2088,6 +2090,7 @@
                     const epNode = getEpNode(epList[0]);
                     const fetchedLatestEp = epNode ? extractShortEp(epNode.textContent) : '';
                     const fetchedLatestLink = epList[0].getAttribute('href');
+                    const latestDateEl = epList[0].querySelector('.ep-row-v2-date, .ne-date');
                     const fetchedDate = latestDateEl ? latestDateEl.innerText.trim() : m.latestDate;
 
                     const exactTime = parseExactUpdatedAt(text);
