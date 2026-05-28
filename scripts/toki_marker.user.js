@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260524022100
+// @version        260528175425
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -68,9 +68,9 @@
 
         formatDateTime: (ts) => {
             if (!ts) return "";
-            const d = new Date(ts);
+            const d = new Date(ts + 9 * 60 * 60 * 1000);
             const pad = n => n.toString().padStart(2, '0');
-            return `${String(d.getFullYear()).slice(2)}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            return `${String(d.getUTCFullYear()).slice(2)}.${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
         },
 
         getCategoryFromUrl: (url) => {
@@ -1398,7 +1398,7 @@
     function parseExactUpdatedAt(htmlText) {
         try {
             const Q = '[\\\\"]+';
-            const reAvail = new RegExp('availableAt' + Q + ':' + Q + '(\\d{4}-[^"\\\\]+?)' + Q);
+            const reAvail = new RegExp('availableAt' + Q + ':' + Q + '([^"\\\\]+?)' + Q);
             const rePub = new RegExp('publishedAt' + Q + ':' + Q + '([^"\\\\]+?)' + Q);
             const reCrt = new RegExp('createdAt' + Q + ':' + Q + '([^"\\\\]+?)' + Q);
 
@@ -1406,22 +1406,33 @@
             const pubMatch = htmlText.match(rePub);
             const crtMatch = htmlText.match(reCrt);
 
-            let bestDate = null;
-            if (availMatch) {
-                bestDate = new Date(availMatch[1]);
-                if (bestDate.getUTCHours() === 0 && bestDate.getUTCMinutes() === 0 && crtMatch) {
-                    const crtDate = new Date(crtMatch[1]);
-                    bestDate.setUTCHours(crtDate.getUTCHours(), crtDate.getUTCMinutes(), 0, 0);
+            const getEpoch = (str) => {
+                if (!str) return null;
+                return new Date(str.replace(' ', 'T')).getTime();
+            };
+
+            const availEpoch = getEpoch(availMatch?.[1]);
+            const pubEpoch = getEpoch(pubMatch?.[1]);
+            const crtEpoch = getEpoch(crtMatch?.[1]);
+
+            if (availEpoch) {
+                let bestEpoch = availEpoch;
+                const kstDate = new Date(bestEpoch + 9 * 60 * 60 * 1000);
+
+                if (kstDate.getUTCHours() === 0 && kstDate.getUTCMinutes() === 0 && crtEpoch) {
+                    const crtKst = new Date(crtEpoch + 9 * 60 * 60 * 1000);
+                    kstDate.setUTCHours(crtKst.getUTCHours(), crtKst.getUTCMinutes(), 0, 0);
+                    bestEpoch = kstDate.getTime() - 9 * 60 * 60 * 1000;
                 }
-                return bestDate.getTime();
+                return bestEpoch;
             }
-            if (pubMatch && crtMatch) {
-                const pubDate = new Date(pubMatch[1]);
-                const crtDate = new Date(crtMatch[1]);
-                pubDate.setUTCHours(crtDate.getUTCHours(), crtDate.getUTCMinutes(), 0, 0);
-                return pubDate.getTime();
+            if (pubEpoch && crtEpoch) {
+                const pubKst = new Date(pubEpoch + 9 * 60 * 60 * 1000);
+                const crtKst = new Date(crtEpoch + 9 * 60 * 60 * 1000);
+                pubKst.setUTCHours(crtKst.getUTCHours(), crtKst.getUTCMinutes(), 0, 0);
+                return pubKst.getTime() - 9 * 60 * 60 * 1000;
             }
-            if (crtMatch) return new Date(crtMatch[1]).getTime();
+            if (crtEpoch) return crtEpoch;
         } catch (e) {}
         return null;
     }
@@ -1445,15 +1456,20 @@
 
         const parts = dateStr.split(/[\.\-]/);
         if (parts.length >= 2) {
-            const d = new Date();
+            let year, month, day;
             if (parts.length === 3) {
-                let year = parseInt(parts[0]);
+                year = parseInt(parts[0]);
                 if (year < 100) year += 2000;
-                d.setFullYear(year, parseInt(parts[1]) - 1, parseInt(parts[2]));
+                month = parseInt(parts[1]) - 1;
+                day = parseInt(parts[2]);
             } else {
-                d.setMonth(parseInt(parts[0]) - 1, parseInt(parts[1]));
+                const d = new Date(now + 9 * 60 * 60 * 1000);
+                year = d.getUTCFullYear();
+                month = parseInt(parts[0]) - 1;
+                day = parseInt(parts[1]);
             }
-            return d.getTime();
+            const dUtc = new Date(Date.UTC(year, month, day, 0, 0, 0));
+            return dUtc.getTime() - 9 * 60 * 60 * 1000;
         }
         return now;
     }
@@ -1465,21 +1481,27 @@
     function extractShortEp(text) {
         if (!text) return "";
         
+        const prefixMatch = text.match(/(외전|특별편|단편|번외|시즌\s*\d+)(?:\s*(?:제\s*)?(\d+(?:[\.\-]\d+)?)\s*(화|권)?)?/);
+        const standardMatch = text.match(/(?:제\s*)?(\d+(?:[\.\-]\d+)?)\s*(화|권)/);
         const specialMatch = text.match(/(프롤로그|에필로그|후기|최종화|마지막화)/);
-        if (specialMatch) return specialMatch[1];
 
-        const prefixMatch = text.match(/(외전|특별편|단편|번외|시즌\s*\d+)(?:\s*(\d+(?:[\.\-]\d+)?)\s*(화|권)?)?/);
-        if (prefixMatch) {
+        if (prefixMatch && prefixMatch[2]) {
             const prefix = prefixMatch[1].replace(/\s+/g, '');
-            if (prefixMatch[2]) {
-                const unit = prefixMatch[3] || '화';
-                return prefix + ' ' + prefixMatch[2] + unit;
-            }
-            return prefix;
+            const unit = prefixMatch[3] || '화';
+            return prefix + ' ' + prefixMatch[2] + unit;
         }
 
-        const match = text.match(/(\d+(?:[\.\-]\d+)?)\s*(화|권)/);
-        if (match) return match[1] + match[2];
+        if (standardMatch) {
+            return standardMatch[1] + standardMatch[2];
+        }
+
+        if (prefixMatch) {
+            return prefixMatch[1].replace(/\s+/g, '');
+        }
+
+        if (specialMatch) {
+            return specialMatch[1];
+        }
 
         const lastWord = text.trim().split(' ').pop();
         if (/^\d+(?:[\.\-]\d+)?$/.test(lastWord)) return lastWord + '화';
@@ -2079,8 +2101,11 @@
                         m.latestDate = fetchedDate;
                         if (exactTime !== null) m.exactUpdatedAt = exactTime;
                         m.parsedUpdatedAt = newParsedDate;
-                        m.latestUpdatedAt = Date.now();
-                        if (isNewEp) updateCount++;
+                        
+                        if (isNewEp) {
+                            m.latestUpdatedAt = Date.now();
+                            updateCount++;
+                        }
                     }
 
                     if (m.lastReadEpLink || m.lastReadEp) {
@@ -2369,21 +2394,22 @@
 
             list.forEach(m => {
                 m.category = cat;
-                const lastInteraction = m.lastReadAt || m.addedAt || 0;
+                const lastInteraction = Math.max(m.lastReadAt || 0, m.addedAt || 0);
                 const updateTime = m.exactUpdatedAt || m.parsedUpdatedAt || m.latestUpdatedAt || m.addedAt || 0;
                 const isRead = !!m.lastReadEp;
 
-                if (isRead) {
-                    m.hasNewUp = updateTime > lastInteraction && m.latestEp !== m.lastReadEp;
-                } else {
-                    const hasSeenUpdate = lastFavViewAt > updateTime;
-                    const isOneDayOld = (Date.now() - updateTime) >= ONE_DAY;
-                    if (updateTime > lastInteraction) {
-                        m.hasNewUp = !(hasSeenUpdate && isOneDayOld);
+                if (updateTime > lastInteraction) {
+                    if (isRead) {
+                        m.hasNewUp = m.latestEp !== m.lastReadEp;
                     } else {
-                        m.hasNewUp = false;
+                        const hasSeenUpdate = lastFavViewAt > updateTime;
+                        const isOneDayOld = (Date.now() - updateTime) >= ONE_DAY;
+                        m.hasNewUp = !(hasSeenUpdate && isOneDayOld);
                     }
+                } else {
+                    m.hasNewUp = false;
                 }
+
                 m.isClr = m.latestEp && m.latestEp === m.lastReadEp && !m.hasNewUp;
 
                 if (m.hasNewUp) {
