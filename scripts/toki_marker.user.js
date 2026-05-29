@@ -10,7 +10,6 @@
 // @license        MIT
 // @include        *://sbxh*.com/*
 // @include        *://*.sbxh*.com/*
-// @icon           https://www.google.com/s2/favicons?sz=64&domain=newtoki.com
 // @grant          GM_xmlhttpRequest
 // @downloadURL    https://update.greasyfork.org/scripts/578316/TokiMarker.user.js
 // @updateURL      https://update.greasyfork.org/scripts/578316/TokiMarker.meta.js

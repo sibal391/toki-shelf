@@ -108,32 +108,112 @@
         document.documentElement?.appendChild(style) || document.head?.appendChild(style);
     }
 
+        const applyWindowSpoof = () => {
+        const html = document.documentElement;
+        if (!html) return;
+
+        const ab = html.getAttribute('data-ab');
+        const rb = html.getAttribute('data-rb');
+        const keys = [ab, rb, '__bSeen'].filter(Boolean);
+
+        keys.forEach(key => {
+            try {
+                if (win[key] !== 24) {
+                    Object.defineProperty(win, key, {
+                        get() { return 24; },
+                        set(val) { /* Ignore updates to maintain spoofed value */ },
+                        configurable: true
+                    });
+                }
+            } catch (error) {
+                console.error(`[Toki_Ad_Remover] Failed to spoof global property: ${key}`, error);
+            }
+        });
+    };
+
+    const attrObserver = new MutationObserver(() => {
+        applyWindowSpoof();
+    });
+
+    if (document.documentElement) {
+        attrObserver.observe(document.documentElement, { attributes: true });
+        applyWindowSpoof();
+    } else {
+        const docObserver = new MutationObserver(() => {
+            if (document.documentElement) {
+                attrObserver.observe(document.documentElement, { attributes: true });
+                applyWindowSpoof();
+                docObserver.disconnect();
+            }
+        });
+        docObserver.observe(document, { childList: true, subtree: true });
+    }
+
+    const checkAndRemoveBlockModal = (node) => {
+        if (!node || node.nodeType !== 1) return;
+
+        const text = node.textContent || '';
+        const hasBlockSignatures = text.includes('ntk01@proton.me') || 
+                                   text.includes('광고 차단이 감지되었습니다') || 
+                                   text.includes('우회 스크립트가 감지');
+
+        if (hasBlockSignatures) {
+            console.warn('[Toki_Ad_Remover] Block modal detected. Initiating removal process.');
+            let modal = node;
+            
+            // Traverse up to find the root modal container just below body or documentElement
+            while (modal.parentElement && modal.parentElement !== document.body && modal.parentElement !== document.documentElement) {
+                modal = modal.parentElement;
+            }
+
+            try {
+                if (modal && modal.remove) {
+                    modal.remove();
+                }
+                if (typeof restoreScroll === 'function') {
+                    restoreScroll();
+                }
+            } catch (error) {
+                console.error('[Toki_Ad_Remover] Exception occurred while removing block modal.', error);
+            }
+        }
+    };
+
+    const modalObserver = new MutationObserver((mutations) => {
+        mutations.forEach((mutation) => {
+            mutation.addedNodes.forEach((node) => {
+                if (node.nodeType === 1) {
+                    checkAndRemoveBlockModal(node);
+                }
+            });
+            if (mutation.type === 'characterData' || mutation.type === 'childList') {
+                checkAndRemoveBlockModal(mutation.target);
+            }
+        });
+    });
+
+    if (document.documentElement) {
+        modalObserver.observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+            characterData: true
+        });
+    } else {
+        const initObserver = new MutationObserver(() => {
+            if (document.documentElement) {
+                modalObserver.observe(document.documentElement, {
+                    childList: true,
+                    subtree: true,
+                    characterData: true
+                });
+                initObserver.disconnect();
+            }
+        });
+        initObserver.observe(document, { childList: true, subtree: true });
+    }
+
     setWindowFlag('__ntk_ib_ok', 1);
     setWindowFlag('__ntk_ib_loaded', 1);
-
-    try {
-        Object.defineProperty(win, 'devtoolsFormatters', {
-            get() { return undefined; },
-            set() { return true; },
-            configurable: false
-        });
-        
-        Object.defineProperty(win, '__ntkDevtoolsTripped', {
-            get() { return false; },
-            set(val) {},
-            configurable: true
-        });
-
-        const dummyDD = function() { return { success: false, reason: 'blocked' }; };
-        dummyDD.isRunning = true;
-        dummyDD.isSuspend = true;
-        dummyDD.isDevToolOpened = () => false;
-        Object.defineProperty(win, 'DisableDevtool', {
-            get: () => dummyDD,
-            set: () => {},
-            configurable: true
-        });
-    } catch (e) { console.debug(e); }
 
     try {
         const originalConsoleWarn = win.console.warn;
@@ -378,6 +458,47 @@
             return Reflect.apply(target, thisArg, args);
         }
     });
+
+    // --- Network Telemetry & Block Check Spoofing ---
+    const originalSendBeacon = win.navigator.sendBeacon;
+    if (originalSendBeacon) {
+        win.navigator.sendBeacon = function(url, data) {
+            if (typeof url === 'string' && url.includes('/api/dev-block')) {
+                console.warn('[Toki_Ad_Remover] Blocked outgoing telemetry beacon:', url);
+                return true; // Fake success to prevent retries
+            }
+            return originalSendBeacon.apply(this, arguments);
+        };
+        hookedMap.set(win.navigator.sendBeacon, "function sendBeacon() { [native code] }");
+    }
+
+    const originalFetch = win.fetch;
+    if (originalFetch) {
+        win.fetch = async function(...args) {
+            const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+            
+            // 1. 서버로 보내는 탐지 신고 요청 차단 (Drop)
+            if (url.includes('/api/dev-block')) {
+                console.warn('[Toki_Ad_Remover] Blocked outgoing telemetry fetch:', url);
+                return new Response(JSON.stringify({ success: true }), { 
+                    status: 200, 
+                    headers: { 'Content-Type': 'application/json' } 
+                });
+            }
+            
+            // 2. 서버의 차단 여부 확인 요청을 항상 '차단 안 됨'으로 위조 (Spoof)
+            if (url.includes('/api/me/block-check')) {
+                console.warn('[Toki_Ad_Remover] Spoofing block-check response to false:', url);
+                return new Response(JSON.stringify({ blocked: false }), { 
+                    status: 200, 
+                    headers: { 'Content-Type': 'application/json' } 
+                });
+            }
+            
+            return originalFetch.apply(this, args);
+        };
+        hookedMap.set(win.fetch, "function fetch() { [native code] }");
+    }
 
     // --- 차단된 스토리지 / 쿠키 방어막 ---
     const originalSetItem = Storage.prototype.setItem;
