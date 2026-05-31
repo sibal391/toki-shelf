@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name           Toki DevTools Unlocker
-// @name:ko        토끼 개발자도구 잠금해제 (완벽)
+// @name:ko        토끼 개발자도구 잠금해제
 // @name:en        Toki DevTools Unlocker
 // @version        260530014300
 // @description    Neutralize devtools detection, keyboard shortcut blocking, context menu blocking, and redirect traps on newtoki sites.
 // @description:ko 뉴토끼 사이트의 개발자도구 탐지, 단축키 차단, 우클릭 차단, 리디렉션 트랩을 무력화합니다.
 // @description:en Neutralize devtools detection, keyboard shortcut blocking, context menu blocking, and redirect traps on newtoki sites.
-// @author         sena
+// @author         gemini
 // @include        *://sbxh*.com/*
 // @include        *://*.sbxh*.com/*
 // @run-at         document-start

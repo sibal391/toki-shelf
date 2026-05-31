@@ -2,6 +2,7 @@
 /.agents
 /.vscode
 /html
+/resource
 
 # 파일
 *.bak

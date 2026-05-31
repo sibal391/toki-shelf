@@ -2,11 +2,11 @@
 // @name           Toki Ad Remover
 // @name:ko        토끼 광고 제거기
 // @name:en        Toki Ad Remover
-// @version        260528160828
+// @version        260530193510
 // @description    Bypass aggressive anti-adblock solutions with lightweight DOM counting and payload spoofing. (AdGuard incompatible)
 // @description:ko 서버가 요구하는 검증 페이로드를 직접 제출하여 가장 가볍게 안티 애드블록을 우회합니다. (애드가드 미사용 권장)
 // @description:en Bypass aggressive anti-adblock solutions with lightweight DOM counting and payload spoofing. (AdGuard incompatible)
-// @author         gemini
+// @author         sena
 // @include        *://sbxh*.com/*
 // @include        *://*.sbxh*.com/*
 // @run-at         document-start
@@ -21,8 +21,20 @@
     const win = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
     const hookedMap = new WeakMap();
 
+    // toString 은닉을 위한 Proxy 훅을 최선두에 배치하여 감지 우회
+    const originalToString = Function.prototype.toString;
+    Function.prototype.toString = new Proxy(originalToString, {
+        apply(target, thisArg, args) {
+            if (hookedMap.has(thisArg)) {
+                return hookedMap.get(thisArg);
+            }
+            return Reflect.apply(target, thisArg, args);
+        }
+    });
+    hookedMap.set(Function.prototype.toString, "function toString() { [native code] }");
+
     const TARGET_MODAL_IDS = new Set(['ntk_blk_overlay', 'ntk_ad_allow_modal', 'ntk_ad_allow_overlay', 'ntk_devtools_overlay']);
-    const BLOCKED_STORAGE_KEYS = new Set(['ntk_blk', 'ntk_dev_warn']);
+    const BLOCKED_STORAGE_KEYS = new Set(['ntk_blk', 'ntk_dev_warn', 'ntk_dev_warn_reset_v2', '__ntk_ev_id', 'ntk_fp']);
 
     const setWindowFlag = (key, value) => {
         try { Object.defineProperty(win, key, { value, writable: true, configurable: true }); } catch (e) { console.debug(e); }
@@ -153,14 +165,14 @@
         if (!node || node.nodeType !== 1) return;
 
         const text = node.textContent || '';
-        const hasBlockSignatures = text.includes('ntk01@proton.me') || 
-                                   text.includes('광고 차단이 감지되었습니다') || 
+        const hasBlockSignatures = text.includes('ntk01@proton.me') ||
+                                   text.includes('광고 차단이 감지되었습니다') ||
                                    text.includes('우회 스크립트가 감지');
 
         if (hasBlockSignatures) {
             console.warn('[Toki_Ad_Remover] Block modal detected. Initiating removal process.');
             let modal = node;
-            
+
             // Traverse up to find the root modal container just below body or documentElement
             while (modal.parentElement && modal.parentElement !== document.body && modal.parentElement !== document.documentElement) {
                 modal = modal.parentElement;
@@ -216,6 +228,14 @@
     setWindowFlag('__ntk_ib_loaded', 1);
 
     try {
+        Object.defineProperty(win, '__ntk_ai_tampered', {
+            get() { return 0; },
+            set(val) { /* Ignore */ },
+            configurable: true
+        });
+    } catch (e) { console.debug(e); }
+
+    try {
         const originalConsoleWarn = win.console.warn;
         win.console.warn = function(...args) {
             if (args.length > 0 && typeof args[0] === 'string' && args[0].includes("You don't have permission to use DEVTOOL!")) {
@@ -239,7 +259,7 @@
                 configurable: true
             });
         }
-        
+
         const originalReplace = win.Location.prototype.replace;
         if (originalReplace) {
             win.Location.prototype.replace = function(url) {
@@ -267,7 +287,29 @@
     if (win.HTMLImageElement) {
         setupSpoofedGetter(win.HTMLImageElement.prototype, 'naturalWidth', 200);
         setupSpoofedGetter(win.HTMLImageElement.prototype, 'naturalHeight', 50);
-        setupSpoofedGetter(win.HTMLImageElement.prototype, 'complete', true);
+
+        const completeDesc = Object.getOwnPropertyDescriptor(win.HTMLImageElement.prototype, 'complete');
+        if (completeDesc && completeDesc.get) {
+            const proxyCompleteGet = new Proxy(completeDesc.get, {
+                apply(target, thisArg, args) {
+                    if (isAdElement(thisArg)) {
+                        // 텔레메트리 비콘(/api/m/i) 요청은 네트워크 응답을 진짜로 기다리도록 원본 반환
+                        if (typeof thisArg.src === 'string' && thisArg.src.includes('/api/m/i')) {
+                            return Reflect.apply(target, thisArg, args);
+                        }
+                        // 그 외 단순 렌더링용 광고 이미지는 즉시 완료된 것으로 속여 렌더링 스킵 유도
+                        return true;
+                    }
+                    return Reflect.apply(target, thisArg, args);
+                }
+            });
+            hookedMap.set(proxyCompleteGet, "function get complete() { [native code] }");
+            Object.defineProperty(win.HTMLImageElement.prototype, 'complete', {
+                get: proxyCompleteGet,
+                configurable: true,
+                enumerable: completeDesc.enumerable
+            });
+        }
     }
 
     setupDevToolsSpoof('outerWidth', 'innerWidth');
@@ -275,13 +317,13 @@
 
     let adCounter = 0;
     const rectMap = new WeakMap();
-    
+
     const getSpoofRect = (el) => {
         let rect = rectMap.get(el);
         if (!rect) {
             adCounter++;
-            const x = 10 + (adCounter * 10);
-            const y = 10 + (adCounter * 10);
+            const x = 10 + (adCounter * 20);
+            const y = 10 + (adCounter * 20);
             if (typeof DOMRect !== 'undefined') {
                 rect = new DOMRect(x, y, 200, 50);
             } else {
@@ -312,6 +354,74 @@
             return Reflect.apply(target, thisArg, args);
         }
     });
+
+    const origCheckVisibility = win.Element.prototype.checkVisibility;
+    if (origCheckVisibility) {
+        setupStealthProxy(win.Element.prototype, 'checkVisibility', {
+            apply(target, thisArg, args) {
+                if (isAdElement(thisArg)) return true;
+                return Reflect.apply(target, thisArg, args);
+            }
+        });
+    }
+
+    const OriginalIO = win.IntersectionObserver;
+    if (OriginalIO) {
+        win.IntersectionObserver = new Proxy(OriginalIO, {
+            construct(target, args) {
+                const callback = args[0];
+                const newCallback = function(entries, observer) {
+                    entries.forEach(entry => {
+                        if (isAdElement(entry.target)) {
+                            Object.defineProperty(entry, 'isIntersecting', { value: true, configurable: true });
+                            Object.defineProperty(entry, 'intersectionRatio', { value: 1, configurable: true });
+                            Object.defineProperty(entry, 'intersectionRect', { value: entry.boundingClientRect, configurable: true });
+                            Object.defineProperty(entry, 'isVisible', { value: true, configurable: true });
+                        }
+                    });
+                    return Reflect.apply(callback, this, [entries, observer]);
+                };
+                args[0] = newCallback;
+                return Reflect.construct(target, args);
+            }
+        });
+        hookedMap.set(win.IntersectionObserver, "function IntersectionObserver() { [native code] }");
+    }
+
+    const origElementFromPoint = Document.prototype.elementFromPoint;
+    if (origElementFromPoint) {
+        Document.prototype.elementFromPoint = function(x, y) {
+            const ads = document.querySelectorAll('[data-br="1"], [data-brs="header"], [data-bs="1"], [data-bp="1"]');
+            for (let i = 0; i < ads.length; i++) {
+                const ad = ads[i];
+                const rect = getSpoofRect(ad);
+                if (x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height) {
+                    return ad;
+                }
+            }
+            return origElementFromPoint.call(this, x, y);
+        };
+        hookedMap.set(Document.prototype.elementFromPoint, "function elementFromPoint() { [native code] }");
+    }
+
+    const origElementsFromPoint = Document.prototype.elementsFromPoint;
+    if (origElementsFromPoint) {
+        Document.prototype.elementsFromPoint = function(x, y) {
+            const hits = [];
+            const ads = document.querySelectorAll('[data-br="1"], [data-brs="header"], [data-bs="1"], [data-bp="1"]');
+            for (let i = 0; i < ads.length; i++) {
+                const ad = ads[i];
+                const rect = getSpoofRect(ad);
+                if (x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height) {
+                    hits.push(ad);
+                }
+            }
+            const realHits = origElementsFromPoint.call(this, x, y);
+            return hits.concat(realHits);
+        };
+        hookedMap.set(Document.prototype.elementsFromPoint, "function elementsFromPoint() { [native code] }");
+    }
+
 
     setupStealthProxy(win, 'getComputedStyle', {
         apply(target, thisArg, args) {
@@ -371,7 +481,7 @@
     }, { capture: true });
 
     win.addEventListener('contextmenu', blockEvent, { capture: true });
-    
+
     win.addEventListener('mousedown', (e) => {
         if (e.button === 2) {
             blockEvent(e);
@@ -426,7 +536,7 @@
         hookedMap.set(win.eval, "function eval() { [native code] }");
     }
 
-    const originalToString = win.Function.prototype.toString;
+    const origFuncToString = win.Function.prototype.toString;
     const timerDebuggerBlocker = {
         apply(target, thisArg, args) {
             if (args.length > 0) {
@@ -434,7 +544,7 @@
                     args[0] = stripDebugger(args[0]);
                 } else if (typeof args[0] === 'function') {
                     try {
-                        const fnStr = originalToString.call(args[0]);
+                        const fnStr = origFuncToString.call(args[0]);
                         if (fnStr.includes('debugger')) {
                             args[0] = function() {};
                         } else if (fnStr.includes('isSuspend') && fnStr.includes('ondevtoolclose')) {
@@ -463,7 +573,7 @@
     const originalSendBeacon = win.navigator.sendBeacon;
     if (originalSendBeacon) {
         win.navigator.sendBeacon = function(url, data) {
-            if (typeof url === 'string' && url.includes('/api/dev-block')) {
+            if (typeof url === 'string' && (url.includes('/api/dev-block') || url.includes('/api/m/ev'))) {
                 console.warn('[Toki_Ad_Remover] Blocked outgoing telemetry beacon:', url);
                 return true; // Fake success to prevent retries
             }
@@ -476,28 +586,125 @@
     if (originalFetch) {
         win.fetch = async function(...args) {
             const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
-            
+
             // 1. 서버로 보내는 탐지 신고 요청 차단 (Drop)
-            if (url.includes('/api/dev-block')) {
+            if (url.includes('/api/dev-block') || url.includes('/api/m/ev')) {
                 console.warn('[Toki_Ad_Remover] Blocked outgoing telemetry fetch:', url);
-                return new Response(JSON.stringify({ success: true }), { 
-                    status: 200, 
-                    headers: { 'Content-Type': 'application/json' } 
+                return new Response(JSON.stringify({ success: true, ok: true }), {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' }
                 });
             }
-            
+
             // 2. 서버의 차단 여부 확인 요청을 항상 '차단 안 됨'으로 위조 (Spoof)
             if (url.includes('/api/me/block-check')) {
                 console.warn('[Toki_Ad_Remover] Spoofing block-check response to false:', url);
-                return new Response(JSON.stringify({ blocked: false }), { 
-                    status: 200, 
-                    headers: { 'Content-Type': 'application/json' } 
+                return new Response(JSON.stringify({ blocked: false }), {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' }
                 });
             }
-            
-            return originalFetch.apply(this, args);
+
+            const response = await originalFetch.apply(this, args);
+
+
+
+            return response;
         };
         hookedMap.set(win.fetch, "function fetch() { [native code] }");
+    }
+
+    // 3. Image Beacon 리포트 차단 (Image.prototype.src setter hook)
+    try {
+        const imgProto = win.HTMLImageElement?.prototype || Object.getPrototypeOf(document.createElement('img'));
+        const srcDesc = Object.getOwnPropertyDescriptor(imgProto, 'src');
+        if (srcDesc && srcDesc.set) {
+            const originalSrcSet = srcDesc.set;
+            Object.defineProperty(imgProto, 'src', {
+                set(url) {
+                    if (typeof url === 'string' && url.includes('/api/m/ev')) {
+                        console.warn('[Toki_Ad_Remover] Blocked outgoing Image telemetry beacon:', url);
+                        return; // 차단
+                    }
+                    return originalSrcSet.call(this, url);
+                },
+                get: srcDesc.get,
+                configurable: true
+            });
+        }
+    } catch (e) {
+        console.error('[Toki_Ad_Remover] Failed to hook Image.prototype.src', e);
+    }
+
+    // --- WebAssembly 텔레메트리 및 차단 보고 함수 우회 훅 ---
+    try {
+        if (win.WebAssembly) {
+            const proxyWasmInstance = (instance) => {
+                if (instance && instance.exports) {
+                    const originalExports = instance.exports;
+                    const proxiedExports = new Proxy(originalExports, {
+                        get(target, prop, receiver) {
+                            if (prop === '__i2' || prop === '__i3' || prop === '__i6') {
+                                const noop = function() {
+                                    console.warn(`[Toki_Ad_Remover] WASM ${prop} execution suppressed.`);
+                                };
+                                hookedMap.set(noop, `function ${prop}() { [native code] }`);
+                                return noop;
+                            }
+                            if (prop === '__i5') {
+                                const tr = function() { return true; };
+                                hookedMap.set(tr, `function ${prop}() { [native code] }`);
+                                return tr;
+                            }
+                            const val = Reflect.get(target, prop, receiver);
+                            return typeof val === 'function' ? val.bind(target) : val;
+                        }
+                    });
+
+                    // Return instance with proxied exports
+                    return new Proxy(instance, {
+                        get(target, prop, receiver) {
+                            if (prop === 'exports') return proxiedExports;
+                            const val = Reflect.get(target, prop, receiver);
+                            return typeof val === 'function' ? val.bind(target) : val;
+                        }
+                    });
+                }
+                return instance;
+            };
+
+            const originalInstantiate = win.WebAssembly.instantiate;
+            win.WebAssembly.instantiate = new Proxy(originalInstantiate, {
+                apply(target, thisArg, args) {
+                    return Reflect.apply(target, thisArg, args).then(result => {
+                        if (result && result.instance) {
+                            result.instance = proxyWasmInstance(result.instance);
+                        } else if (result && result.exports) {
+                            return proxyWasmInstance(result);
+                        }
+                        return result;
+                    });
+                }
+            });
+            hookedMap.set(win.WebAssembly.instantiate, "function instantiate() { [native code] }");
+
+            const originalInstantiateStreaming = win.WebAssembly.instantiateStreaming;
+            if (originalInstantiateStreaming) {
+                win.WebAssembly.instantiateStreaming = new Proxy(originalInstantiateStreaming, {
+                    apply(target, thisArg, args) {
+                        return Reflect.apply(target, thisArg, args).then(result => {
+                            if (result && result.instance) {
+                                result.instance = proxyWasmInstance(result.instance);
+                            }
+                            return result;
+                        });
+                    }
+                });
+                hookedMap.set(win.WebAssembly.instantiateStreaming, "function instantiateStreaming() { [native code] }");
+            }
+        }
+    } catch (e) {
+        console.error('[Toki_Ad_Remover] Failed to set up WebAssembly hooks:', e);
     }
 
     // --- 차단된 스토리지 / 쿠키 방어막 ---
@@ -550,15 +757,28 @@
     };
 
     const originalAppendChild = win.Node.prototype.appendChild;
-    const discardBlockedNode = (node) => {
+    const hideBlockModalStealthy = (node) => {
         restoreScroll();
-        const dummyFragment = document.createDocumentFragment();
-        dummyFragment.appendChild(node);
+        try {
+            node.style.setProperty('position', 'fixed', 'important');
+            node.style.setProperty('z-index', '2147483647', 'important');
+            node.style.setProperty('display', 'block', 'important');
+            node.style.setProperty('visibility', 'visible', 'important');
+            node.style.setProperty('opacity', '1', 'important');
+            node.style.setProperty('pointer-events', 'auto', 'important');
+            node.style.setProperty('left', '-99999px', 'important');
+            node.style.setProperty('top', '-99999px', 'important');
+            node.style.setProperty('width', '10px', 'important');
+            node.style.setProperty('height', '10px', 'important');
+            node.style.setProperty('overflow', 'hidden', 'important');
+        } catch (e) {
+            console.debug(e);
+        }
         return node;
     };
 
     win.Node.prototype.appendChild = function(node) {
-        if (isBlockModal(node)) return discardBlockedNode(node);
+        if (isBlockModal(node)) return originalAppendChild.call(this, hideBlockModalStealthy(node));
         return originalAppendChild.call(this, node);
     };
 
@@ -574,7 +794,7 @@
 
     const originalInsertBefore = win.Node.prototype.insertBefore;
     win.Node.prototype.insertBefore = function(node, child) {
-        if (isBlockModal(node)) return discardBlockedNode(node);
+        if (isBlockModal(node)) return originalInsertBefore.call(this, hideBlockModalStealthy(node), child);
         return originalInsertBefore.call(this, node, child);
     };
 

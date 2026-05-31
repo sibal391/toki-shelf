@@ -3,7 +3,7 @@
 // @name:ko        vim comic viewer
 // @description    Universal comic reader
 // @description:ko 만화 뷰어 라이브러리
-// @version        21.0.0
+// @version        2600531102634
 // @namespace      local.vim_comic_viewer
 // @exclude        *
 // @match          http://unused-field.space/

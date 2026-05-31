@@ -8,7 +8,7 @@
 // @version        260523104300
 // @include        *://sbxh*.com/*
 // @include        *://*.sbxh*.com/*
-// @author         nanikit
+// @author         nanikit & gemini
 // @license        MIT
 // @connect        *
 // @grant          GM.addValueChangeListener
