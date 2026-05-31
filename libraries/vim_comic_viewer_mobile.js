@@ -886,6 +886,7 @@ function createPageAtom(params) {
 			imageProps: source && source instanceof HTMLImageElement ? {
 				...mediaProps,
 				loading: "eager",
+				decoding: "async",
 				onLoad: setCompleteState
 			} : void 0,
 			videoProps: source instanceof HTMLVideoElement ? {
@@ -1016,8 +1017,8 @@ function goToNextArea(scrollElement) {
 		scrollElement.scrollBy({ top: yDiff });
 	} else goToNextRow(page);
 }
-function toWindowScroll({ middle, lastMiddle, noSyncScroll, forFullscreen, scrollElement }) {
-	if (noSyncScroll || !forFullscreen && !hasNoticeableDifference(middle, lastMiddle)) return;
+function toWindowScroll({ middle, lastMiddle, noSyncScroll, forFullscreen, scrollElement, forceSync }) {
+	if (noSyncScroll || (!forceSync && !forFullscreen && !hasNoticeableDifference(middle, lastMiddle))) return;
 	const page = getScrollPage(middle, scrollElement);
 	const src = page?.querySelector("img[src], video[src]")?.src;
 	if (!src) return;
@@ -1106,6 +1107,12 @@ function findOriginElement(src, page) {
 					if (allLazyImgs.length === originUrls.length) {
 						const targetImg = allLazyImgs[originIndex];
 						if (targetImg) return targetImg;
+					} else {
+						const allImgs = container.querySelectorAll("img");
+						if (allImgs.length === originUrls.length) {
+							const targetImg = allImgs[originIndex];
+							if (targetImg) return targetImg;
+						}
 					}
 				}
 			}
@@ -1288,10 +1295,6 @@ const lastWindowToViewerMiddleAtom = (0, jotai.atom)("reset");
 const transferWindowScrollToViewerAtom = (0, jotai.atom)(null, (get, set) => {
 	const options = get(viewerOptionsAtom);
 	
-	// [사용자 요청 예외 처리] 
-	// 만화 진입 시 또는 회차 이동 시 네이티브 스크롤이 최상단(100px 이내)에 위치할 경우, 
-	// 애매한 비율 계산(Fractional Math)으로 인해 첫 번째 이미지와 두 번째 이미지 사이가 표시되는 현상을 방지합니다.
-	// 뷰어의 스크롤을 무조건 첫 번째 이미지의 최상단(middle = 0)으로 강제 고정하여 가장 깔끔한 UX를 제공합니다.
 	if ((window.scrollY || document.documentElement.scrollTop) < 100) {
 		set(lastWindowToViewerMiddleAtom, "reset");
 		set(pageScrollMiddleAtom, 0);
@@ -1316,21 +1319,71 @@ const transferViewerScrollToWindowAtom = (0, jotai.atom)(null, (get, set, { forF
 	const scrollElement = get(scrollElementAtom);
 	const options = get(viewerOptionsAtom);
 	const mediaElements = options.mediaElements || get(pageAtomsAtom).map((atom) => get(atom).sourceElement).filter((x) => x !== null);
+	
 	const top = toWindowScroll({
 		middle,
 		lastMiddle: get(lastViewerToWindowMiddleAtom),
 		scrollElement,
 		noSyncScroll: options.noSyncScroll ?? false,
 		forFullscreen,
-		mediaElements
+		mediaElements,
+		forceSync: true
 	});
+	
 	if (top !== void 0) {
 		set(lastViewerToWindowMiddleAtom, middle);
 		set(lastWindowToViewerMiddleAtom, middle);
-		scroll({
-			behavior: "instant",
-			top
-		});
+		
+		window.scroll({ behavior: "instant", top });
+
+		const page = getScrollPage(middle, scrollElement);
+		const src = page?.querySelector("img[src], video[src]")?.src;
+		
+		if (src) {
+			let attempts = 0;
+			const correctionInterval = setInterval(() => {
+				attempts++;
+				let original = findOriginElement(src, page);
+				
+				if (!original) {
+					const pageIndex = Math.floor(middle);
+					const vwImgsContainer = document.querySelector(".vw-imgs");
+					if (vwImgsContainer && pageIndex >= 0 && pageIndex < vwImgsContainer.children.length) {
+						const candidate = vwImgsContainer.children[pageIndex];
+						if (candidate && !page?.contains(candidate)) {
+							original = candidate;
+						}
+					}
+				}
+				
+				if (original) {
+					const rect = original.getBoundingClientRect();
+					const ratio = middle - Math.floor(middle);
+					const exactTop = window.scrollY + rect.y + rect.height * ratio - window.innerHeight / 2;
+					
+					if (Math.abs(window.scrollY - exactTop) > 10) {
+						window.scroll({ behavior: "instant", top: exactTop });
+					}
+				}
+				
+				if (attempts >= 10) { 
+					cleanup();
+				}
+			}, 50);
+
+			const cleanup = () => {
+				clearInterval(correctionInterval);
+				window.removeEventListener("touchstart", cleanup);
+				window.removeEventListener("wheel", cleanup);
+				window.removeEventListener("mousedown", cleanup);
+				window.removeEventListener("keydown", cleanup);
+			};
+
+			window.addEventListener("touchstart", cleanup, { once: true, passive: true });
+			window.addEventListener("wheel", cleanup, { once: true, passive: true });
+			window.addEventListener("mousedown", cleanup, { once: true, passive: true });
+			window.addEventListener("keydown", cleanup, { once: true, passive: true });
+		}
 	}
 });
 const performSyncAtom = (0, jotai.atom)(null, (get, set) => {
@@ -1348,13 +1401,21 @@ const performSyncAtom = (0, jotai.atom)(null, (get, set) => {
 	}
 });
 let syncTimeout = null;
+let lastSyncTime = 0;
 
 const synchronizeScrollAtom = (0, jotai.atom)(null, (get, set) => {
+	const now = Date.now();
+	if (now - lastSyncTime > 120) {
+		lastSyncTime = now;
+		set(performSyncAtom);
+	}
+	
 	if (syncTimeout) {
 		clearTimeout(syncTimeout);
 	}
 	
 	syncTimeout = setTimeout(() => {
+		lastSyncTime = Date.now();
 		set(performSyncAtom);
 		syncTimeout = null;
 	}, 120);
@@ -1454,6 +1515,16 @@ const anchorSinglePageCountAtom = (0, jotai.atom)(null, (get, set) => {
 });
 const externalFocusElementAtom = (0, jotai.atom)(null);
 const setViewerImmersiveAtom = (0, jotai.atom)(null, async (get, set, value) => {
+	if (!value && get(isViewerImmersiveAtom)) {
+		const scrollElement = get(scrollElementAtom);
+		if (scrollElement) {
+			const middle = getCurrentMiddleFromScrollElement({
+				scrollElement,
+				previousMiddle: get(pageScrollMiddleAtom)
+			});
+			if (middle) set(pageScrollMiddleAtom, middle);
+		}
+	}
 	const lock = await set(transitionLockAtom);
 	try {
 		await transactImmersive(get, set, value);
@@ -2090,6 +2161,7 @@ const OverlayScroller = styled("div", {
 	position: "relative",
 	width: "100%",
 	height: "100%",
+	willChange: "scroll-position",
 	"& .os-scrollbar": { zIndex: 1 },
 	"& .os-scrollbar-handle": {
 		backdropFilter: "brightness(0.5)",
@@ -2953,6 +3025,7 @@ function useWebtoonEngine({ viewport, active }) {
 	const isAutoScrolling = (0, jotai.useAtomValue)(webtoonAutoScrollAtom);
 	const bindings = (0, jotai.useAtomValue)(keyBindingsAtom);
 	const velocityRef = (0, react.useRef)(0);
+	const accumulatorRef = (0, react.useRef)(0);
 	const rafIdRef = (0, react.useRef)(null);
 	const keysPressedRef = (0, react.useRef)(new Set());
 	const isTouchingRef = (0, react.useRef)(false);
@@ -3007,7 +3080,6 @@ function useWebtoonEngine({ viewport, active }) {
 
 		const handleTouchStart = () => { 
 			isTouchingRef.current = true;
-			// Stop any JS momentum instantly when the user touches the screen
 			velocityRef.current = 0; 
 		};
 
@@ -3035,18 +3107,14 @@ function useWebtoonEngine({ viewport, active }) {
 		};
 
 		let lastTime = performance.now();
-		let smoothedDt = 0.0166;
 		
 		const update = (time) => {
-			const rawDt = Math.min((time - lastTime) / 1000, 0.033);
+			const dt = Math.min((time - lastTime) / 1000, 0.05);
 			lastTime = time;
-			
-			smoothedDt = smoothedDt * 0.9 + rawDt * 0.1;
-			const dt = smoothedDt;
 
 			let targetVelocity = 0;
 			if (keysPressedRef.current.has("next")) targetVelocity = 1200 * speed;
-			if (keysPressedRef.current.has("prev")) targetVelocity = -1200 * speed;
+			else if (keysPressedRef.current.has("prev")) targetVelocity = -1200 * speed;
 			else if (isAutoScrolling && !isTouchingRef.current) targetVelocity = 400 * speed;
 
 			const lerpFactor = 1 - Math.pow(1 - 0.15, dt * 60);
@@ -3056,17 +3124,21 @@ function useWebtoonEngine({ viewport, active }) {
 				velocityRef.current *= Math.pow(friction, dt * 60);
 			}
 
-			// Execute JS scroll ONLY if the user is not actively touching the screen
 			if (Math.abs(velocityRef.current) > 0.1 && !isTouchingRef.current) {
-				viewport.scrollBy(0, velocityRef.current * dt);
+				accumulatorRef.current += velocityRef.current * dt;
+				const intDelta = Math.trunc(accumulatorRef.current);
+				if (intDelta !== 0) {
+					viewport.scrollBy(0, intDelta);
+					accumulatorRef.current -= intDelta;
+				}
 			} else if (isTouchingRef.current) {
 				velocityRef.current = 0;
+				accumulatorRef.current = 0;
 			}
 
 			rafIdRef.current = requestAnimationFrame(update);
 		};
 
-		// Use passive: true to ensure the browser's native scroll thread is never blocked
 		viewport.addEventListener("wheel", handleWheel, { passive: isAutoScrolling ? false : true });
 		viewport.addEventListener("touchstart", handleTouchStart, { passive: true });
 		viewport.addEventListener("touchend", handleTouchEnd, { passive: true });
