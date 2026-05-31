@@ -1333,9 +1333,10 @@ const transferViewerScrollToWindowAtom = (0, jotai.atom)(null, (get, set, { forF
 		});
 	}
 });
-const synchronizeScrollAtom = (0, jotai.atom)(null, (get, set) => {
+const performSyncAtom = (0, jotai.atom)(null, (get, set) => {
 	const scrollElement = get(scrollElementAtom);
 	if (!scrollElement || !get(isViewerImmersiveAtom)) return;
+
 	if (set(correctScrollAtom)) return;
 	const middle = getCurrentMiddleFromScrollElement({
 		scrollElement,
@@ -1345,6 +1346,18 @@ const synchronizeScrollAtom = (0, jotai.atom)(null, (get, set) => {
 		set(pageScrollMiddleAtom, middle);
 		set(transferViewerScrollToWindowAtom);
 	}
+});
+let syncTimeout = null;
+
+const synchronizeScrollAtom = (0, jotai.atom)(null, (get, set) => {
+	if (syncTimeout) {
+		clearTimeout(syncTimeout);
+	}
+	
+	syncTimeout = setTimeout(() => {
+		set(performSyncAtom);
+		syncTimeout = null;
+	}, 120);
 });
 const correctScrollAtom = (0, jotai.atom)(null, (get, set) => {
 	const newSize = getNewSizeIfResized({
@@ -2942,24 +2955,33 @@ function useWebtoonEngine({ viewport, active }) {
 	const velocityRef = (0, react.useRef)(0);
 	const rafIdRef = (0, react.useRef)(null);
 	const keysPressedRef = (0, react.useRef)(new Set());
+	const isTouchingRef = (0, react.useRef)(false);
 
 	(0, react.useLayoutEffect)(() => {
 		if (!viewport || !active) return;
 
 		const handleWheel = (e) => {
 			if (e.ctrlKey) return;
-			// Native scroll stability base (Option 3)
-			// Only intercept if we want custom momentum or auto-scroll is on
-			if (isAutoScrolling) {
+			if (isAutoScrolling && !isTouchingRef.current) {
 				e.preventDefault();
 				velocityRef.current += e.deltaY * 0.5;
 			}
 		};
 
+		const handleTouchStart = () => { 
+			isTouchingRef.current = true;
+			// Stop any JS momentum instantly when the user touches the screen
+			velocityRef.current = 0; 
+		};
+
+		const handleTouchEnd = () => { 
+			isTouchingRef.current = false; 
+		};
+
 		const handleKey = (e) => {
 			if (isTyping(e)) return;
-			const isNext = bindings.nextPage.includes(e.code);
-			const isPrev = bindings.previousPage.includes(e.code);
+			const isNext = bindings.nextPage?.includes(e.code);
+			const isPrev = bindings.previousPage?.includes(e.code);
 			
 			if (isNext || isPrev) {
 				if (e.type === "keydown") {
@@ -2977,6 +2999,7 @@ function useWebtoonEngine({ viewport, active }) {
 
 		let lastTime = performance.now();
 		let smoothedDt = 0.0166;
+		
 		const update = (time) => {
 			const rawDt = Math.min((time - lastTime) / 1000, 0.033);
 			lastTime = time;
@@ -2987,29 +3010,39 @@ function useWebtoonEngine({ viewport, active }) {
 			let targetVelocity = 0;
 			if (keysPressedRef.current.has("next")) targetVelocity = 1200 * speed;
 			if (keysPressedRef.current.has("prev")) targetVelocity = -1200 * speed;
-			else if (isAutoScrolling) targetVelocity = 400 * speed;
+			else if (isAutoScrolling && !isTouchingRef.current) targetVelocity = 400 * speed;
 
 			const lerpFactor = 1 - Math.pow(1 - 0.15, dt * 60);
 			velocityRef.current += (targetVelocity - velocityRef.current) * lerpFactor;
 
-			if (!isAutoScrolling && keysPressedRef.current.size === 0) {
+			if ((!isAutoScrolling || isTouchingRef.current) && keysPressedRef.current.size === 0) {
 				velocityRef.current *= Math.pow(friction, dt * 60);
 			}
 
-			if (Math.abs(velocityRef.current) > 0.1) {
+			// Execute JS scroll ONLY if the user is not actively touching the screen
+			if (Math.abs(velocityRef.current) > 0.1 && !isTouchingRef.current) {
 				viewport.scrollBy(0, velocityRef.current * dt);
+			} else if (isTouchingRef.current) {
+				velocityRef.current = 0;
 			}
 
 			rafIdRef.current = requestAnimationFrame(update);
 		};
 
+		// Use passive: true to ensure the browser's native scroll thread is never blocked
 		viewport.addEventListener("wheel", handleWheel, { passive: isAutoScrolling ? false : true });
+		viewport.addEventListener("touchstart", handleTouchStart, { passive: true });
+		viewport.addEventListener("touchend", handleTouchEnd, { passive: true });
+		viewport.addEventListener("touchcancel", handleTouchEnd, { passive: true });
 		window.addEventListener("keydown", handleKey, { capture: true });
 		window.addEventListener("keyup", handleKey, { capture: true });
 		rafIdRef.current = requestAnimationFrame(update);
 
 		return () => {
 			viewport.removeEventListener("wheel", handleWheel);
+			viewport.removeEventListener("touchstart", handleTouchStart);
+			viewport.removeEventListener("touchend", handleTouchEnd);
+			viewport.removeEventListener("touchcancel", handleTouchEnd);
 			window.removeEventListener("keydown", handleKey, { capture: true });
 			window.removeEventListener("keyup", handleKey, { capture: true });
 			cancelAnimationFrame(rafIdRef.current);
