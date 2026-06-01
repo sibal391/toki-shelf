@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        2600528185317
+// @version        260601214812
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -1370,7 +1370,7 @@
 
     // Dynamic SWR Cache TTL calculation
     function getTTL(m) {
-        let lastUpdated = m.exactUpdatedAt || m.parsedUpdatedAt || m.latestUpdatedAt || m.addedAt;
+        let lastUpdated = Math.max(m.exactUpdatedAt || 0, m.parsedUpdatedAt || 0, m.latestUpdatedAt || 0, m.addedAt || 0);
         if (!lastUpdated) lastUpdated = Date.now();
 
         const daysSinceUpdate = (Date.now() - lastUpdated) / (1000 * 60 * 60 * 24);
@@ -1654,7 +1654,9 @@
 
                 fetch(`/${category}/${workId}`).then(res => res.text()).then(text => {
                     const doc = new DOMParser().parseFromString(text, 'text/html');
-                    const epList = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a')).filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
+                    const allEps = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a'));
+                    const epList = allEps.filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
+                    const paidEpsList = allEps.filter(el => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent.includes('🔒'));
                     
                     const currentPath = location.pathname;
                     let lastIdx = epList.findIndex(el => {
@@ -1678,6 +1680,17 @@
 
                     const updatedMarks = getBookmarks();
                     if (updatedMarks[category] && updatedMarks[category][workId]) {
+                        const m = updatedMarks[category][workId];
+                        const fetchedPaidEps = paidEpsList.map(el => extractShortEp(getEpNode(el).textContent));
+                        const fetchedLatestFreeEp = epList.length > 0 ? extractShortEp(getEpNode(epList[0]).textContent) : '';
+                        
+                        const isNewEp = (fetchedLatestFreeEp !== m.latestEp);
+                        const isPaidToFree = isNewEp && m.paidEps && m.paidEps.includes(fetchedLatestFreeEp);
+                        
+                        if (isPaidToFree) {
+                            m.paidToFreeTransitionAt = Date.now();
+                        }
+                        m.paidEps = fetchedPaidEps;
                         if (lastIdx !== -1) {
                             const currNode = getEpNode(epList[lastIdx]);
                             updatedMarks[category][workId].lastReadEp = extractShortEp(currNode.textContent);
@@ -1933,9 +1946,14 @@
                 const genreEls = document.querySelectorAll('.hero-v2-tags .hero-v2-tag, .nd-tags .nd-tag, .nd-genres .nd-genre');
                 const genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
 
-                const epItems = Array.from(document.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a')).filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
+                const allEpItems = Array.from(document.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a'));
+                const epItems = allEpItems.filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
+                const paidEpItems = allEpItems.filter(el => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent.includes('🔒'));
+                
                 const freeEpItem = epItems.length > 0 ? epItems[0] : null;
                 const getEpNode = (el) => el.querySelector('.ne-title, .ep-row-v2-title strong, .nd-ep-row strong, .ep-row-v2-link strong, .ne-num') || el;
+                
+                const paidEps = paidEpItems.map(el => extractShortEp(getEpNode(el).textContent));
                 
                 const latestEpEl = freeEpItem ? getEpNode(freeEpItem) : null;
                 const latestEp = latestEpEl ? extractShortEp(latestEpEl.textContent) : '';
@@ -1954,7 +1972,7 @@
                     latestEp: latestEp, latestEpLink: latestEpLink, latestDate: latestDate, firstEpLink: firstEpLink,
                     lastReadEp: null, lastReadEpLink: null, lastReadAt: null, nextEp: null, nextEpLink: null,
                     exactUpdatedAt: exactTime, parsedUpdatedAt: exactTime || parseSiteDateToTimestamp(latestDate),
-                    addedAt: now, latestUpdatedAt: now, status: parseStatus(document)
+                    addedAt: now, latestUpdatedAt: now, paidToFreeTransitionAt: 0, paidEps: paidEps, status: parseStatus(document)
                 };
                 TokiUI.toast('성공적으로 북마크에 등록되었습니다.', 'success');
             }
@@ -2067,7 +2085,9 @@
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(text, 'text/html');
 
-                const epList = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a')).filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
+                const allEps = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a'));
+                const epList = allEps.filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
+                const paidEpsList = allEps.filter(el => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent.includes('🔒'));
                 const genreEls = doc.querySelectorAll('.hero-v2-tags .hero-v2-tag');
 
                 m.status = parseStatus(doc);
@@ -2078,14 +2098,16 @@
                     m.author = TokiUtils.extractAuthor(text, doc.title);
                 }
 
-                if (epList.length > 0) {
-                    const getEpNode = (el) => {
-                        if (item.category === 'novel') {
-                            return el.querySelector('.ne-title') || el.querySelector('.ne-num') || el;
-                        }
-                        return el.querySelector('.ne-title, .ep-row-v2-title strong, .ep-row-v2-title, .ne-num') || el;
-                    };
+                const getEpNode = (el) => {
+                    if (item.category === 'novel') {
+                        return el.querySelector('.ne-title') || el.querySelector('.ne-num') || el;
+                    }
+                    return el.querySelector('.ne-title, .ep-row-v2-title strong, .ep-row-v2-title, .ne-num') || el;
+                };
 
+                const fetchedPaidEps = paidEpsList.map(el => extractShortEp(getEpNode(el).textContent));
+
+                if (epList.length > 0) {
                     const epNode = getEpNode(epList[0]);
                     const fetchedLatestEp = epNode ? extractShortEp(epNode.textContent) : '';
                     const fetchedLatestLink = epList[0].getAttribute('href');
@@ -2096,6 +2118,12 @@
                     const newParsedDate = exactTime || parseSiteDateToTimestamp(fetchedDate);
 
                     const isNewEp = (fetchedLatestEp !== m.latestEp);
+                    const isPaidToFree = isNewEp && m.paidEps && m.paidEps.includes(fetchedLatestEp);
+
+                    if (isPaidToFree) {
+                        m.paidToFreeTransitionAt = Date.now();
+                    }
+                    m.paidEps = fetchedPaidEps;
 
                     if (scanType === 'force' || isNewEp || !m.exactUpdatedAt) {
                         m.latestEp = fetchedLatestEp;
@@ -2105,7 +2133,6 @@
                         m.parsedUpdatedAt = newParsedDate;
                         
                         if (isNewEp) {
-                            m.latestUpdatedAt = Date.now();
                             updateCount++;
                         }
                     }
@@ -2397,7 +2424,7 @@
             list.forEach(m => {
                 m.category = cat;
                 const lastInteraction = Math.max(m.lastReadAt || 0, m.addedAt || 0);
-                const updateTime = m.exactUpdatedAt || m.parsedUpdatedAt || m.latestUpdatedAt || m.addedAt || 0;
+                const updateTime = Math.max(m.exactUpdatedAt || 0, m.parsedUpdatedAt || 0, m.latestUpdatedAt || 0, m.paidToFreeTransitionAt || 0, m.addedAt || 0);
                 const isRead = !!m.lastReadEp;
 
                 if (updateTime > lastInteraction) {
@@ -2618,7 +2645,8 @@
             html += `<div id="toki-card-list-wrap" style="display:flex; flex-direction:column;">`;
             markList.forEach(m => {
                 const badgeHtml = m.hasNewUp ? `<span class="toki-up-badge">UP</span>` : (m.isClr ? `<span class="toki-clr-badge">CLR</span>` : '');
-                const genreHtml = m.genres ? `<div class="toki-genre">${m.genres}</div>` : '';
+                const paidInfo = (m.paidEps && m.paidEps.length > 0) ? `<div class="toki-genre" style="color:#ff7675; font-weight:bold; margin-top:2px;">[🔒 유료 대기: ${m.paidEps.length}개]</div>` : '';
+                const genreHtml = (m.genres ? `<div class="toki-genre">${m.genres}</div>` : '') + paidInfo;
                 const authorHtml = m.author ? `<div class="toki-author">✍️ ${m.author}</div>` : '';
                 const displayTime = m.exactUpdatedAt || m.parsedUpdatedAt;
                 const siteDateText = displayTime ? `(${formatDateTime(displayTime)})` : (m.latestDate ? `(${m.latestDate})` : '');
