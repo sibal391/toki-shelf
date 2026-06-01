@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260601214812
+// @version        260601235110
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -110,62 +110,11 @@
                 return { manhwa: {}, webtoon: {}, novel: {} };
             }
 
-            if (!data.manhwa && !data.webtoon && !data.novel) {
-                const migrated = { manhwa: {}, webtoon: {}, novel: {} };
-                let migratedCount = 0;
-                for (const [id, item] of Object.entries(data)) {
-                    if (!item || typeof item !== 'object') continue;
-                    const cat = TokiUtils.getCategoryFromUrl(item.url || '');
-                    migrated[cat][id] = item;
-                    migratedCount++;
-                }
-
-                const originalKeysCount = Object.keys(data).length;
-                if (migratedCount === 0 && originalKeysCount > 0) {
-                    for (const [id, item] of Object.entries(data)) {
-                        if (item && typeof item === 'object') {
-                            migrated.manhwa[id] = item;
-                        }
-                    }
-                }
-                return migrated;
-            }
-
             return {
                 manhwa: data.manhwa || {},
                 webtoon: data.webtoon || {},
                 novel: data.novel || {}
             };
-        }
-    };
-
-    const TokiSafetyGuard = {
-        performEmergencyRecovery: function() {
-            try {
-                const legacyKey = 'toki_local_bookmarks';
-                const currentKey = STORAGE_KEY;
-                const backupKey = 'toki_bookmarks_backup_safe';
-
-                const legacyData = TokiStorage.getItem(legacyKey);
-                const currentData = TokiStorage.getItem(currentKey);
-
-                const isEmpty = !currentData || currentData === '{}' || currentData === '{"manhwa":{},"webtoon":{},"novel":{}}';
-                if (legacyData && isEmpty) {
-                    const parsed = JSON.parse(legacyData);
-                    const structured = TokiUtils.ensureV10Structure(parsed);
-                    saveBookmarks(structured, { silent: true });
-                    if (typeof TokiUI !== 'undefined') {
-                        TokiUI.toast('💡 이전 버전의 북마크가 안전하게 복구되었습니다.', 'success');
-                    }
-                }
-
-                const activeData = TokiStorage.getItem(currentKey);
-                if (activeData && activeData !== '{}' && activeData !== '{"manhwa":{},"webtoon":{},"novel":{}}') {
-                    TokiStorage.setItem(backupKey, activeData);
-                }
-            } catch (e) {
-                console.error('Emergency recovery failed:', e);
-            }
         },
 
         validateSchema: function(data) {
@@ -862,7 +811,7 @@
                 let remoteData = {};
                 try {
                     remoteData = TokiUtils.ensureV10Structure(JSON.parse(content || '{}'));
-                    if (!TokiSafetyGuard.validateSchema(remoteData)) {
+                    if (!TokiUtils.validateSchema(remoteData)) {
                         throw new Error('Invalid schema format');
                     }
                 } catch(parseErr) {
@@ -2925,8 +2874,6 @@
         }
     });
 
-    TokiSafetyGuard.performEmergencyRecovery();
-
     injectViewerUI();
     if (/^\/(manhwa|webtoon|novel)\/[^/]+$/i.test(location.pathname)) injectManhwaButton();
     if (location.pathname === '/favorites') renderFavoritesPage();
@@ -2942,7 +2889,6 @@
         window.saveBookmarks = saveBookmarks;
         window.extractShortEp = extractShortEp;
         window.TokiUtils = TokiUtils;
-        window.TokiSafetyGuard = TokiSafetyGuard;
     }
     
     window.addEventListener('visibilitychange', () => {
