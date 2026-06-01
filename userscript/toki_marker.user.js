@@ -11,12 +11,22 @@
 // @include        *://sbxh*.com/*
 // @include        *://*.sbxh*.com/*
 // @grant          GM_xmlhttpRequest
+// @grant          GM_getValue
+// @grant          GM_setValue
+// @grant          GM_deleteValue
 // @downloadURL    https://update.greasyfork.org/scripts/578316/TokiMarker.user.js
 // @updateURL      https://update.greasyfork.org/scripts/578316/TokiMarker.meta.js
 // ==/UserScript==
 
 (function() {
     'use strict';
+
+    const TokiStorage = {
+        getItem: (key) => GM_getValue(key, null),
+        setItem: (key, value) => GM_setValue(key, value),
+        removeItem: (key) => GM_deleteValue(key)
+    };
+
 
     const isTokiSite = /^(.*\.)?(sbxh\d*|newtoki\d*|manatoki\d*)\.(com|net)$/i.test(location.hostname);
     if (!isTokiSite) return;
@@ -43,7 +53,7 @@
         filterMode: 'AND',
         searchQuery: '',
         activeTab: (() => {
-            let saved = localStorage.getItem('toki_fav_last_tab');
+            let saved = TokiStorage.getItem('toki_fav_last_tab');
             if (!saved || saved === 'all') saved = 'manhwa';
             return saved;
         })(),
@@ -136,8 +146,8 @@
                 const currentKey = STORAGE_KEY;
                 const backupKey = 'toki_bookmarks_backup_safe';
 
-                const legacyData = localStorage.getItem(legacyKey);
-                const currentData = localStorage.getItem(currentKey);
+                const legacyData = TokiStorage.getItem(legacyKey);
+                const currentData = TokiStorage.getItem(currentKey);
 
                 const isEmpty = !currentData || currentData === '{}' || currentData === '{"manhwa":{},"webtoon":{},"novel":{}}';
                 if (legacyData && isEmpty) {
@@ -149,9 +159,9 @@
                     }
                 }
 
-                const activeData = localStorage.getItem(currentKey);
+                const activeData = TokiStorage.getItem(currentKey);
                 if (activeData && activeData !== '{}' && activeData !== '{"manhwa":{},"webtoon":{},"novel":{}}') {
-                    localStorage.setItem(backupKey, activeData);
+                    TokiStorage.setItem(backupKey, activeData);
                 }
             } catch (e) {
                 console.error('Emergency recovery failed:', e);
@@ -566,7 +576,7 @@
 
     function getBookmarks() {
         try {
-            const raw = localStorage.getItem(STORAGE_KEY);
+            const raw = TokiStorage.getItem(STORAGE_KEY);
             return TokiUtils.ensureV10Structure(raw ? JSON.parse(raw) : null);
         } catch (e) {
             return { manhwa: {}, webtoon: {}, novel: {} };
@@ -575,7 +585,7 @@
 
     function saveBookmarks(data, opts) {
         const newStructured = TokiUtils.ensureV10Structure(data);
-        const oldRaw = localStorage.getItem(STORAGE_KEY);
+        const oldRaw = TokiStorage.getItem(STORAGE_KEY);
         let hasCoreChanges = false;
 
         if (oldRaw && !(opts && opts.silent)) {
@@ -629,20 +639,20 @@
             hasCoreChanges = true;
         }
 
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(newStructured));
+        TokiStorage.setItem(STORAGE_KEY, JSON.stringify(newStructured));
 
         if (hasCoreChanges && !(opts && opts.silent)) {
-            const dc = parseInt(localStorage.getItem(DIRTY_KEY) || '0');
-            localStorage.setItem(DIRTY_KEY, (dc + 1).toString());
-            localStorage.setItem('toki_unpushed_changes', 'true');
+            const dc = parseInt(TokiStorage.getItem(DIRTY_KEY) || '0');
+            TokiStorage.setItem(DIRTY_KEY, (dc + 1).toString());
+            TokiStorage.setItem('toki_unpushed_changes', 'true');
             if (typeof GistSync !== 'undefined' && GistSync.isFallbackMode()) {
-                localStorage.setItem('toki_offline_dirty', 'true');
+                TokiStorage.setItem('toki_offline_dirty', 'true');
             }
         }
     }
 
     function getSortPref() { 
-        return localStorage.getItem(PREF_KEY) || 'siteUpdateDesc'; 
+        return TokiStorage.getItem(PREF_KEY) || 'siteUpdateDesc'; 
     }
 
     // Base64 obfuscation for token fallback safety
@@ -662,27 +672,27 @@
     };
 
     const GistSync = {
-        getToken: () => TokiCrypt.decrypt(localStorage.getItem('toki_gh_token')),
-        getGistId: () => localStorage.getItem('toki_gist_id'),
-        getMode: () => localStorage.getItem('toki_sync_mode') === 'true',
+        getToken: () => TokiCrypt.decrypt(TokiStorage.getItem('toki_gh_token')),
+        getGistId: () => TokiStorage.getItem('toki_gist_id'),
+        getMode: () => TokiStorage.getItem('toki_sync_mode') === 'true',
 
         setCredentials: function(token, gistId) {
-            localStorage.setItem('toki_gh_token', TokiCrypt.encrypt(token));
-            if (gistId) localStorage.setItem('toki_gist_id', gistId);
-            localStorage.removeItem('toki_rate_limit_remaining');
-            localStorage.removeItem('toki_rate_limit_reset');
-            localStorage.removeItem('toki_rate_limit_limit');
+            TokiStorage.setItem('toki_gh_token', TokiCrypt.encrypt(token));
+            if (gistId) TokiStorage.setItem('toki_gist_id', gistId);
+            TokiStorage.removeItem('toki_rate_limit_remaining');
+            TokiStorage.removeItem('toki_rate_limit_reset');
+            TokiStorage.removeItem('toki_rate_limit_limit');
         },
-        enable: () => localStorage.setItem('toki_sync_mode', 'true'),
+        enable: () => TokiStorage.setItem('toki_sync_mode', 'true'),
         disable: () => { 
-            localStorage.removeItem('toki_sync_mode'); 
-            localStorage.removeItem('toki_gh_token'); 
-            localStorage.removeItem('toki_gist_id'); 
-            localStorage.removeItem('toki_sync_fallback');
-            localStorage.removeItem('toki_offline_dirty');
-            localStorage.removeItem('toki_rate_limit_remaining');
-            localStorage.removeItem('toki_rate_limit_reset');
-            localStorage.removeItem('toki_rate_limit_limit');
+            TokiStorage.removeItem('toki_sync_mode'); 
+            TokiStorage.removeItem('toki_gh_token'); 
+            TokiStorage.removeItem('toki_gist_id'); 
+            TokiStorage.removeItem('toki_sync_fallback');
+            TokiStorage.removeItem('toki_offline_dirty');
+            TokiStorage.removeItem('toki_rate_limit_remaining');
+            TokiStorage.removeItem('toki_rate_limit_reset');
+            TokiStorage.removeItem('toki_rate_limit_limit');
         },
 
         headers: function() {
@@ -718,11 +728,11 @@
                 if (this.getMode() && this.getToken() && limitVal <= 100) {
                     return;
                 }
-                localStorage.setItem('toki_rate_limit_limit', limit);
+                TokiStorage.setItem('toki_rate_limit_limit', limit);
             }
 
-            if (remaining !== undefined) localStorage.setItem('toki_rate_limit_remaining', remaining);
-            if (reset !== undefined) localStorage.setItem('toki_rate_limit_reset', reset);
+            if (remaining !== undefined) TokiStorage.setItem('toki_rate_limit_remaining', remaining);
+            if (reset !== undefined) TokiStorage.setItem('toki_rate_limit_reset', reset);
 
             if (remaining === '0') {
                 this.enterOfflineFallback(true);
@@ -730,9 +740,9 @@
         },
 
         getRateLimit: function() {
-            const rawRemaining = localStorage.getItem('toki_rate_limit_remaining');
-            const rawReset = localStorage.getItem('toki_rate_limit_reset');
-            const rawLimit = localStorage.getItem('toki_rate_limit_limit');
+            const rawRemaining = TokiStorage.getItem('toki_rate_limit_remaining');
+            const rawReset = TokiStorage.getItem('toki_rate_limit_reset');
+            const rawLimit = TokiStorage.getItem('toki_rate_limit_limit');
             
             return {
                 remaining: rawRemaining ? parseInt(rawRemaining) : -1,
@@ -741,10 +751,10 @@
             };
         },
 
-        isFallbackMode: () => localStorage.getItem('toki_sync_fallback') === 'true',
+        isFallbackMode: () => TokiStorage.getItem('toki_sync_fallback') === 'true',
 
         enterOfflineFallback: function(isRateLimit = false) {
-            localStorage.setItem('toki_sync_fallback', 'true');
+            TokiStorage.setItem('toki_sync_fallback', 'true');
             if (isRateLimit) {
                 console.warn('[GistSync] Gist API rate limit exceeded. Dynamic offline fallback engaged.');
             } else {
@@ -753,7 +763,7 @@
         },
 
         exitOfflineFallback: function() {
-            localStorage.removeItem('toki_sync_fallback');
+            TokiStorage.removeItem('toki_sync_fallback');
             console.log('[GistSync] Restored online sync mode.');
         },
 
@@ -766,8 +776,8 @@
             if (this.isFallbackMode()) {
                 if (now >= rate.reset || rate.remaining > 0) {
                     this.exitOfflineFallback();
-                    if (localStorage.getItem('toki_offline_dirty') === 'true') {
-                        localStorage.removeItem('toki_offline_dirty');
+                    if (TokiStorage.getItem('toki_offline_dirty') === 'true') {
+                        TokiStorage.removeItem('toki_offline_dirty');
                         await this.push(false);
                     } else {
                         await this.pull();
@@ -835,7 +845,7 @@
                             data: { description: "Newtoki Bookmark Sync", public: false, files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(getBookmarks()) } } }
                         });
                         this.setCredentials(this.getToken(), newGist.id);
-                        localStorage.setItem(REMOTE_AT_KEY, newGist.updated_at);
+                        TokiStorage.setItem(REMOTE_AT_KEY, newGist.updated_at);
                         return true;
                     }
                 }
@@ -876,7 +886,7 @@
                     novel: { ...localData.novel }
                 };
                 let hasChanges = false;
-                const lastSyncAt = parseInt(localStorage.getItem(SYNC_AT_KEY) || '0');
+                const lastSyncAt = parseInt(TokiStorage.getItem(SYNC_AT_KEY) || '0');
                 const categories = ['manhwa', 'webtoon', 'novel'];
 
                 for (const cat of categories) {
@@ -955,10 +965,10 @@
                     saveBookmarks(merged, { silent: true });
                 }
 
-                localStorage.setItem(REMOTE_AT_KEY, remoteUpdatedAt);   
+                TokiStorage.setItem(REMOTE_AT_KEY, remoteUpdatedAt);   
 
-                if (localStorage.getItem('toki_unpushed_changes') !== 'true') {
-                    localStorage.setItem(SYNC_AT_KEY, Date.now().toString());
+                if (TokiStorage.getItem('toki_unpushed_changes') !== 'true') {
+                    TokiStorage.setItem(SYNC_AT_KEY, Date.now().toString());
                 }
                 return true;
             } catch(e) {
@@ -978,7 +988,7 @@
             try {
                 const data = await this.request({ url: `https://api.github.com/gists/${this.getGistId()}` });
                 const remoteUpdatedAt = data.updated_at;
-                const lastRemoteAt = localStorage.getItem(REMOTE_AT_KEY);
+                const lastRemoteAt = TokiStorage.getItem(REMOTE_AT_KEY);
                 return remoteUpdatedAt !== lastRemoteAt;
             } catch (e) {
                 console.error('Failed to check remote update status:', e);
@@ -1077,11 +1087,11 @@
                         data: { files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(localData) } } }
                     });
                     
-                    localStorage.setItem(REMOTE_AT_KEY, data.updated_at);
-                    localStorage.setItem(DIRTY_KEY, '0');
-                    localStorage.setItem('toki_last_push_time', Date.now().toString());
-                    localStorage.setItem(SYNC_AT_KEY, Date.now().toString());
-                    localStorage.removeItem('toki_unpushed_changes');
+                    TokiStorage.setItem(REMOTE_AT_KEY, data.updated_at);
+                    TokiStorage.setItem(DIRTY_KEY, '0');
+                    TokiStorage.setItem('toki_last_push_time', Date.now().toString());
+                    TokiStorage.setItem(SYNC_AT_KEY, Date.now().toString());
+                    TokiStorage.removeItem('toki_unpushed_changes');
 
                     if (isManual) TokiUI.toast('✅ 업로드 완료!', 'success');
                 } catch(e) {
@@ -1103,7 +1113,7 @@
             };
 
             const now = Date.now();
-            const lastPush = parseInt(localStorage.getItem('toki_last_push_time') || '0');
+            const lastPush = parseInt(TokiStorage.getItem('toki_last_push_time') || '0');
             const MIN_PUSH_INTERVAL = 10000;
 
             if (force) {
@@ -1160,7 +1170,7 @@
                     <div style="margin-bottom:20px; display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:bold; color:var(--toki-text-sub);">
                         <span>🔔 자동 스캔 알림 받기</span>
                         <label class="toki-pin-toggle" style="padding:4px 8px; border-radius:6px; font-size:12px; margin:0;">
-                            <input type="checkbox" id="toki-auto-notice-toggle" ${localStorage.getItem('toki_auto_scan_notice') !== 'false' ? 'checked' : ''}> 활성화
+                            <input type="checkbox" id="toki-auto-notice-toggle" ${TokiStorage.getItem('toki_auto_scan_notice') !== 'false' ? 'checked' : ''}> 활성화
                         </label>
                     </div>
                     <div class="toki-sync-btns">
@@ -1241,7 +1251,7 @@
             rateTimer = setInterval(updateRateUI, 1000);
 
             document.getElementById('toki-auto-notice-toggle').onchange = (e) => {
-                localStorage.setItem('toki_auto_scan_notice', e.target.checked ? 'true' : 'false');
+                TokiStorage.setItem('toki_auto_scan_notice', e.target.checked ? 'true' : 'false');
                 TokiUI.toast(e.target.checked ? '🔔 자동 스캔 알림이 활성화되었습니다.' : '🔕 자동 스캔 알림이 비활성화되었습니다.', 'success');
             };
 
@@ -1291,7 +1301,7 @@
                                 if (pullSuccess) {
                                     this.push(true);
                                     TokiUI.toast('웹 동기화 연결 성공 (데이터 병합 완료)!', 'success');
-                                    localStorage.setItem(DIRTY_KEY, '1');
+                                    TokiStorage.setItem(DIRTY_KEY, '1');
                                     if (typeof renderFavoritesList === 'function') renderFavoritesList();
                                     close();
                                 } else {
@@ -1305,7 +1315,7 @@
                                 const pullSuccess = await this.pull({ forceOverwrite: true });
                                 if (pullSuccess) {
                                     TokiUI.toast('웹 동기화 연결 성공 (로컬 데이터 덮어쓰기 완료)!', 'success');
-                                    localStorage.setItem(DIRTY_KEY, '1');
+                                    TokiStorage.setItem(DIRTY_KEY, '1');
                                     if (typeof renderFavoritesList === 'function') renderFavoritesList();
                                     close();
                                 } else {
@@ -1324,7 +1334,7 @@
                             if (success) {
                                 TokiUI.toast('웹 동기화 연결 성공!', 'success');
                                 this.push(true); 
-                                localStorage.setItem(DIRTY_KEY, '1');
+                                TokiStorage.setItem(DIRTY_KEY, '1');
                                 if (typeof renderFavoritesList === 'function') renderFavoritesList();
                                 close();
                             } else {
@@ -1365,7 +1375,7 @@
     };
 
     function saveSortPref(pref) { 
-        localStorage.setItem(PREF_KEY, pref); 
+        TokiStorage.setItem(PREF_KEY, pref); 
     }
 
     // Dynamic SWR Cache TTL calculation
@@ -1523,12 +1533,12 @@
             }
 
             if (typeof renderFavoritesList === 'function') renderFavoritesList();
-            localStorage.setItem(DIRTY_KEY, '0');
+            TokiStorage.setItem(DIRTY_KEY, '0');
         }
     };
 
     function exportData() {
-        const data = localStorage.getItem(STORAGE_KEY) || '{}';
+        const data = TokiStorage.getItem(STORAGE_KEY) || '{}';
         const blob = new Blob([data], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -2017,7 +2027,7 @@
         const currentMarks = getBookmarks();
         let queue = [];
         try {
-            queue = JSON.parse(localStorage.getItem(SCAN_QUEUE_KEY) || '[]');
+            queue = JSON.parse(TokiStorage.getItem(SCAN_QUEUE_KEY) || '[]');
         } catch(e) { queue = []; }
 
         if (queue.length === 0) {
@@ -2047,7 +2057,7 @@
                     }
                 }
             }
-            localStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(queue));
+            TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(queue));
         }
 
         const totalKeys = queue.length;
@@ -2057,20 +2067,20 @@
         }
 
         let updateCount = 0;
-        let originalTotal = parseInt(localStorage.getItem('toki_scan_total_v20') || totalKeys);
+        let originalTotal = parseInt(TokiStorage.getItem('toki_scan_total_v20') || totalKeys);
         if (queue.length === totalKeys) {
-            localStorage.setItem('toki_scan_total_v20', totalKeys);
+            TokiStorage.setItem('toki_scan_total_v20', totalKeys);
             originalTotal = totalKeys;
         }
 
         const processItem = async () => {
             let q = [];
             try {
-                q = JSON.parse(localStorage.getItem(SCAN_QUEUE_KEY) || '[]');
+                q = JSON.parse(TokiStorage.getItem(SCAN_QUEUE_KEY) || '[]');
             } catch(e) { q = []; }
             if (q.length === 0) return;
             const item = q.shift();
-            localStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(q));
+            TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(q));
 
             const latestMarks = getBookmarks();
             const m = latestMarks[item.category]?.[item.id];
@@ -2200,7 +2210,7 @@
         const enqueue = async () => {
             let q = [];
             try {
-                q = JSON.parse(localStorage.getItem(SCAN_QUEUE_KEY) || '[]');
+                q = JSON.parse(TokiStorage.getItem(SCAN_QUEUE_KEY) || '[]');
             } catch(e) { q = []; }
             if (q.length === 0) return;
             await processItem();
@@ -2214,10 +2224,10 @@
 
         let finalQ = [];
         try {
-            finalQ = JSON.parse(localStorage.getItem(SCAN_QUEUE_KEY) || '[]');
+            finalQ = JSON.parse(TokiStorage.getItem(SCAN_QUEUE_KEY) || '[]');
         } catch(e) { finalQ = []; }
         if (finalQ.length === 0) {
-            localStorage.removeItem('toki_scan_total_v20');
+            TokiStorage.removeItem('toki_scan_total_v20');
             if (GistSync.getMode()) GistSync.push();
             tokiState.isScanning = false;
             dispatchSync({ type: 'DONE', count: updateCount, force: scanType === 'force', scanType: scanType, totalKeys: totalKeys });
@@ -2226,7 +2236,7 @@
 
     function updateScanUI(msg) {
         const btn = document.getElementById('checkUpdatesBtn');
-        const showAutoNotice = localStorage.getItem('toki_auto_scan_notice') !== 'false';
+        const showAutoNotice = TokiStorage.getItem('toki_auto_scan_notice') !== 'false';
 
         if (msg.type === 'PROGRESS') {
             tokiState.isScanning = true;
@@ -2374,20 +2384,20 @@
                 const success = await GistSync.pull();
                 if (success) {
                     TokiUI.toast('✅ 동기화 완료!', 'success');
-                    localStorage.setItem(DIRTY_KEY, '1');
+                    TokiStorage.setItem(DIRTY_KEY, '1');
                     renderFavoritesList();
                 }
             }
             tokiState.isSyncing = false;
         }
 
-        const dirtyCount = parseInt(localStorage.getItem(DIRTY_KEY) || '-1');
+        const dirtyCount = parseInt(TokiStorage.getItem(DIRTY_KEY) || '-1');
         if (document.getElementById('my-local-bookmarks') && dirtyCount === 0) {
-            localStorage.setItem('toki_fav_last_viewed', Date.now());
+            TokiStorage.setItem('toki_fav_last_viewed', Date.now());
             return;
         }
-        localStorage.setItem(DIRTY_KEY, '0');
-        localStorage.setItem('toki_fav_last_viewed', Date.now());
+        TokiStorage.setItem(DIRTY_KEY, '0');
+        TokiStorage.setItem('toki_fav_last_viewed', Date.now());
 
         document.querySelector('.page-top h1').innerHTML = '<span class="em" style="color:#ff4757;">★</span>로컬 북마크';
         const pageDesc = document.querySelector('.page-top .desc');
@@ -2397,7 +2407,7 @@
     }
 
     function renderFavoritesList() {
-        const lastFavViewAt = parseInt(localStorage.getItem('toki_fav_last_viewed') || '0');
+        const lastFavViewAt = parseInt(TokiStorage.getItem('toki_fav_last_viewed') || '0');
         const ONE_DAY = 24 * 60 * 60 * 1000;
 
         const mainContainer = document.querySelector('main.container');
@@ -2452,10 +2462,10 @@
         let markList = listByCategory[tokiState.activeTab] || [];
 
         const currentSort = getSortPref();
-        const pinUpMode = localStorage.getItem(PIN_UP_KEY) !== 'false';
-        const clrKeyVal = localStorage.getItem(PIN_CLR_KEY);
+        const pinUpMode = TokiStorage.getItem(PIN_UP_KEY) !== 'false';
+        const clrKeyVal = TokiStorage.getItem(PIN_CLR_KEY);
         const pinClrMode = clrKeyVal === null ? true : (clrKeyVal === 'true');
-        const sortAsc = localStorage.getItem(SORT_ASC_KEY) === 'true';
+        const sortAsc = TokiStorage.getItem(SORT_ASC_KEY) === 'true';
 
         markList.sort((a, b) => {
             if (pinUpMode) {
@@ -2732,7 +2742,7 @@
         document.querySelectorAll('.toki-tab-btn').forEach(btn => {
             btn.addEventListener('click', function() {
                 tokiState.activeTab = this.dataset.category;
-                localStorage.setItem('toki_fav_last_tab', tokiState.activeTab);
+                TokiStorage.setItem('toki_fav_last_tab', tokiState.activeTab);
                 renderFavoritesList();
             });
         });
@@ -2852,17 +2862,17 @@
 
         const sortSelect = document.getElementById('sortSelect');
         if (sortSelect) sortSelect.addEventListener('change', function() { saveSortPref(this.value); renderFavoritesList(); });
-        document.getElementById('sortDirBtn').addEventListener('click', function() { localStorage.setItem(SORT_ASC_KEY, !sortAsc); renderFavoritesList(); });
-        document.getElementById('pinUpCheck').addEventListener('change', function() { localStorage.setItem(PIN_UP_KEY, this.checked); renderFavoritesList(); });
-        document.getElementById('pinClrCheck').addEventListener('change', function() { localStorage.setItem(PIN_CLR_KEY, this.checked); renderFavoritesList(); });
+        document.getElementById('sortDirBtn').addEventListener('click', function() { TokiStorage.setItem(SORT_ASC_KEY, !sortAsc); renderFavoritesList(); });
+        document.getElementById('pinUpCheck').addEventListener('change', function() { TokiStorage.setItem(PIN_UP_KEY, this.checked); renderFavoritesList(); });
+        document.getElementById('pinClrCheck').addEventListener('change', function() { TokiStorage.setItem(PIN_CLR_KEY, this.checked); renderFavoritesList(); });
         document.getElementById('syncSettingsBtn').addEventListener('click', () => GistSync.showSettingsModal());
         document.getElementById('checkUpdatesBtn').addEventListener('click', (e) => {
             const isForce = e.shiftKey;
             if (isForce) {
-                localStorage.removeItem(SCAN_QUEUE_KEY);
+                TokiStorage.removeItem(SCAN_QUEUE_KEY);
                 runBackgroundScan('force');
             } else {
-                localStorage.removeItem(SCAN_QUEUE_KEY);
+                TokiStorage.removeItem(SCAN_QUEUE_KEY);
                 runBackgroundScan('smart');
             }
         });
@@ -2891,7 +2901,7 @@
             } else if (isDetail) {
                 if (!document.getElementById(ID_MANHWA_BTN)) injectManhwaButton();
             } else if (newPath === '/favorites') {
-                const dirty = localStorage.getItem(DIRTY_KEY);
+                const dirty = TokiStorage.getItem(DIRTY_KEY);
                 if (!document.getElementById(ID_BOOKMARKS_WRAPPER) || dirty !== '0') {
                     renderFavoritesPage();
                 }
@@ -2937,7 +2947,7 @@
     
     window.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden' && typeof GistSync !== 'undefined' && GistSync.getMode()) {
-            if (localStorage.getItem('toki_unpushed_changes') === 'true') {
+            if (TokiStorage.getItem('toki_unpushed_changes') === 'true') {
                 GistSync.push(true);
             }
         }
