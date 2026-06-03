@@ -123,6 +123,98 @@
             const hasWebtoon = 'webtoon' in data && typeof data.webtoon === 'object' && !Array.isArray(data.webtoon);
             const hasNovel = 'novel' in data && typeof data.novel === 'object' && !Array.isArray(data.novel);
             return hasManhwa || hasWebtoon || hasNovel;
+        },
+
+        parseSeriesPage: function(doc, text, category, m, scanType = 'force') {
+            const allEps = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a'));
+            const epList = allEps.filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
+            const paidEpsList = allEps.filter(el => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent.includes('🔒'));
+            const genreEls = doc.querySelectorAll('.hero-v2-tags .hero-v2-tag');
+
+            if (typeof parseStatus === 'function') m.status = parseStatus(doc);
+            m.lastScannedAt = Date.now();
+            if (!m.genres && genreEls.length > 0) m.genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
+
+            if (!m.author) m.author = TokiUtils.extractAuthor(text, doc.title);
+
+            const getEpNode = (el) => {
+                if (category === 'novel') return el.querySelector('.ne-title') || el.querySelector('.ne-num') || el;
+                return el.querySelector('.ne-title, .ep-row-v2-title strong, .ep-row-v2-title, .ne-num') || el;
+            };
+
+            const exShortEp = (str) => typeof extractShortEp === 'function' ? extractShortEp(str) : str;
+            const fetchedPaidEps = paidEpsList.map(el => exShortEp(getEpNode(el).textContent));
+            
+            const firstEpBtn = doc.querySelector('.cta-ghost, .nd-first-ep, .nd-actions .btn--primary');
+            if (firstEpBtn) {
+                m.firstEpLink = firstEpBtn.getAttribute('href');
+            } else if (allEps.length > 0) {
+                m.firstEpLink = allEps[allEps.length - 1].getAttribute('href');
+            }
+
+            let isNewEpReturn = false;
+
+            if (epList.length > 0) {
+                const epNode = getEpNode(epList[0]);
+                const fetchedLatestEp = epNode ? exShortEp(epNode.textContent) : '';
+                const fetchedLatestLink = epList[0].getAttribute('href');
+                const latestDateEl = epList[0].querySelector('.ep-row-v2-date, .ne-date');
+                const fetchedDate = latestDateEl ? latestDateEl.innerText.trim() : m.latestDate;
+
+                let exactTime = null;
+                if (paidEpsList.length === 0 && typeof parseExactUpdatedAt === 'function') exactTime = parseExactUpdatedAt(text);
+                let newParsedDate = exactTime;
+                if (typeof parseSiteDateToTimestamp === 'function' && !newParsedDate) newParsedDate = parseSiteDateToTimestamp(fetchedDate);
+
+                const isNewEp = (fetchedLatestEp !== m.latestEp);
+                const isPaidToFree = isNewEp && m.paidEps && m.paidEps.includes(fetchedLatestEp);
+
+                if (isPaidToFree) m.paidToFreeTransitionAt = Date.now();
+                m.paidEps = fetchedPaidEps;
+
+                if (scanType === 'force' || isNewEp || !m.exactUpdatedAt) {
+                    m.latestEp = fetchedLatestEp;
+                    m.latestEpLink = fetchedLatestLink;
+                    m.latestDate = fetchedDate;
+                    m.exactUpdatedAt = exactTime !== null ? exactTime : 0;
+                    m.parsedUpdatedAt = newParsedDate;
+                    
+                    if (isNewEp) isNewEpReturn = true;
+                }
+
+                if (m.lastReadEpLink || m.lastReadEp) {
+                    let lastIdx = -1;
+                    if (m.lastReadEpLink) {
+                        lastIdx = epList.findIndex(el => {
+                            const href = el.getAttribute('href');
+                            return href && href.includes(m.lastReadEpLink);
+                        });
+                    }
+                    if (lastIdx === -1 && m.lastReadEp) {
+                        lastIdx = epList.findIndex(el => exShortEp(getEpNode(el).textContent) === m.lastReadEp);
+                    }
+                    if (lastIdx !== -1) {
+                        m.lastReadEp = exShortEp(getEpNode(epList[lastIdx]).textContent);
+                        m.lastReadEpLink = epList[lastIdx].getAttribute('href');
+                    }
+
+                    if (lastIdx > 0) {
+                        const nextEl = epList[lastIdx - 1];
+                        m.nextEp = exShortEp(getEpNode(nextEl).textContent);
+                        m.nextEpLink = nextEl.getAttribute('href');
+                    } else if (lastIdx === 0) {
+                        m.nextEp = null; 
+                        m.nextEpLink = null;
+                    }
+                }
+            } else {
+                m.paidEps = fetchedPaidEps;
+                if (m.lastReadEp && allEps.length === 0) {
+                    m.lastReadEpLink = null;
+                    m.nextEpLink = null;
+                }
+            }
+            return isNewEpReturn;
         }
     };
 
@@ -142,6 +234,7 @@
           --toki-dropdown-bg: white; --toki-dropdown-shadow: 0 4px 12px rgba(0,0,0,0.15);
           --toki-done-bg: #dfe6e9; --toki-done-text: #636e72;
           --toki-modal-bg: #fff; --toki-modal-cancel: #dfe6e9;
+          --toki-missing-bg: rgba(255, 107, 129, 0.1); --toki-missing-border: #ff4757;
         }
         [data-theme="dark"] {
           --toki-bg: #1e1e2e; --toki-bg-sub: #181825; --toki-bg-input: #11111b;
@@ -163,9 +256,17 @@
         @keyframes toastFadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes modalFadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes modalSlideIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes alertPulse { 0% { border-color: rgba(255, 71, 87, 0.4); box-shadow: 0 0 0 0 rgba(255, 71, 87, 0.2); } 50% { border-color: rgba(255, 71, 87, 1); box-shadow: 0 0 0 4px rgba(255, 71, 87, 0); } 100% { border-color: rgba(255, 71, 87, 0.4); box-shadow: 0 0 0 0 rgba(255, 71, 87, 0); } }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
 
         .toki-up-badge { display: inline-flex; align-items: center; justify-content: center; background-color: #ff4757; color: white; border-radius: 4px; padding: 0 5px; height: 18px; font-size: 11px; font-weight: 900; animation: pulseUP 2s infinite; flex-shrink: 0; white-space: nowrap; line-height: 1; }
         .toki-clr-badge { display: inline-flex; align-items: center; justify-content: center; background-color: #636e72; color: white; border-radius: 4px; padding: 0 5px; height: 18px; font-size: 11px; font-weight: 900; flex-shrink: 0; white-space: nowrap; line-height: 1; }
+        .toki-missing-badge { display: inline-flex; align-items: center; justify-content: center; background-color: #ff4757; color: white; border-radius: 4px; padding: 0 5px; height: 18px; font-size: 11px; font-weight: 900; flex-shrink: 0; white-space: nowrap; line-height: 1; margin-right: 6px; }
+        .toki-card.is-missing { background: var(--toki-missing-bg) !important; border-color: var(--toki-missing-border) !important; animation: alertPulse 2.5s infinite; }
+        .toki-recovery-modal { background: var(--toki-modal-bg); border-radius: 12px; width: 400px; max-width: 90%; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); animation: modalSlideIn 0.3s forwards; text-align: left; }
+        .toki-recovery-modal .toki-spinner { width: 40px; height: 40px; border: 4px solid var(--toki-border); border-top-color: #ff4757; border-radius: 50%; animation: spin 1s linear infinite; margin: 20px auto; }
+        .toki-recovery-item { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--toki-border); border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: 0.2s; background: var(--toki-bg-sub); }
+        .toki-recovery-item:hover { border-color: #ff4757; background: rgba(255, 71, 87, 0.05); transform: translateY(-2px); }
         .toki-control-bar { display: flex; justify-content: space-between; align-items: center; background: var(--toki-bg-sub); padding: 12px 16px; border-radius: 8px; margin: 15px 0 25px 0; border: 1px solid var(--toki-border); box-shadow: var(--toki-card-shadow); flex-wrap: wrap; gap: 10px; }
         .toki-card { background: var(--toki-bg); border-radius: 8px; margin-bottom: 12px; padding: 12px; border: 1px solid var(--toki-border-light); box-shadow: var(--toki-card-shadow); display: flex; flex-direction: column; gap: 12px; }
         .toki-card-top { display: flex; text-decoration: none; color: inherit; align-items: center; }
@@ -2090,94 +2191,26 @@
 
             try {
                 const res = await fetch(m.url, { cache: 'no-store' });
+                if (res.status >= 500) throw new Error('Server error: ' + res.status);
                 const text = await res.text();
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(text, 'text/html');
 
-                const allEps = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a'));
-                const epList = allEps.filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
-                const paidEpsList = allEps.filter(el => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent.includes('🔒'));
-                const genreEls = doc.querySelectorAll('.hero-v2-tags .hero-v2-tag');
-
-                m.status = parseStatus(doc);
-                m.lastScannedAt = Date.now();
-                if (!m.genres && genreEls.length > 0) m.genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
-
-                if (!m.author) {
-                    m.author = TokiUtils.extractAuthor(text, doc.title);
-                }
-
-                const getEpNode = (el) => {
-                    if (item.category === 'novel') {
-                        return el.querySelector('.ne-title') || el.querySelector('.ne-num') || el;
+                const is404 = res.status === 404 || 
+                              doc.title.includes('404:') || 
+                              text.includes('작품을 찾을 수 없습니다') ||
+                              (!doc.querySelector('.hero-v2-title, .novel-title') && doc.title.includes('찾을 수 없'));
+                
+                if (is404) {
+                    m.isMissing = true;
+                    m.lastScannedAt = Date.now();
+                } else {
+                    if (m.isMissing === true) m.isMissing = false;
+                    const isNewEp = TokiUtils.parseSeriesPage(doc, text, item.category, m, scanType);
+                    if (isNewEp) {
+                        updateCount++;
                     }
-                    return el.querySelector('.ne-title, .ep-row-v2-title strong, .ep-row-v2-title, .ne-num') || el;
-                };
-
-                const fetchedPaidEps = paidEpsList.map(el => extractShortEp(getEpNode(el).textContent));
-
-                if (epList.length > 0) {
-                    const epNode = getEpNode(epList[0]);
-                    const fetchedLatestEp = epNode ? extractShortEp(epNode.textContent) : '';
-                    const fetchedLatestLink = epList[0].getAttribute('href');
-                    const latestDateEl = epList[0].querySelector('.ep-row-v2-date, .ne-date');
-                    const fetchedDate = latestDateEl ? latestDateEl.innerText.trim() : m.latestDate;
-
-                    const exactTime = parseExactUpdatedAt(text);
-                    const newParsedDate = exactTime || parseSiteDateToTimestamp(fetchedDate);
-
-                    const isNewEp = (fetchedLatestEp !== m.latestEp);
-                    const isPaidToFree = isNewEp && m.paidEps && m.paidEps.includes(fetchedLatestEp);
-
-                    if (isPaidToFree) {
-                        m.paidToFreeTransitionAt = Date.now();
-                    }
-                    m.paidEps = fetchedPaidEps;
-
-                    if (scanType === 'force' || isNewEp || !m.exactUpdatedAt) {
-                        m.latestEp = fetchedLatestEp;
-                        m.latestEpLink = fetchedLatestLink;
-                        m.latestDate = fetchedDate;
-                        if (exactTime !== null) m.exactUpdatedAt = exactTime;
-                        m.parsedUpdatedAt = newParsedDate;
-                        
-                        if (isNewEp) {
-                            updateCount++;
-                        }
-                    }
-
-                    if (m.lastReadEpLink || m.lastReadEp) {
-                        let lastIdx = -1;
-                        if (m.lastReadEpLink) {
-                            lastIdx = epList.findIndex(el => {
-                                const href = el.getAttribute('href');
-                                return href && href.includes(m.lastReadEpLink);
-                            });
-                        }
-                        
-                        if (lastIdx === -1 && m.lastReadEp) {
-                            lastIdx = epList.findIndex(el => {
-                                const titleNode = getEpNode(el);
-                                return extractShortEp(titleNode.textContent) === m.lastReadEp;
-                            });
-                        }
-
-                        if (lastIdx !== -1) {
-                            m.lastReadEp = extractShortEp(getEpNode(epList[lastIdx]).textContent);
-                        }
-
-                        if (lastIdx > 0) {
-                            const nextEl = epList[lastIdx - 1];
-                            const nextNode = getEpNode(nextEl);
-                            
-                            m.nextEp = extractShortEp(nextNode.textContent);
-                            m.nextEpLink = nextEl.getAttribute('href');
-                        } else if (lastIdx === 0) {
-                            m.nextEp = null; 
-                            m.nextEpLink = null;
-                        }
-                    }
-                }
+                } // End of is404 else block
             } catch(e) {
                 console.error('Scan failed for title:', m.title);
             }
@@ -2200,7 +2233,8 @@
                     latestUpdatedAt: m.latestUpdatedAt,
                     lastReadEp: m.lastReadEp,
                     nextEp: m.nextEp,
-                    nextEpLink: m.nextEpLink
+                    nextEpLink: m.nextEpLink,
+                    isMissing: m.isMissing
                 };
                 saveBookmarks(currentLatestMarks);
             }
@@ -2467,6 +2501,9 @@
         const sortAsc = TokiStorage.getItem(SORT_ASC_KEY) === 'true';
 
         markList.sort((a, b) => {
+            if (a.isMissing && !b.isMissing) return -1;
+            if (!a.isMissing && b.isMissing) return 1;
+
             if (pinUpMode) {
                 if (a.hasNewUp && !b.hasNewUp) return -1;
                 if (!a.hasNewUp && b.hasNewUp) return 1;
@@ -2653,7 +2690,8 @@
         } else {
             html += `<div id="toki-card-list-wrap" style="display:flex; flex-direction:column;">`;
             markList.forEach(m => {
-                const badgeHtml = m.hasNewUp ? `<span class="toki-up-badge">UP</span>` : (m.isClr ? `<span class="toki-clr-badge">CLR</span>` : '');
+                const isMissing = m.isMissing === true;
+                const badgeHtml = isMissing ? `<span class="toki-missing-badge">주소 끊김</span>` : (m.hasNewUp ? `<span class="toki-up-badge">UP</span>` : (m.isClr ? `<span class="toki-clr-badge">CLR</span>` : ''));
                 const paidInfo = (m.paidEps && m.paidEps.length > 0) ? `<div class="toki-genre" style="color:#ff7675; font-weight:bold; margin-top:2px;">[🔒 유료 대기: ${m.paidEps.length}개]</div>` : '';
                 const genreHtml = (m.genres ? `<div class="toki-genre">${m.genres}</div>` : '') + paidInfo;
                 const authorHtml = m.author ? `<div class="toki-author">✍️ ${m.author}</div>` : '';
@@ -2665,7 +2703,9 @@
                     : `<span style="font-size:10px; background:#0984e3; color:white; border-radius:4px; padding:0 5px; height:18px; display:inline-flex; align-items:center; justify-content:center; font-weight:800; line-height:1; flex-shrink:0;">연재</span>`;
 
                 let actionBtns = '';
-                if (!m.lastReadEpLink) {
+                if (isMissing) {
+                    actionBtns = `<button data-id="${m.id}" data-category="${m.category}" class="toki-btn toki-btn-main toki-recovery-btn" style="background:#ff4757; color:white; border:none; width:100%;">🔍 새 주소로 데이터 승계</button>`;
+                } else if (!m.lastReadEpLink) {
                     actionBtns = `<a href="${m.firstEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#00b894; color:white;">첫화부터 보기</a>`;
                 } else if (m.nextEpLink) {
                     const nextText = m.nextEp === '다음화' ? '다음화 보기' : `다음화 보기 (${m.nextEp})`;
@@ -2686,8 +2726,8 @@
                 }
 
                 html += `
-                <div class="toki-card" id="bookmark-${m.id}" data-title="${m.title.replace(/"/g, '&quot;')}" data-author="${m.author ? m.author.replace(/"/g, '&quot;') : ''}" data-status="${m.status}" data-reading="${m.lastReadEp != null}" data-genres="${m.genres}" style="${m.hasNewUp ? 'background:var(--toki-highlight-bg); border-color:var(--toki-highlight-border);' : ''}">
-                    <a class="toki-card-top" href="${m.url}">
+                <div class="toki-card ${isMissing ? 'is-missing' : ''}" id="bookmark-${m.id}" data-title="${m.title.replace(/"/g, '&quot;')}" data-author="${m.author ? m.author.replace(/"/g, '&quot;') : ''}" data-status="${m.status}" data-reading="${m.lastReadEp != null}" data-genres="${m.genres}" style="${(!isMissing && m.hasNewUp) ? 'background:var(--toki-highlight-bg); border-color:var(--toki-highlight-border);' : ''}">
+                    <a class="toki-card-top" ${isMissing ? 'href="javascript:void(0);"' : `href="${m.url}"`}>
                         <div class="toki-thumb">
                             <img src="${m.thumb}" alt="thumb">
                         </div>
@@ -2731,6 +2771,15 @@
                     const id = delBtn.getAttribute('data-id');
                     const category = delBtn.getAttribute('data-category');
                     await removeTokiLocalBookmark(id, category, e);
+                }
+                
+                const recBtn = e.target.closest('.toki-recovery-btn');
+                if (recBtn) {
+                    const id = recBtn.getAttribute('data-id');
+                    const category = recBtn.getAttribute('data-category');
+                    if (typeof window.showRecoveryModal === 'function') {
+                        window.showRecoveryModal(id, category, recBtn);
+                    }
                 }
             });
             wrapper.dataset.listener = 'true';
@@ -2934,6 +2983,250 @@
         }
         runBackgroundScan('auto');
     })();
+
+    window.showRecoveryModal = async function(id, category, btnElement) {
+        const marks = getBookmarks();
+        const m = marks[category] && marks[category][id];
+        if (!m) return;
+
+        let cleanTitle = m.title.replace(/\[단독\]|\(완결\)|\[.*?\]|\(.*?\)/g, '').trim();
+        const words = cleanTitle.split(/\s+/);
+        if (words.length > 3) {
+            cleanTitle = words.slice(0, 3).join(' ');
+        }
+
+        const originalBtnText = btnElement ? btnElement.innerHTML : '';
+        if (btnElement) {
+            btnElement.innerHTML = `<span class="toki-spinner" style="width:14px;height:14px;border-width:2px;display:inline-block;vertical-align:middle;margin-right:5px;border-top-color:white;border-left-color:white;"></span>검색 중...`;
+            btnElement.style.pointerEvents = 'none';
+            btnElement.style.opacity = '0.7';
+        }
+
+        try {
+            let results = [];
+            
+            const fetchSearch = async (query, matchType = '') => {
+                const searchUrl = `/search?q=${encodeURIComponent(query)}&kind=${category}${matchType ? '&match=' + matchType : ''}`;
+                const res = await fetch(searchUrl);
+                const text = await res.text();
+                const doc = new DOMParser().parseFromString(text, 'text/html');
+                const cards = doc.querySelectorAll('a[href*="/' + category + '/"]');
+                
+                const found = [];
+                const uniqueUrls = new Set();
+                cards.forEach(a => {
+                    const url = a.getAttribute('href');
+                    if (uniqueUrls.has(url)) return;
+                    const segments = url.split('/').filter(Boolean);
+                    if (segments.length > 2) return;
+                    const titleEl = a.querySelector('.title, .post-title, strong, h3, .search-title, .subject') || a;
+                    let titleText = titleEl.textContent.trim();
+                    if (!titleText) return;
+
+                    const imgNode = a.querySelector('img.search-thumb-img') || a.querySelector('img:not(.platform-icon)') || a.querySelector('img');
+                    const thumb = imgNode ? (imgNode.getAttribute('src') || imgNode.getAttribute('data-src')) : '';
+
+                    const kindBadge = a.querySelector('.kind-badge');
+                    const kind = kindBadge ? kindBadge.textContent.trim() : '';
+
+                    const genreEl = a.querySelector('.genre');
+                    const genre = genreEl ? genreEl.textContent.trim() : '';
+
+                    const epEl = a.querySelector('.ep');
+                    const ep = epEl ? epEl.textContent.trim() : '';
+
+                    uniqueUrls.add(url);
+                    found.push({ url, title: titleText, thumb, kind, genre, ep });
+                });
+                
+                const fetchPromises = found.slice(0, 5).map(async (r) => {
+                    try {
+                        const pageRes = await fetch(r.url);
+                        const pageText = await pageRes.text();
+                        const pageDoc = new DOMParser().parseFromString(pageText, 'text/html');
+                        
+                        const tempM = {};
+                        TokiUtils.parseSeriesPage(pageDoc, pageText, category, tempM, 'force');
+                        
+                        if (tempM.latestEp) {
+                            r.ep = tempM.latestEp;
+                        } else {
+                            r.ep = ''; 
+                        }
+                        r.paidEpsLength = tempM.paidEps ? tempM.paidEps.length : 0;
+                        if (tempM.genres) {
+                            r.genre = tempM.genres;
+                        }
+                    } catch(e) {}
+                });
+                await Promise.all(fetchPromises);
+                
+                return found;
+            };
+
+            const exactQuery = cleanTitle.replace(/\s+/g, '_');
+            results = await fetchSearch(exactQuery, 'exact');
+
+            if (results.length === 0) {
+                results = await fetchSearch(cleanTitle);
+            }
+
+            if (results.length === 0) {
+                const tokens = cleanTitle.split(/\s+/);
+                while (tokens.length > 1 && results.length === 0) {
+                    tokens.pop();
+                    results = await fetchSearch(tokens.join(' '));
+                }
+            }
+
+            if (btnElement) {
+                btnElement.innerHTML = originalBtnText;
+                btnElement.style.pointerEvents = 'auto';
+                btnElement.style.opacity = '1';
+            }
+
+            let modal = document.getElementById('toki-recovery-modal-wrap');
+            if (modal) modal.remove();
+            
+            modal = document.createElement('div');
+            modal.id = 'toki-recovery-modal-wrap';
+            modal.className = 'toki-modal-backdrop';
+            modal.innerHTML = `
+                <div class="toki-recovery-modal">
+                    <div class="toki-modal-title">주소 복구 (데이터 승계)</div>
+                    <div class="toki-modal-desc">
+                        <strong>${m.title}</strong><br>
+                        승계할 작품을 선택해주세요.
+                    </div>
+                    <div id="toki-recovery-results" style="max-height: 300px; overflow-y: auto; overflow-x: hidden; margin-bottom: 20px; padding: 2px;">
+                        <div class="toki-spinner"></div>
+                    </div>
+                    <div class="toki-modal-btns">
+                        <button id="toki-recovery-close-btn" class="toki-modal-btn cancel">닫기</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            document.getElementById('toki-recovery-close-btn').addEventListener('click', () => {
+                const m = document.getElementById('toki-recovery-modal-wrap');
+                if (m) m.remove();
+            });
+
+            let resultsHtml = '';
+            if (results.length === 0) {
+                resultsHtml = `<div style="text-align:center; padding: 20px; color:var(--toki-text-sub);">검색 결과가 없습니다.<br>제목이 완전히 변경된 경우 새로 북마크해주세요.</div>`;
+            } else {
+                results.forEach(r => {
+                    const encodedUrl = encodeURIComponent(r.url);
+                    const kindHtml = r.kind ? `<span style="font-size:10px; background:#0984e3; color:white; border-radius:4px; padding:2px 5px; margin-right:6px; font-weight:800; display:inline-block; vertical-align:middle; line-height:1;">${r.kind}</span>` : '';
+                    const genreHtml = r.genre ? `<div style="font-size:11px; color:var(--toki-text-sub); margin-bottom:4px; word-break:keep-all;">${r.genre}</div>` : '';
+                    const paidHtml = (r.paidEpsLength && r.paidEpsLength > 0) ? `<div style="font-size:11px; color:#ff7675; font-weight:bold; margin-bottom:4px;">[🔒 유료 대기: ${r.paidEpsLength}개]</div>` : '';
+                    const epHtml = r.ep ? `<strong style="font-size:11px; color:#ff4757;">📡 업데이트: ${r.ep}</strong>` : '';
+
+                    resultsHtml += `
+                        <div class="toki-recovery-item" data-url="${encodedUrl}" style="align-items:center;">
+                            <div style="width:65px; height:90px; border-radius:6px; overflow:hidden; flex-shrink:0; background:var(--toki-border); box-shadow:0 2px 4px rgba(0,0,0,0.15);">
+                                ${r.thumb ? `<img src="${r.thumb}" style="width:100%; height:100%; object-fit:cover;">` : ''}
+                            </div>
+                            <div style="display:flex; flex-direction:column; justify-content:center; flex-grow:1;">
+                                <div style="font-weight:bold; font-size:15px; color:var(--toki-text); margin-bottom:6px; line-height:1.4;">
+                                    ${kindHtml}<span style="word-break:keep-all; vertical-align:middle;">${r.title}</span>
+                                </div>
+                                ${genreHtml}
+                                ${paidHtml}
+                                <div style="display:flex; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:4px;">
+                                    ${epHtml}
+                                </div>
+                                <div style="font-size:12px; color:#ff4757; font-weight:bold;">↳ 이 작품으로 데이터 승계 ➔</div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            document.getElementById('toki-recovery-results').innerHTML = resultsHtml;
+            
+            document.querySelectorAll('.toki-recovery-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    if (typeof window.performMigration === 'function') {
+                        window.performMigration(id, category, item.getAttribute('data-url'));
+                    }
+                });
+            });
+
+        } catch (e) {
+            document.getElementById('toki-recovery-results').innerHTML = `<div style="text-align:center; color:#ff4757; padding: 20px;">검색 중 오류가 발생했습니다.</div>`;
+        }
+    };
+
+    window.performMigration = async function(oldId, category, encodedNewUrl, btnElement = null) {
+        const newUrl = decodeURIComponent(encodedNewUrl);
+        const marks = getBookmarks();
+        const oldM = marks[category] && marks[category][oldId];
+        if (!oldM) return;
+
+        const confirmed = await TokiUI.confirm('주소 복구 (데이터 승계)', '기존 열람 기록을 이 작품으로 승계하시겠습니까?');
+        if (!confirmed) return;
+
+        const resultsContainer = document.getElementById('toki-recovery-results');
+        if (resultsContainer) {
+            resultsContainer.innerHTML = `
+                <div class="toki-spinner"></div>
+                <div style="text-align:center; color:var(--toki-text-sub); font-size:13px;">에피소드 링크 재매핑 중...</div>
+            `;
+        }
+
+        try {
+            const res = await fetch(newUrl);
+            const text = await res.text();
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(text, 'text/html');
+
+            const newIdMatch = newUrl.match(new RegExp(`/${category}/([0-9]+)`));
+            if (!newIdMatch) throw new Error("Invalid new URL format");
+            const newId = newIdMatch[1];
+
+            const newM = JSON.parse(JSON.stringify(oldM));
+            newM.id = newId;
+            newM.url = newUrl;
+            newM.isMissing = false;
+            
+            const oldLatestEp = newM.latestEp;
+            TokiUtils.parseSeriesPage(doc, text, category, newM, 'force');
+            if (newM.latestEp !== oldLatestEp) {
+                newM.latestUpdatedAt = Date.now();
+            }
+            
+            marks[category][newId] = newM;
+            if (newId !== oldId) {
+                delete marks[category][oldId];
+            }
+            
+            saveBookmarks(marks);
+            document.getElementById('toki-recovery-modal-wrap').remove();
+            
+            if (typeof renderFavoritesList === 'function') renderFavoritesList();
+            
+            const toast = document.createElement('div');
+            toast.className = 'toki-toast success';
+            toast.innerText = '성공적으로 복구되었습니다!';
+            let container = document.getElementById('toki-toast-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'toki-toast-container';
+                document.body.appendChild(container);
+            }
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('hiding');
+                setTimeout(() => toast.remove(), 200);
+            }, 3000);
+
+        } catch (e) {
+            console.error(e);
+            resultsContainer.innerHTML = `<div style="text-align:center; color:#ff4757; padding: 20px;">승계 처리 중 오류가 발생했습니다.</div>`;
+        }
+    };
 
     if (typeof window !== 'undefined') {
         window.tokiState = tokiState;
