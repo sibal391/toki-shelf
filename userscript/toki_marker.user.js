@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260601235110
+// @version        260604072012
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -105,6 +105,16 @@
             return "";
         },
 
+        getCleanTitle: (title) => {
+            if (!title) return "";
+            let cleanTitle = title.replace(/\[단독\]|\(완결\)|\[.*?\]|\(.*?\)/g, '').trim();
+            const words = cleanTitle.split(/\s+/);
+            if (words.length > 3) {
+                cleanTitle = words.slice(0, 3).join(' ');
+            }
+            return cleanTitle;
+        },
+
         ensureV10Structure: (data) => {
             if (!data || typeof data !== 'object' || Array.isArray(data)) {
                 return { manhwa: {}, webtoon: {}, novel: {} };
@@ -123,6 +133,67 @@
             const hasWebtoon = 'webtoon' in data && typeof data.webtoon === 'object' && !Array.isArray(data.webtoon);
             const hasNovel = 'novel' in data && typeof data.novel === 'object' && !Array.isArray(data.novel);
             return hasManhwa || hasWebtoon || hasNovel;
+        },
+
+        searchSeries: async function(query, category, matchType = '', fetchDetails = true) {
+            const searchUrl = `/search?q=${encodeURIComponent(query)}&kind=${category}${matchType ? '&match=' + matchType : ''}`;
+            const res = await fetch(searchUrl);
+            const text = await res.text();
+            const doc = new DOMParser().parseFromString(text, 'text/html');
+            const cards = doc.querySelectorAll('a[href*="/' + category + '/"]');
+            
+            const found = [];
+            const uniqueUrls = new Set();
+            cards.forEach(a => {
+                const url = a.getAttribute('href');
+                if (uniqueUrls.has(url)) return;
+                const segments = url.split('/').filter(Boolean);
+                if (segments.length > 2) return;
+                const titleEl = a.querySelector('.title, .post-title, strong, h3, .search-title, .subject') || a;
+                let titleText = titleEl.textContent.trim();
+                if (!titleText) return;
+
+                const imgNode = a.querySelector('img.search-thumb-img') || a.querySelector('img:not(.platform-icon)') || a.querySelector('img');
+                const thumb = imgNode ? (imgNode.getAttribute('src') || imgNode.getAttribute('data-src')) : '';
+
+                const kindBadge = a.querySelector('.kind-badge');
+                const kind = kindBadge ? kindBadge.textContent.trim() : '';
+
+                const genreEl = a.querySelector('.genre');
+                const genre = genreEl ? genreEl.textContent.trim() : '';
+
+                const epEl = a.querySelector('.ep');
+                const ep = epEl ? epEl.textContent.trim() : '';
+
+                uniqueUrls.add(url);
+                found.push({ url, title: titleText, thumb, kind, genre, ep });
+            });
+            
+            if (fetchDetails) {
+                const fetchPromises = found.slice(0, 5).map(async (r) => {
+                    try {
+                        const pageRes = await fetch(r.url);
+                        const pageText = await pageRes.text();
+                        const pageDoc = new DOMParser().parseFromString(pageText, 'text/html');
+                        
+                        const tempM = {};
+                        TokiUtils.parseSeriesPage(pageDoc, pageText, category, tempM, 'force');
+                        
+                        if (tempM.latestEp) {
+                            r.ep = tempM.latestEp;
+                        } else {
+                            r.ep = ''; 
+                        }
+                        r.paidEpsLength = tempM.paidEps ? tempM.paidEps.length : 0;
+                        if (tempM.genres) {
+                            r.genre = tempM.genres;
+                        }
+                    } catch(e) {}
+                });
+                await Promise.all(fetchPromises);
+            }
+            
+            return found;
         },
 
         parseSeriesPage: function(doc, text, category, m, scanType = 'force') {
@@ -2167,6 +2238,7 @@
         }
 
         let updateCount = 0;
+        let recoveredCount = 0;
         let originalTotal = parseInt(TokiStorage.getItem('toki_scan_total_v20') || totalKeys);
         if (queue.length === totalKeys) {
             TokiStorage.setItem('toki_scan_total_v20', totalKeys);
@@ -2189,6 +2261,8 @@
             const scannedIdx = originalTotal - q.length;
             dispatchSync({ type: 'PROGRESS', current: scannedIdx, total: originalTotal });
 
+            let autoMigrated = false;
+
             try {
                 const res = await fetch(m.url, { cache: 'no-store' });
                 if (res.status >= 500) throw new Error('Server error: ' + res.status);
@@ -2202,8 +2276,50 @@
                               (!doc.querySelector('.hero-v2-title, .novel-title') && doc.title.includes('찾을 수 없'));
                 
                 if (is404) {
-                    m.isMissing = true;
-                    m.lastScannedAt = Date.now();
+                    const cleanTitle = TokiUtils.getCleanTitle(m.title);
+                    const exactQuery = cleanTitle.replace(/\s+/g, '_');
+                    
+                    try {
+                        const results = await TokiUtils.searchSeries(exactQuery, item.category, 'exact', false);
+                        if (results.length === 1) {
+                            const r = results[0];
+                            const newRes = await fetch(r.url);
+                            const newText = await newRes.text();
+                            const newDoc = new DOMParser().parseFromString(newText, 'text/html');
+                            
+                            const urlSegments = r.url.split('/').filter(Boolean);
+                            const newId = urlSegments[urlSegments.length - 1].split('?')[0];
+                            const oldId = item.id;
+                            
+                            let newM = { ...m };
+                            newM.id = newId;
+                            newM.url = r.url;
+                            newM.isMissing = false;
+                            
+                            const oldLatestEp = newM.latestEp;
+                            TokiUtils.parseSeriesPage(newDoc, newText, item.category, newM, 'force');
+                            if (newM.latestEp !== oldLatestEp) {
+                                newM.latestUpdatedAt = Date.now();
+                                updateCount++;
+                            }
+                            
+                            const currentMarks = getBookmarks();
+                            currentMarks[item.category][newId] = newM;
+                            if (newId !== oldId) {
+                                delete currentMarks[item.category][oldId];
+                            }
+                            saveBookmarks(currentMarks);
+                            
+                            recoveredCount++;
+                            autoMigrated = true;
+                        } else {
+                            m.isMissing = true;
+                            m.lastScannedAt = Date.now();
+                        }
+                    } catch(e) {
+                        m.isMissing = true;
+                        m.lastScannedAt = Date.now();
+                    }
                 } else {
                     if (m.isMissing === true) m.isMissing = false;
                     const isNewEp = TokiUtils.parseSeriesPage(doc, text, item.category, m, scanType);
@@ -2217,26 +2333,28 @@
 
             await new Promise(resolve => setTimeout(resolve, 300));
 
-            const currentLatestMarks = getBookmarks();
-            if (currentLatestMarks[item.category]?.[item.id]) {
-                currentLatestMarks[item.category][item.id] = {
-                    ...currentLatestMarks[item.category][item.id],
-                    status: m.status,
-                    lastScannedAt: m.lastScannedAt,
-                    genres: m.genres,
-                    author: m.author,
-                    latestEp: m.latestEp,
-                    latestEpLink: m.latestEpLink,
-                    latestDate: m.latestDate,
-                    exactUpdatedAt: m.exactUpdatedAt,
-                    parsedUpdatedAt: m.parsedUpdatedAt,
-                    latestUpdatedAt: m.latestUpdatedAt,
-                    lastReadEp: m.lastReadEp,
-                    nextEp: m.nextEp,
-                    nextEpLink: m.nextEpLink,
-                    isMissing: m.isMissing
-                };
-                saveBookmarks(currentLatestMarks);
+            if (!autoMigrated) {
+                const currentLatestMarks = getBookmarks();
+                if (currentLatestMarks[item.category]?.[item.id]) {
+                    currentLatestMarks[item.category][item.id] = {
+                        ...currentLatestMarks[item.category][item.id],
+                        status: m.status,
+                        lastScannedAt: m.lastScannedAt,
+                        genres: m.genres,
+                        author: m.author,
+                        latestEp: m.latestEp,
+                        latestEpLink: m.latestEpLink,
+                        latestDate: m.latestDate,
+                        exactUpdatedAt: m.exactUpdatedAt,
+                        parsedUpdatedAt: m.parsedUpdatedAt,
+                        latestUpdatedAt: m.latestUpdatedAt,
+                        lastReadEp: m.lastReadEp,
+                        nextEp: m.nextEp,
+                        nextEpLink: m.nextEpLink,
+                        isMissing: m.isMissing
+                    };
+                    saveBookmarks(currentLatestMarks);
+                }
             }
         };
 
@@ -2263,7 +2381,7 @@
             TokiStorage.removeItem('toki_scan_total_v20');
             if (GistSync.getMode()) GistSync.push();
             tokiState.isScanning = false;
-            dispatchSync({ type: 'DONE', count: updateCount, force: scanType === 'force', scanType: scanType, totalKeys: totalKeys });
+            dispatchSync({ type: 'DONE', count: updateCount, recovered: recoveredCount, force: scanType === 'force', scanType: scanType, totalKeys: totalKeys });
         }
     }
 
@@ -2283,13 +2401,17 @@
             tokiState.isScanning = false;
             const isAuto = msg.scanType === 'auto';
 
-            if (msg.count > 0) {
+            if (msg.count > 0 || msg.recovered > 0) {
+                const recStr = msg.recovered > 0 ? ` / 자동 복구 ${msg.recovered}건` : '';
+                const cntStr = msg.count > 0 ? `신규 ${msg.count}건` : '';
+                const displayStr = cntStr && recStr ? `${cntStr}${recStr}` : (cntStr || recStr.replace(' / ', ''));
+                
                 if (!isAuto || showAutoNotice) {
-                    TokiUI.toast(`${msg.count}개의 작품에 새로운 회차가 있습니다.`, 'success');
+                    TokiUI.toast(`알림: ${displayStr}`, 'success');
                 }
                 if (btn) {
                     if (tokiState.btnTimeout) clearTimeout(tokiState.btnTimeout);
-                    btn.innerText = `완료! (${msg.count}건 갱신) 🎉`;
+                    btn.innerText = `완료! (${displayStr}) 🎉`;
                     btn.style.background = '#00b894';
                     tokiState.btnTimeout = setTimeout(() => { renderFavoritesList(); }, 1500);
                 }
@@ -2989,11 +3111,7 @@
         const m = marks[category] && marks[category][id];
         if (!m) return;
 
-        let cleanTitle = m.title.replace(/\[단독\]|\(완결\)|\[.*?\]|\(.*?\)/g, '').trim();
-        const words = cleanTitle.split(/\s+/);
-        if (words.length > 3) {
-            cleanTitle = words.slice(0, 3).join(' ');
-        }
+        const cleanTitle = TokiUtils.getCleanTitle(m.title);
 
         const originalBtnText = btnElement ? btnElement.innerHTML : '';
         if (btnElement) {
@@ -3005,77 +3123,18 @@
         try {
             let results = [];
             
-            const fetchSearch = async (query, matchType = '') => {
-                const searchUrl = `/search?q=${encodeURIComponent(query)}&kind=${category}${matchType ? '&match=' + matchType : ''}`;
-                const res = await fetch(searchUrl);
-                const text = await res.text();
-                const doc = new DOMParser().parseFromString(text, 'text/html');
-                const cards = doc.querySelectorAll('a[href*="/' + category + '/"]');
-                
-                const found = [];
-                const uniqueUrls = new Set();
-                cards.forEach(a => {
-                    const url = a.getAttribute('href');
-                    if (uniqueUrls.has(url)) return;
-                    const segments = url.split('/').filter(Boolean);
-                    if (segments.length > 2) return;
-                    const titleEl = a.querySelector('.title, .post-title, strong, h3, .search-title, .subject') || a;
-                    let titleText = titleEl.textContent.trim();
-                    if (!titleText) return;
-
-                    const imgNode = a.querySelector('img.search-thumb-img') || a.querySelector('img:not(.platform-icon)') || a.querySelector('img');
-                    const thumb = imgNode ? (imgNode.getAttribute('src') || imgNode.getAttribute('data-src')) : '';
-
-                    const kindBadge = a.querySelector('.kind-badge');
-                    const kind = kindBadge ? kindBadge.textContent.trim() : '';
-
-                    const genreEl = a.querySelector('.genre');
-                    const genre = genreEl ? genreEl.textContent.trim() : '';
-
-                    const epEl = a.querySelector('.ep');
-                    const ep = epEl ? epEl.textContent.trim() : '';
-
-                    uniqueUrls.add(url);
-                    found.push({ url, title: titleText, thumb, kind, genre, ep });
-                });
-                
-                const fetchPromises = found.slice(0, 5).map(async (r) => {
-                    try {
-                        const pageRes = await fetch(r.url);
-                        const pageText = await pageRes.text();
-                        const pageDoc = new DOMParser().parseFromString(pageText, 'text/html');
-                        
-                        const tempM = {};
-                        TokiUtils.parseSeriesPage(pageDoc, pageText, category, tempM, 'force');
-                        
-                        if (tempM.latestEp) {
-                            r.ep = tempM.latestEp;
-                        } else {
-                            r.ep = ''; 
-                        }
-                        r.paidEpsLength = tempM.paidEps ? tempM.paidEps.length : 0;
-                        if (tempM.genres) {
-                            r.genre = tempM.genres;
-                        }
-                    } catch(e) {}
-                });
-                await Promise.all(fetchPromises);
-                
-                return found;
-            };
-
             const exactQuery = cleanTitle.replace(/\s+/g, '_');
-            results = await fetchSearch(exactQuery, 'exact');
+            results = await TokiUtils.searchSeries(exactQuery, category, 'exact', true);
 
             if (results.length === 0) {
-                results = await fetchSearch(cleanTitle);
+                results = await TokiUtils.searchSeries(cleanTitle, category, '', true);
             }
 
             if (results.length === 0) {
                 const tokens = cleanTitle.split(/\s+/);
                 while (tokens.length > 1 && results.length === 0) {
                     tokens.pop();
-                    results = await fetchSearch(tokens.join(' '));
+                    results = await TokiUtils.searchSeries(tokens.join(' '), category, '', true);
                 }
             }
 
