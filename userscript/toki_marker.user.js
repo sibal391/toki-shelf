@@ -621,6 +621,18 @@
     };
 
     const GistSync = {
+        _executeLocked: async function(operationName, taskCallback) {
+            if (!navigator.locks) {
+                return await taskCallback();
+            }
+            return await navigator.locks.request('toki_global_sync_lock', { mode: 'exclusive', ifAvailable: true }, async (lock) => {
+                if (!lock) {
+                    console.warn(`[Sync] ${operationName} is blocked by another process.`);
+                    return false;
+                }
+                return await taskCallback();
+            });
+        },
         getToken: () => TokiCrypt.decrypt(TokiStorage.getItem('toki_gh_token')),
         getGistId: () => TokiStorage.getItem('toki_gist_id'),
         getMode: () => TokiStorage.getItem('toki_sync_mode') === 'true',
@@ -667,6 +679,14 @@
                     headers[key] = val;
                 }
             });
+
+            const dateStr = headers['date'];
+            if (dateStr) {
+                const serverTime = new Date(dateStr).getTime();
+                if (!isNaN(serverTime)) {
+                    TokiStorage.setItem('toki_clock_offset', (serverTime - Date.now()).toString());
+                }
+            }
             
             const remaining = headers['x-ratelimit-remaining'];
             const reset = headers['x-ratelimit-reset'];
@@ -680,12 +700,26 @@
                 TokiStorage.setItem('toki_rate_limit_limit', limit);
             }
 
-            if (remaining !== undefined) TokiStorage.setItem('toki_rate_limit_remaining', remaining);
-            if (reset !== undefined) TokiStorage.setItem('toki_rate_limit_reset', reset);
+            const currentReset = parseInt(TokiStorage.getItem('toki_rate_limit_reset') || '0');
+            const currentRemaining = parseInt(TokiStorage.getItem('toki_rate_limit_remaining') || '5000');
+
+            if (reset !== undefined && remaining !== undefined) {
+                const newReset = parseInt(reset);
+                const newRemaining = parseInt(remaining);
+                if (newReset > currentReset || (newReset === currentReset && newRemaining <= currentRemaining)) {
+                    TokiStorage.setItem('toki_rate_limit_remaining', remaining);
+                    TokiStorage.setItem('toki_rate_limit_reset', reset);
+                }
+            }
 
             if (remaining === '0') {
                 this.enterOfflineFallback(true);
             }
+        },
+
+        getNow: function() {
+            const offset = parseInt(TokiStorage.getItem('toki_clock_offset') || '0');
+            return Date.now() + offset;
         },
 
         getRateLimit: function() {
@@ -720,7 +754,7 @@
             if (!this.getMode() || !this.getToken()) return;
             
             const rate = this.getRateLimit();
-            const now = Date.now();
+            const now = this.getNow();
 
             if (this.isFallbackMode()) {
                 if (now >= rate.reset || rate.remaining > 0) {
@@ -770,12 +804,20 @@
         },
 
         pull: async function(options = { forceOverwrite: false }) {
+            return await this._executeLocked('PULL', async () => {
+                return await this._corePull(options);
+            });
+        },
+
+        _corePull: async function(options = { forceOverwrite: false }) {
             if (!this.getMode() || !this.getToken()) return false;
             
-            await this.checkAndRecoverSync();
-            
-            const rate = this.getRateLimit();
-            if (this.isFallbackMode() && Date.now() < rate.reset) {
+            tokiState.isSyncing = true;
+            try {
+                await this.checkAndRecoverSync();
+                
+                const rate = this.getRateLimit();
+            if (this.isFallbackMode() && this.getNow() < rate.reset) {
                 return false;
             }
 
@@ -924,13 +966,16 @@
                 console.error('Gist Pull Error:', e);
                 return false;
             }
+            } finally {
+                tokiState.isSyncing = false;
+            }
         },
 
         checkNeedPull: async function() {
             if (!this.getMode() || !this.getToken() || !this.getGistId()) return false;
             
             const rate = this.getRateLimit();
-            if (this.isFallbackMode() && Date.now() < rate.reset) {
+            if (this.isFallbackMode() && this.getNow() < rate.reset) {
                 return false;
             }
 
@@ -950,8 +995,8 @@
             if (!self.getMode() || !self.getToken()) return;
 
             const rate = self.getRateLimit();
-            if (self.isFallbackMode() && Date.now() < rate.reset) {
-                const diff = rate.reset - Date.now();
+            if (self.isFallbackMode() && self.getNow() < rate.reset) {
+                const diff = rate.reset - self.getNow();
                 const mins = Math.floor(diff / 60000);
                 const secs = Math.floor((diff % 60000) / 1000);
                 if (force) {
@@ -967,98 +1012,103 @@
                     pushDebounceTimer = setTimeout(() => self.push(false), 5000);
                     return;
                 }
-                tokiState.isPushing = true;
 
-                try {
-                    let remoteBookmarkCount = 0;
-                    let hasFetchedRemote = false;
+                return await self._executeLocked('PUSH', async () => {
+                    tokiState.isPushing = true;
+                    try {
+                        let remoteBookmarkCount = 0;
+                        let hasFetchedRemote = false;
 
-                    if (!self.getGistId()) {
-                        const success = await self.pull();
-                        if (!success) {
-                            if (isManual) TokiUI.toast('❌ Gist를 찾거나 생성할 수 없습니다.', 'error');
-                            return;
-                        }
-                    } else {
-                        const needPull = await self.checkNeedPull();
-                        if (needPull) {
-                            await self.pull();
-                        }
-
-                        try {
-                            const data = await self.request({ url: `https://api.github.com/gists/${self.getGistId()}` });
-                            const file = data.files['toki_bookmarks_sync.json'];
-                            if (file) {
-                                let content = file.content;
-                                if (file.truncated || !content) {
-                                    content = await this.request({ url: `${file.raw_url}?cb=${Date.now()}` });
-                                }
-                                const parsed = JSON.parse(content || '{}');
-                                const remoteNovel = Object.keys(parsed.novel || {}).length;
-                                const remoteManhwa = Object.keys(parsed.manhwa || {}).length;
-                                const remoteWebtoon = Object.keys(parsed.webtoon || {}).length;
-                                remoteBookmarkCount = remoteNovel + remoteManhwa + remoteWebtoon;
-                                hasFetchedRemote = true;
-                            }
-                        } catch (remoteErr) {
-                            console.error('Failed to get remote counts:', remoteErr);
-                        }
-                    }
-
-                    const localData = getBookmarks();
-                    const localNovel = Object.keys(localData.novel || {}).length;
-                    const localManhwa = Object.keys(localData.manhwa || {}).length;
-                    const localWebtoon = Object.keys(localData.webtoon || {}).length;
-                    const localBookmarkCount = localNovel + localManhwa + localWebtoon;
-
-                    // Safety Guard: Avoid overwriting existing remote backup with 0 local items
-                    if (localBookmarkCount === 0 && hasFetchedRemote && remoteBookmarkCount > 0) {
-                        if (isManual) {
-                            const userConfirmed = await TokiUI.confirm(
-                                '⚠️ 빈 데이터 업로드 경고',
-                                `현재 로컬(기기)의 북마크가 0개이지만, 백업 서버(Gist)에는 ${remoteBookmarkCount}개의 북마크가 저장되어 있습니다.\n\n정말로 서버의 백업 데이터를 모두 삭제하고 초기화하시겠습니까?`
-                            );
-                            if (!userConfirmed) {
-                                TokiUI.toast('❌ 업로드가 취소되었습니다. 서버 데이터 보호됨.', 'error');
+                        if (!self.getGistId()) {
+                            const success = await self._corePull();
+                            if (!success) {
+                                if (isManual) TokiUI.toast('❌ Gist를 찾거나 생성할 수 없습니다.', 'error');
                                 return;
                             }
                         } else {
-                            console.warn('Background push cancelled to protect remote data.');
-                            return;
+                            const needPull = await self.checkNeedPull();
+                            if (needPull) {
+                                await self._corePull();
+                            }
+
+                            const localData = getBookmarks();
+                            const localNovel = Object.keys(localData.novel || {}).length;
+                            const localManhwa = Object.keys(localData.manhwa || {}).length;
+                            const localWebtoon = Object.keys(localData.webtoon || {}).length;
+                            const localBookmarkCount = localNovel + localManhwa + localWebtoon;
+
+                            if (localBookmarkCount === 0) {
+                                try {
+                                    const data = await self.request({ url: `https://api.github.com/gists/${self.getGistId()}` });
+                                    const file = data.files['toki_bookmarks_sync.json'];
+                                    if (file) {
+                                        let content = file.content;
+                                        if (file.truncated || !content) {
+                                            content = await self.request({ url: `${file.raw_url}?cb=${Date.now()}` });
+                                        }
+                                        const parsed = JSON.parse(content || '{}');
+                                        const remoteNovel = Object.keys(parsed.novel || {}).length;
+                                        const remoteManhwa = Object.keys(parsed.manhwa || {}).length;
+                                        const remoteWebtoon = Object.keys(parsed.webtoon || {}).length;
+                                        remoteBookmarkCount = remoteNovel + remoteManhwa + remoteWebtoon;
+                                        hasFetchedRemote = true;
+                                    }
+                                } catch (remoteErr) {
+                                    console.error('Failed to get remote counts:', remoteErr);
+                                }
+                            }
+
+                            // Safety Guard: Avoid overwriting existing remote backup with 0 local items
+                            if (localBookmarkCount === 0 && hasFetchedRemote && remoteBookmarkCount > 0) {
+                                if (isManual) {
+                                    const userConfirmed = await TokiUI.confirm(
+                                        '⚠️ 빈 데이터 업로드 경고',
+                                        `현재 로컬(기기)의 북마크가 0개이지만, 백업 서버(Gist)에는 ${remoteBookmarkCount}개의 북마크가 저장되어 있습니다.\n\n정말로 서버의 백업 데이터를 모두 삭제하고 초기화하시겠습니까?`
+                                    );
+                                    if (!userConfirmed) {
+                                        TokiUI.toast('❌ 업로드가 취소되었습니다. 서버 데이터 보호됨.', 'error');
+                                        return;
+                                    }
+                                } else {
+                                    console.warn('Background push cancelled to protect remote data.');
+                                    return;
+                                }
+                            }
                         }
-                    }
 
-                    if (isManual) TokiUI.toast('☁️ 서버에 북마크를 업로드 중...');
+                        if (isManual) TokiUI.toast('☁️ 서버에 북마크를 업로드 중...');
 
-                    const data = await self.request({
-                        method: 'PATCH',
-                        url: `https://api.github.com/gists/${self.getGistId()}`,
-                        data: { files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(localData) } } }
-                    });
-                    
-                    TokiStorage.setItem(REMOTE_AT_KEY, data.updated_at);
-                    TokiStorage.setItem(DIRTY_KEY, '0');
-                    TokiStorage.setItem('toki_last_push_time', Date.now().toString());
-                    TokiStorage.setItem(SYNC_AT_KEY, Date.now().toString());
-                    TokiStorage.removeItem('toki_unpushed_changes');
+                        const dataToPush = getBookmarks();
+                        const data = await self.request({
+                            method: 'PATCH',
+                            url: `https://api.github.com/gists/${self.getGistId()}`,
+                            data: { files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(dataToPush) } } }
+                        });
+                        
+                        TokiStorage.setItem(REMOTE_AT_KEY, data.updated_at);
+                        TokiStorage.setItem(DIRTY_KEY, '0');
+                        TokiStorage.setItem('toki_last_push_time', Date.now().toString());
+                        TokiStorage.setItem(SYNC_AT_KEY, Date.now().toString());
+                        TokiStorage.removeItem('toki_unpushed_changes');
 
-                    if (isManual) TokiUI.toast('✅ 업로드 완료!', 'success');
-                } catch(e) {
-                    console.error('Gist Push Error:', e);
-                    if (isManual) {
-                        if (e.status === 403 || e.status === 429) {
-                            const r = self.getRateLimit();
-                            const diff = r.reset - Date.now();
-                            const mins = Math.max(0, Math.floor(diff / 60000));
-                            const secs = Math.max(0, Math.floor((diff % 60000) / 1000));
-                            TokiUI.toast(`⚠️ 할당량 소진: ${mins}분 ${secs}초 후 다시 시도하세요.`, 'error');
-                        } else {
-                            TokiUI.toast('❌ 업로드 실패: 토큰 또는 권한 확인', 'error');
+                        if (isManual) TokiUI.toast('✅ 업로드 완료!', 'success');
+                    } catch(e) {
+                        console.error('Gist Push Error:', e);
+                        if (isManual) {
+                            if (e.status === 403 || e.status === 429) {
+                                const r = self.getRateLimit();
+                                const diff = r.reset - self.getNow();
+                                const mins = Math.max(0, Math.floor(diff / 60000));
+                                const secs = Math.max(0, Math.floor((diff % 60000) / 1000));
+                                TokiUI.toast(`⚠️ 할당량 소진: ${mins}분 ${secs}초 후 다시 시도하세요.`, 'error');
+                            } else {
+                                TokiUI.toast('❌ 업로드 실패: 토큰 또는 권한 확인', 'error');
+                            }
                         }
+                    } finally {
+                        tokiState.isPushing = false;
                     }
-                } finally {
-                    tokiState.isPushing = false;
-                }
+                });
             };
 
             const now = Date.now();
@@ -1173,7 +1223,7 @@
                 statusDiv.style.display = 'block';
                 remSpan.innerText = `${rate.remaining} / ${rate.limit}`;
                 
-                const now = Date.now();
+                const now = this.getNow();
                 if (this.isFallbackMode() && now < rate.reset) {
                     statusDiv.style.borderLeft = '4px solid #ff4757';
                     const diff = rate.reset - now;
@@ -2878,7 +2928,12 @@
     if (/^\/(manhwa|webtoon|novel)\/[^/]+$/i.test(location.pathname)) injectManhwaButton();
     if (location.pathname === '/favorites') renderFavoritesPage();
 
-    runBackgroundScan('auto');
+    (async () => {
+        if (typeof GistSync !== 'undefined' && GistSync.getMode()) {
+            await GistSync.pull();
+        }
+        runBackgroundScan('auto');
+    })();
 
     if (typeof window !== 'undefined') {
         window.tokiState = tokiState;
