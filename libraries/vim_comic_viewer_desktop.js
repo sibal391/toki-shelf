@@ -3,7 +3,7 @@
 // @name:ko        vim comic viewer
 // @description    Universal comic reader
 // @description:ko 만화 뷰어 라이브러리
-// @version        2600531102634
+// @version        260605045248
 // @namespace      https://greasyfork.org/en/users/713014-nanikit
 // @exclude        *
 // @match          http://unused-field.space/
@@ -1568,6 +1568,9 @@ const elementActions = [
 	"previousPage",
 	"download",
 	"refresh",
+	"decreaseSinglePageCount",
+	"increaseSinglePageCount",
+	"anchorSinglePageCount",
 	"speedUp",
 	"speedDown",
 	"toggleAutoScroll",
