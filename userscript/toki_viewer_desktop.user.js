@@ -5,7 +5,7 @@
 // @description    i,j,k 키를 눌러보세요
 // @description:ko i,j,k 키를 눌러보세요
 // @description:en press i to open
-// @version        260523104300
+// @version        260608080210
 // @include        *://sbxh*.com/*
 // @include        *://*.sbxh*.com/*
 // @author         nanikit & gemini
@@ -56,6 +56,51 @@ define("main", (require, exports, module) => {
 		Object.assign(image, props);
 		image.src = src;
 		return image;
+	}
+
+	function createQueueSource(urls, maxConcurrency = 3) {
+		const queue = [];
+		let activeCount = 0;
+
+		const runQueue = () => {
+			while (activeCount < maxConcurrency && queue.length > 0) {
+				const item = queue.shift();
+				activeCount++;
+
+				const img = new Image();
+				img.onload = () => {
+					activeCount--;
+					item.resolve(img);
+					runQueue();
+				};
+				img.onerror = () => {
+					activeCount--;
+					item.reject(new Error(`Failed to load image: ${item.url}`));
+					runQueue();
+				};
+				img.src = item.url;
+			}
+		};
+
+		return urls.map((url) => {
+			let promise = null;
+			return ({ cause } = {}) => {
+				if (cause === "error") {
+					promise = null;
+					return promise = new Promise((resolve, reject) => {
+						queue.unshift({ url, resolve, reject });
+						runQueue();
+					});
+				}
+				if (!promise) {
+					promise = new Promise((resolve, reject) => {
+						queue.push({ url, resolve, reject });
+						runQueue();
+					});
+				}
+				return promise;
+			};
+		});
 	}
 
 	function onNavigate(callback) {
@@ -222,7 +267,7 @@ define("main", (require, exports, module) => {
 		for (let i = 0; i < 30; i++) {
 			const urls = extractNtkUrls();
 			if (urls.length) {
-				return urls.map((url) => () => createImage(url, { loading: "lazy" }));
+				return createQueueSource(urls, 3);
 			}
 			await vim_comic_viewer.utils.timeout(200);
 		}
@@ -328,7 +373,7 @@ define("main", (require, exports, module) => {
 		const buttons = injectViewerButtons();
 		const source = await getTokiComicSource();
 		const controller = await (0, vim_comic_viewer.initialize)({
-			source: () => source.map((url) => () => createImage(url)),
+			source: () => createQueueSource(source, 3),
 			onPreviousSeries: () => document.getElementById("goPrevBtn")?.click?.(),
 			onNextSeries: () => document.getElementById("goNextBtn")?.click?.()
 		});
