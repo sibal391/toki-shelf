@@ -3,7 +3,7 @@
 // @name:ko        vim comic viewer
 // @description    Universal comic reader
 // @description:ko 만화 뷰어 라이브러리
-// @version        2600531102634
+// @version        260608080315
 // @namespace      local.vim_comic_viewer
 // @exclude        *
 // @match          http://unused-field.space/
@@ -2957,68 +2957,7 @@ function Page({
 		]
 	});
 }
-function useHorizontalSwipe({ element, onPrevious, onNext }) {
-	const [swipeRatio, setSwipeRatio] = (0, react.useState)(0);
-	(0, react.useEffect)(() => {
-		if (!element || !onPrevious && !onNext) return;
-		let lastX = null;
-		let lastRatio = 0;
-		let startTouch = null;
-		const addTouchIfClean = (event) => {
-			const newTouch = event.touches[0];
-			if (startTouch !== null || !newTouch) return;
-			startTouch = {
-				identifier: newTouch.identifier,
-				x: newTouch.clientX,
-				y: newTouch.clientY,
-				scrollTop: element.scrollTop
-			};
-			lastX = newTouch.clientX;
-		};
-		const throttledSetSwipeRatio = throttle(setSwipeRatio, 1e3 / 60);
-		const updateSwipeRatio = (event) => {
-			const continuedTouch = [...event.changedTouches].find((touch) => touch.identifier === startTouch?.identifier);
-			if (!continuedTouch || !startTouch || !lastX) return;
-			if (element.scrollTop !== startTouch.scrollTop) {
-				resetTouch();
-				return;
-			}
-			const ratioDelta = (continuedTouch.clientX - lastX) / 200;
-			lastRatio = Math.max(-1, Math.min(lastRatio + ratioDelta, 1));
-			throttledSetSwipeRatio(lastRatio);
-			lastX = continuedTouch.clientX;
-			if (Math.abs(continuedTouch.clientX - startTouch.x) > Math.abs(continuedTouch.clientY - startTouch.y)) event.preventDefault();
-		};
-		const resetSwipeRatioIfReleased = (event) => {
-			if ([...event.touches].find((touch) => touch.identifier === startTouch?.identifier)) return;
-			if (Math.abs(lastRatio) < .7) {
-				resetTouch();
-				return;
-			}
-			if (lastRatio > 0) onPrevious?.();
-			else onNext?.();
-			resetTouch();
-		};
-		function resetTouch() {
-			startTouch = null;
-			lastX = null;
-			lastRatio = 0;
-			throttledSetSwipeRatio(0);
-			throttledSetSwipeRatio.flush();
-		}
-		element.addEventListener("touchend", resetSwipeRatioIfReleased);
-		element.addEventListener("touchcancel", resetSwipeRatioIfReleased);
-		element.addEventListener("touchmove", updateSwipeRatio, { passive: false });
-		element.addEventListener("touchstart", addTouchIfClean, { passive: true });
-		return () => {
-			element.removeEventListener("touchstart", addTouchIfClean);
-			element.removeEventListener("touchmove", updateSwipeRatio);
-			element.removeEventListener("touchcancel", resetSwipeRatioIfReleased);
-			element.removeEventListener("touchend", resetSwipeRatioIfReleased);
-		};
-	}, [element]);
-	return swipeRatio;
-}
+// 2026-06-08: 스크롤 오작동 방지를 위해 유저 요청으로 수평 스와이프 관련 코드(useHorizontalSwipe) 완전 제거
 function useWebtoonEngine({ viewport, active }) {
 	const speed = (0, jotai.useAtomValue)(webtoonScrollSpeedAtom);
 	const friction = (0, jotai.useAtomValue)(webtoonFrictionAtom);
@@ -3263,11 +3202,6 @@ function SideSeriesButtons() {
 		!document.querySelector(".vw-act[aria-label='다음화']") &&
 		!document.getElementById("goNextBtn")
 	);
-	const swipeRatio = useHorizontalSwipe({
-		element: scrollElement,
-		onPrevious: prevDisabled ? undefined : onPreviousSeries,
-		onNext: nextDisabled ? undefined : onNextSeries
-	});
 	const isTouchDevice = navigator.maxTouchPoints > 0;
 	const isMenuOpen = (0, jotai.useAtomValue)(isMobileMenuOpenAtom);
 	function forwardWheelEvent(event) {
@@ -3288,7 +3222,7 @@ function SideSeriesButtons() {
 				onWheel: forwardWheelEvent,
 				touchDevice: isTouchDevice,
 				children: (0, react_jsx_runtime.jsx)(FlexCenter, {
-					style: isAndroid ? { transform: "translateX(0)", backgroundColor: "transparent" } : (swipeRatio <= 0 ? {} : { transform: `translateX(${swipeRatio * 40 - 60}%)` }),
+					style: isAndroid ? { transform: "translateX(0)", backgroundColor: "transparent" } : {},
 					children: (0, react_jsx_runtime.jsx)(LeftArrow, {
 						height: "5vmin",
 						width: "5vmin"
@@ -3306,7 +3240,7 @@ function SideSeriesButtons() {
 				onWheel: forwardWheelEvent,
 				touchDevice: isTouchDevice,
 				children: (0, react_jsx_runtime.jsx)(FlexCenter, {
-					style: isAndroid ? { transform: "translateX(0)", backgroundColor: "transparent" } : (swipeRatio >= 0 ? {} : { transform: `translateX(${swipeRatio * 40 + 60}%)` }),
+					style: isAndroid ? { transform: "translateX(0)", backgroundColor: "transparent" } : {},
 					children: (0, react_jsx_runtime.jsx)(RightArrow, {
 						height: "5vmin",
 						width: "5vmin"
