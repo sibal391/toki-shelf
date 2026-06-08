@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260604072012
+// @version        260608085737
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -2336,22 +2336,16 @@
             if (!autoMigrated) {
                 const currentLatestMarks = getBookmarks();
                 if (currentLatestMarks[item.category]?.[item.id]) {
+                    const latest = currentLatestMarks[item.category][item.id];
+                    const isUserReadDuringScan = (latest.lastReadAt || 0) > (m.lastReadAt || 0);
+
                     currentLatestMarks[item.category][item.id] = {
-                        ...currentLatestMarks[item.category][item.id],
-                        status: m.status,
-                        lastScannedAt: m.lastScannedAt,
-                        genres: m.genres,
-                        author: m.author,
-                        latestEp: m.latestEp,
-                        latestEpLink: m.latestEpLink,
-                        latestDate: m.latestDate,
-                        exactUpdatedAt: m.exactUpdatedAt,
-                        parsedUpdatedAt: m.parsedUpdatedAt,
-                        latestUpdatedAt: m.latestUpdatedAt,
-                        lastReadEp: m.lastReadEp,
-                        nextEp: m.nextEp,
-                        nextEpLink: m.nextEpLink,
-                        isMissing: m.isMissing
+                        ...m,
+                        lastReadEp: isUserReadDuringScan ? latest.lastReadEp : m.lastReadEp,
+                        lastReadEpLink: isUserReadDuringScan ? latest.lastReadEpLink : m.lastReadEpLink,
+                        lastReadAt: isUserReadDuringScan ? latest.lastReadAt : m.lastReadAt,
+                        nextEp: isUserReadDuringScan ? latest.nextEp : m.nextEp,
+                        nextEpLink: isUserReadDuringScan ? latest.nextEpLink : m.nextEpLink
                     };
                     saveBookmarks(currentLatestMarks);
                 }
@@ -2406,8 +2400,17 @@
                 const cntStr = msg.count > 0 ? `신규 ${msg.count}건` : '';
                 const displayStr = cntStr && recStr ? `${cntStr}${recStr}` : (cntStr || recStr.replace(' / ', ''));
                 
+                let toastMsg = '';
+                if (msg.count > 0 && msg.recovered > 0) {
+                    toastMsg = `새로운 회차가 ${msg.count}건 업데이트되고, ${msg.recovered}건의 주소가 자동 복구되었습니다.`;
+                } else if (msg.count > 0) {
+                    toastMsg = `새로운 회차가 ${msg.count}건 업데이트되었습니다.`;
+                } else if (msg.recovered > 0) {
+                    toastMsg = `${msg.recovered}건의 주소가 자동 복구되었습니다.`;
+                }
+
                 if (!isAuto || showAutoNotice) {
-                    TokiUI.toast(`알림: ${displayStr}`, 'success');
+                    TokiUI.toast(toastMsg, 'success');
                 }
                 if (btn) {
                     if (tokiState.btnTimeout) clearTimeout(tokiState.btnTimeout);
