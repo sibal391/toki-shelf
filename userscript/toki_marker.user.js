@@ -28,7 +28,7 @@
     };
 
 
-    const isTokiSite = /^(.*\.)?(sbxh\d*|newtoki\d*|manatoki\d*)\.(com|net)$/i.test(location.hostname);
+    const isTokiSite = /^(.*\.)?(sbxh\d*)\.(com|net)$/i.test(location.hostname);
     if (!isTokiSite) return;
 
     const STORAGE_KEY = 'toki_local_bookmarks_v10';
@@ -115,15 +115,45 @@
             return cleanTitle;
         },
 
+        getRelativeUrl: (url) => {
+            if (!url || typeof url !== 'string') return url;
+            try {
+                if (url.startsWith('http')) {
+                    const parsed = new URL(url);
+                    if (/^(.*\.)?(sbxh\d*)\.(com|net)$/i.test(parsed.hostname)) {
+                        return parsed.pathname + parsed.search + parsed.hash;
+                    }
+                }
+            } catch(e) {}
+            return url;
+        },
+
         ensureV10Structure: (data) => {
             if (!data || typeof data !== 'object' || Array.isArray(data)) {
                 return { manhwa: {}, webtoon: {}, novel: {} };
             }
 
+            const cleanObj = (obj) => {
+                if (!obj) return {};
+                const res = {};
+                for (const [k, v] of Object.entries(obj)) {
+                    if (v && typeof v === 'object') {
+                        v.url = TokiUtils.getRelativeUrl(v.url);
+                        v.latestEpLink = TokiUtils.getRelativeUrl(v.latestEpLink);
+                        v.firstEpLink = TokiUtils.getRelativeUrl(v.firstEpLink);
+                        v.lastReadEpLink = TokiUtils.getRelativeUrl(v.lastReadEpLink);
+                        v.nextEpLink = TokiUtils.getRelativeUrl(v.nextEpLink);
+                        v.thumb = TokiUtils.getRelativeUrl(v.thumb);
+                        res[k] = v;
+                    }
+                }
+                return res;
+            };
+
             return {
-                manhwa: data.manhwa || {},
-                webtoon: data.webtoon || {},
-                novel: data.novel || {}
+                manhwa: cleanObj(data.manhwa),
+                webtoon: cleanObj(data.webtoon),
+                novel: cleanObj(data.novel)
             };
         },
 
