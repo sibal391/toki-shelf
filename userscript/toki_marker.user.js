@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260608085737
+// @version        260612124135
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -284,26 +284,33 @@
                 }
 
                 if (m.lastReadEpLink || m.lastReadEp) {
-                    let lastIdx = -1;
-                    if (m.lastReadEpLink) {
-                        lastIdx = epList.findIndex(el => {
-                            const href = el.getAttribute('href');
-                            return href && href.includes(m.lastReadEpLink);
-                        });
-                    }
-                    if (lastIdx === -1 && m.lastReadEp) {
-                        lastIdx = epList.findIndex(el => exShortEp(getEpNode(el).textContent) === m.lastReadEp);
-                    }
-                    if (lastIdx !== -1) {
-                        m.lastReadEp = exShortEp(getEpNode(epList[lastIdx]).textContent);
-                        m.lastReadEpLink = epList[lastIdx].getAttribute('href');
+                    const findEpIndex = (list) => {
+                        let idx = -1;
+                        if (m.lastReadEpLink) {
+                            idx = list.findIndex(el => {
+                                const href = el.getAttribute('href');
+                                return href && href.includes(m.lastReadEpLink);
+                            });
+                        }
+                        if (idx === -1 && m.lastReadEp) {
+                            idx = list.findIndex(el => exShortEp(getEpNode(el).textContent) === m.lastReadEp);
+                        }
+                        return idx;
+                    };
+
+                    const allEpsIdx = findEpIndex(allEps);
+                    if (allEpsIdx !== -1) {
+                        m.lastReadEp = exShortEp(getEpNode(allEps[allEpsIdx]).textContent);
+                        m.lastReadEpLink = allEps[allEpsIdx].getAttribute('href');
                     }
 
-                    if (lastIdx > 0) {
-                        const nextEl = epList[lastIdx - 1];
+                    const freeLastIdx = findEpIndex(epList);
+
+                    if (freeLastIdx > 0) {
+                        const nextEl = epList[freeLastIdx - 1];
                         m.nextEp = exShortEp(getEpNode(nextEl).textContent);
                         m.nextEpLink = nextEl.getAttribute('href');
-                    } else if (lastIdx === 0) {
+                    } else {
                         m.nextEp = null; 
                         m.nextEpLink = null;
                     }
@@ -2860,22 +2867,17 @@
                 let actionBtns = '';
                 if (isMissing) {
                     actionBtns = `<button data-id="${m.id}" data-category="${m.category}" class="toki-btn toki-btn-main toki-recovery-btn" style="background:#ff4757; color:white; border:none; width:100%;">🔍 새 주소로 데이터 승계</button>`;
-                } else if (!m.lastReadEpLink) {
+                } else if (!m.lastReadEpLink && !m.lastReadEp) {
                     actionBtns = `<a href="${m.firstEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#00b894; color:white;">첫화부터 보기</a>`;
                 } else if (m.nextEpLink) {
                     const nextText = m.nextEp === '다음화' ? '다음화 보기' : `다음화 보기 (${m.nextEp})`;
                     actionBtns = `
-                        <a href="${m.lastReadEpLink}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
+                        <a href="${m.lastReadEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
                         <a href="${m.nextEpLink}" class="toki-btn toki-btn-sub" style="background:#ff4757; color:white;">${nextText}</a>
-                    `;
-                } else if (m.latestEp !== m.lastReadEp) {
-                    actionBtns = `
-                        <a href="${m.lastReadEpLink}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
-                        <a href="${m.latestEpLink}" class="toki-btn toki-btn-sub" style="background:#ff4757; color:white;">최신화 보기 (${m.latestEp})</a>
                     `;
                 } else {
                     actionBtns = `
-                        <a href="${m.lastReadEpLink}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
+                        <a href="${m.lastReadEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
                         <a href="javascript:void(0);" class="toki-btn toki-btn-sub" style="background:var(--toki-done-bg); color:var(--toki-done-text); cursor:default;">정주행 완료</a>
                     `;
                 }
