@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260612124135
+// @version        260613150620
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -310,7 +310,7 @@
                         const nextEl = epList[freeLastIdx - 1];
                         m.nextEp = exShortEp(getEpNode(nextEl).textContent);
                         m.nextEpLink = nextEl.getAttribute('href');
-                    } else {
+                    } else if (freeLastIdx === 0) {
                         m.nextEp = null; 
                         m.nextEpLink = null;
                     }
@@ -336,11 +336,12 @@
           --toki-highlight-bg: #ffebeb; --toki-highlight-border: #ffcccc;
           --toki-empty-bg: #f8f9fa; --toki-delete-bg: #f1f2f6;
           --toki-clr-pin-bg: #f1f2f6; --toki-clr-pin-border: #dfe6e9; --toki-clr-pin-hover: #e2e6e9;
+          --toki-clr-card-bg: #f1f5f9; --toki-clr-card-border: #cbd5e1;
           --toki-pin-bg: #ffebeb; --toki-pin-hover: #ffe3e3;
           --toki-genre-bg: #f8f9fa; --toki-genre-border: #e9ecef; --toki-genre-hover: #e2e6e9;
           --toki-filter-bg: #fff; --toki-filter-border: #dcdde1; --toki-filter-hover: #f1f2f6;
           --toki-dropdown-bg: white; --toki-dropdown-shadow: 0 4px 12px rgba(0,0,0,0.15);
-          --toki-done-bg: #dfe6e9; --toki-done-text: #636e72;
+          --toki-done-bg: #64748b; --toki-done-text: #ffffff;
           --toki-modal-bg: #fff; --toki-modal-cancel: #dfe6e9;
           --toki-missing-bg: rgba(255, 107, 129, 0.1); --toki-missing-border: #ff4757;
         }
@@ -352,11 +353,12 @@
           --toki-highlight-bg: #3b1c2a; --toki-highlight-border: #5a3040;
           --toki-empty-bg: #181825; --toki-delete-bg: #313244;
           --toki-clr-pin-bg: #313244; --toki-clr-pin-border: #45475a; --toki-clr-pin-hover: #45475a;
+          --toki-clr-card-bg: #1e293b; --toki-clr-card-border: #334155;
           --toki-pin-bg: #3b1c2a; --toki-pin-hover: #3a2030;
           --toki-genre-bg: #181825; --toki-genre-border: #313244; --toki-genre-hover: #45475a;
           --toki-filter-bg: #1e1e2e; --toki-filter-border: #45475a; --toki-filter-hover: #313244;
           --toki-dropdown-bg: #1e1e2e; --toki-dropdown-shadow: 0 4px 12px rgba(0,0,0,0.5);
-          --toki-done-bg: #313244; --toki-done-text: #a6adc8;
+          --toki-done-bg: #475569; --toki-done-text: #f8fafc;
           --toki-modal-bg: #1e1e2e; --toki-modal-cancel: #313244;
         }
 
@@ -368,9 +370,10 @@
         @keyframes spin { 100% { transform: rotate(360deg); } }
 
         .toki-up-badge { display: inline-flex; align-items: center; justify-content: center; background-color: #ff4757; color: white; border-radius: 4px; padding: 0 5px; height: 18px; font-size: 11px; font-weight: 900; animation: pulseUP 2s infinite; flex-shrink: 0; white-space: nowrap; line-height: 1; }
-        .toki-clr-badge { display: inline-flex; align-items: center; justify-content: center; background-color: #636e72; color: white; border-radius: 4px; padding: 0 5px; height: 18px; font-size: 11px; font-weight: 900; flex-shrink: 0; white-space: nowrap; line-height: 1; }
+        .toki-clr-badge { display: inline-flex; align-items: center; justify-content: center; background-color: var(--toki-done-bg); color: var(--toki-done-text); border-radius: 4px; padding: 0 5px; height: 18px; font-size: 11px; font-weight: 900; flex-shrink: 0; white-space: nowrap; line-height: 1; }
         .toki-missing-badge { display: inline-flex; align-items: center; justify-content: center; background-color: #ff4757; color: white; border-radius: 4px; padding: 0 5px; height: 18px; font-size: 11px; font-weight: 900; flex-shrink: 0; white-space: nowrap; line-height: 1; margin-right: 6px; }
         .toki-card.is-missing { background: var(--toki-missing-bg) !important; border-color: var(--toki-missing-border) !important; animation: alertPulse 2.5s infinite; }
+        .toki-card.is-clr { background: var(--toki-clr-card-bg) !important; border-color: var(--toki-clr-card-border) !important; }
         .toki-recovery-modal { background: var(--toki-modal-bg); border-radius: 12px; width: 400px; max-width: 90%; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); animation: modalSlideIn 0.3s forwards; text-align: left; }
         .toki-recovery-modal .toki-spinner { width: 40px; height: 40px; border: 4px solid var(--toki-border); border-top-color: #ff4757; border-radius: 50%; animation: spin 1s linear infinite; margin: 20px auto; }
         .toki-recovery-item { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--toki-border); border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: 0.2s; background: var(--toki-bg-sub); }
@@ -986,7 +989,7 @@
                 GM_xmlhttpRequest({
                     method: opts.method || 'GET',
                     url: opts.url,
-                    headers: this.headers(),
+                    headers: opts.headers ? Object.assign(this.headers(), opts.headers) : this.headers(),
                     data: opts.data ? JSON.stringify(opts.data) : null,
                     onload: (res) => {
                         if (res.responseHeaders) {
@@ -1123,6 +1126,12 @@
                                     mergedItem.nextEp = remoteItem.nextEp;
                                     mergedItem.nextEpLink = remoteItem.nextEpLink;
                                     itemChanged = true;
+                                } else if (remoteReadTime === localReadTime && remoteUpdateTime > localUpdateTime) {
+                                    if (remoteItem.nextEpLink && !localItem.nextEpLink) {
+                                        mergedItem.nextEp = remoteItem.nextEp;
+                                        mergedItem.nextEpLink = remoteItem.nextEpLink;
+                                        itemChanged = true;
+                                    }
                                 }
 
                                 if (remoteUpdateTime > localUpdateTime) {
@@ -1189,11 +1198,26 @@
             }
 
             try {
-                const data = await this.request({ url: `https://api.github.com/gists/${this.getGistId()}` });
-                const remoteUpdatedAt = data.updated_at;
                 const lastRemoteAt = TokiStorage.getItem(REMOTE_AT_KEY);
+                const headers = {};
+                if (lastRemoteAt) {
+                    const date = new Date(lastRemoteAt);
+                    if (!isNaN(date.getTime())) {
+                        headers['If-Modified-Since'] = date.toUTCString();
+                    }
+                }
+
+                const data = await this.request({ 
+                    url: `https://api.github.com/gists/${this.getGistId()}`,
+                    headers: headers
+                });
+                
+                const remoteUpdatedAt = data.updated_at;
                 return remoteUpdatedAt !== lastRemoteAt;
             } catch (e) {
+                if (e.status === 304) {
+                    return false;
+                }
                 console.error('Failed to check remote update status:', e);
                 return false;
             }
@@ -1839,36 +1863,53 @@
         return true;
     }
 
-    function injectViewerUI() {
+    async function injectViewerUI() {
         if (!location.pathname.match(/^\/(manhwa|webtoon|novel)\/[^/]+\/[^/?#]+/)) return;
+        if (tokiState.isInjectingViewer) return;
+        tokiState.isInjectingViewer = true;
 
-        const match = location.pathname.match(/^\/(manhwa|webtoon|novel)\/([^/]+)\/([^/?#]+)$/);
+        try {
+            if (typeof GistSync !== 'undefined' && GistSync.getMode()) {
+                await GistSync.pull();
+            }
+
+            const match = location.pathname.match(/^\/(manhwa|webtoon|novel)\/([^/]+)\/([^/?#]+)$/);
         if (match) {
             const category = match[1];
             const workId = match[2];
-            let marks = getBookmarks();
+            const processMarks = () => {
+                let marks = getBookmarks();
+                if (marks[category] && marks[category][workId]) {
+                    const fallbackTitle = document.title.split('|')[0].trim();
+                    const shortEp = extractShortEp(fallbackTitle);
 
-            if (marks[category] && marks[category][workId]) {
-                const fallbackTitle = document.title.split('|')[0].trim();
-                const shortEp = extractShortEp(fallbackTitle);
+                    marks[category][workId].lastReadEp = shortEp;
+                    marks[category][workId].lastReadEpLink = location.pathname;
+                    marks[category][workId].lastReadAt = Date.now();
 
-                marks[category][workId].lastReadEp = shortEp;
-                marks[category][workId].lastReadEpLink = location.pathname;
-                marks[category][workId].lastReadAt = Date.now();
+                    const nextBtn = Array.from(document.querySelectorAll('a')).find(a =>
+                        a.innerText.includes('다음화') || a.innerText.includes('다음 화') || a.id === 'goNextBtn' || a.className.includes('btn-next')
+                    );
 
-                const nextBtn = Array.from(document.querySelectorAll('a')).find(a =>
-                    a.innerText.includes('다음화') || a.innerText.includes('다음 화') || a.id === 'goNextBtn' || a.className.includes('btn-next')
-                );
-
-                if (nextBtn && nextBtn.getAttribute('href') && nextBtn.getAttribute('href') !== '#') {
-                    marks[category][workId].nextEpLink = nextBtn.getAttribute('href');
-                    marks[category][workId].nextEp = "다음화";
-                } else {
-                    marks[category][workId].nextEpLink = null;
-                    marks[category][workId].nextEp = null;
+                    if (nextBtn && nextBtn.getAttribute('href') && nextBtn.getAttribute('href') !== '#') {
+                        marks[category][workId].nextEpLink = nextBtn.getAttribute('href');
+                        marks[category][workId].nextEp = "다음화";
+                    } else {
+                        marks[category][workId].nextEpLink = null;
+                        marks[category][workId].nextEp = null;
+                    }
+                    saveBookmarks(marks);
+                    if (typeof GistSync !== 'undefined') GistSync.push();
                 }
-                saveBookmarks(marks);
-                if (typeof GistSync !== 'undefined') GistSync.push();
+            };
+
+            if (navigator.locks) {
+                await navigator.locks.request('toki_global_sync_lock', async () => {
+                    processMarks();
+                });
+            } else {
+                processMarks();
+            }
 
                 fetch(`/${category}/${workId}`).then(res => res.text()).then(text => {
                     const doc = new DOMParser().parseFromString(text, 'text/html');
@@ -1928,7 +1969,6 @@
                         if (typeof GistSync !== 'undefined') GistSync.push();
                     }
                 }).catch(() => {});
-            }
 
             const novelNav = document.querySelector('.ne-nav');
             if (novelNav && category === 'novel') {
@@ -2038,6 +2078,9 @@
                 if (listBtn) botActions.insertBefore(favLink, listBtn);
                 else botActions.appendChild(favLink);
             }
+        }
+        } finally {
+            tokiState.isInjectingViewer = false;
         }
     }
 
@@ -2875,15 +2918,25 @@
                         <a href="${m.lastReadEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
                         <a href="${m.nextEpLink}" class="toki-btn toki-btn-sub" style="background:#ff4757; color:white;">${nextText}</a>
                     `;
+                } else if (m.nextEpLink) {
+                    const nextText = m.nextEp === '다음화' ? '다음화 보기' : `다음화 보기 (${m.nextEp})`;
+                    actionBtns = `
+                        <a href="${m.lastReadEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
+                        <a href="${m.nextEpLink}" class="toki-btn toki-btn-sub" style="background:#ff4757; color:white;">${nextText}</a>
+                    `;
                 } else {
                     actionBtns = `
                         <a href="${m.lastReadEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
-                        <a href="javascript:void(0);" class="toki-btn toki-btn-sub" style="background:var(--toki-done-bg); color:var(--toki-done-text); cursor:default;">정주행 완료</a>
                     `;
+                    if (!m.hasNewUp) {
+                        actionBtns += `
+                            <a href="javascript:void(0);" class="toki-btn toki-btn-sub" style="background:var(--toki-done-bg); color:var(--toki-done-text); cursor:default;">정주행 완료</a>
+                        `;
+                    }
                 }
 
                 html += `
-                <div class="toki-card ${isMissing ? 'is-missing' : ''}" id="bookmark-${m.id}" data-title="${m.title.replace(/"/g, '&quot;')}" data-author="${m.author ? m.author.replace(/"/g, '&quot;') : ''}" data-status="${m.status}" data-reading="${m.lastReadEp != null}" data-genres="${m.genres}" style="${(!isMissing && m.hasNewUp) ? 'background:var(--toki-highlight-bg); border-color:var(--toki-highlight-border);' : ''}">
+                <div class="toki-card ${isMissing ? 'is-missing' : (m.isClr ? 'is-clr' : '')}" id="bookmark-${m.id}" data-title="${m.title.replace(/"/g, '&quot;')}" data-author="${m.author ? m.author.replace(/"/g, '&quot;') : ''}" data-status="${m.status}" data-reading="${m.lastReadEp != null}" data-genres="${m.genres}" style="${(!isMissing && m.hasNewUp) ? 'background:var(--toki-highlight-bg); border-color:var(--toki-highlight-border);' : ''}">
                     <a class="toki-card-top" ${isMissing ? 'href="javascript:void(0);"' : `href="${m.url}"`}>
                         <div class="toki-thumb">
                             <img src="${m.thumb}" alt="thumb">
@@ -3334,9 +3387,18 @@
     }
     
     window.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden' && typeof GistSync !== 'undefined' && GistSync.getMode()) {
-            if (TokiStorage.getItem('toki_unpushed_changes') === 'true') {
-                GistSync.push(true);
+        if (typeof GistSync !== 'undefined' && GistSync.getMode()) {
+            if (document.visibilityState === 'hidden') {
+                if (TokiStorage.getItem('toki_unpushed_changes') === 'true') {
+                    GistSync.push(true);
+                }
+            } else if (document.visibilityState === 'visible') {
+                GistSync.pull().then(success => {
+                    if (success && location.pathname === '/favorites' && !document.getElementById('toki-sync-loading')) {
+                        const dirty = TokiStorage.getItem(DIRTY_KEY);
+                        if (dirty !== '0') renderFavoritesPage();
+                    }
+                });
             }
         }
     });
