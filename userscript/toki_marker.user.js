@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260614191230
+// @version        260615075430
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -26,7 +26,7 @@
     const TokiScanner = {};
     const TokiView = {};
     const TokiApp = {
-    init: function() {
+    init: async function() {
         const style = document.createElement('style');
     style.innerHTML = `
         :root, [data-theme="light"] {
@@ -421,7 +421,7 @@
 
     TokiView.injectViewerUI();
     if (/^\/(manhwa|webtoon|novel)\/[^/]+$/i.test(location.pathname)) TokiView.injectManhwaButton();
-    if (location.pathname === '/favorites') TokiView.renderFavoritesPage();
+    if (location.pathname === '/favorites') await TokiView.renderFavoritesPage();
     }
 };
 
@@ -619,18 +619,18 @@
     const isTokiSite = /^(.*\.)?(sbxh\d*)\.(com|net)$/i.test(location.hostname);
     if (!isTokiSite) return;
 
-    const STORAGE_KEY = 'toki_local_bookmarks_v10';
-    const PREF_KEY = 'toki_sort_pref_v10';
-    const PIN_UP_KEY = 'toki_pin_up_v10';
-    const PIN_CLR_KEY = 'toki_pin_clr_v10';
-    const SORT_ASC_KEY = 'toki_sort_asc_v10';
-    const SCAN_QUEUE_KEY = 'toki_scan_queue_v20';
-    const SYNC_AT_KEY = 'toki_last_sync_at_v10';
-    const REMOTE_AT_KEY = 'toki_last_remote_at_v10';
+    const STORAGE_KEY = 'toki_bookmarks';
+    const PREF_KEY = 'toki_sort_pref';
+    const PIN_UP_KEY = 'toki_pin_up';
+    const PIN_CLR_KEY = 'toki_pin_clr';
+    const SORT_ASC_KEY = 'toki_sort_asc';
+    const SCAN_QUEUE_KEY = 'toki_scan_queue';
+    const SYNC_AT_KEY = 'toki_last_sync_at';
+    const REMOTE_AT_KEY = 'toki_last_remote_at';
     const DIRTY_KEY = 'toki_dirty_count';
     
     let pushDebounceTimer = null;
-    TokiScanner.syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('toki_update_sync_v20') : null;
+    TokiScanner.syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('toki_update_sync') : null;
 
     const ID_BOOKMARKS_WRAPPER = 'my-local-bookmarks';
     const ID_MANHWA_BTN = 'my-local-btn';
@@ -707,33 +707,30 @@
             return url;
         },
 
-        ensureV10Structure: (data) => {
+        ensureStructure: (data) => {
             if (!data || typeof data !== 'object' || Array.isArray(data)) {
                 return { manhwa: {}, webtoon: {}, novel: {} };
             }
-
-            const cleanObj = (obj) => {
-                if (!obj) return {};
-                const res = {};
-                for (const [k, v] of Object.entries(obj)) {
-                    if (v && typeof v === 'object') {
-                        v.url = TokiParser.getRelativeUrl(v.url);
-                        v.latestEpLink = TokiParser.getRelativeUrl(v.latestEpLink);
-                        v.firstEpLink = TokiParser.getRelativeUrl(v.firstEpLink);
-                        v.lastReadEpLink = TokiParser.getRelativeUrl(v.lastReadEpLink);
-                        v.nextEpLink = TokiParser.getRelativeUrl(v.nextEpLink);
-                        v.thumb = TokiParser.getRelativeUrl(v.thumb);
-                        res[k] = v;
+            const cleanUrls = (obj) => {
+                if (!obj) return;
+                for (const k in obj) {
+                    const item = obj[k];
+                    if (item && typeof item === 'object') {
+                        ['url', 'latestEpLink', 'firstEpLink', 'lastReadEpLink', 'nextEpLink', 'thumb'].forEach(prop => {
+                            if (item[prop]) item[prop] = TokiParser.getRelativeUrl(item[prop]);
+                        });
                     }
                 }
-                return res;
             };
-
-            return {
-                manhwa: cleanObj(data.manhwa),
-                webtoon: cleanObj(data.webtoon),
-                novel: cleanObj(data.novel)
+            const result = {
+                manhwa: data.manhwa || {},
+                webtoon: data.webtoon || {},
+                novel: data.novel || {}
             };
+            cleanUrls(result.manhwa);
+            cleanUrls(result.webtoon);
+            cleanUrls(result.novel);
+            return result;
         },
 
         validateSchema: data => {
@@ -836,7 +833,7 @@
                 m.firstEpLink = allEps[allEps.length - 1].getAttribute('href');
             }
 
-            let isNewEpReturn = false;
+            let hasNewEp = false;
 
             if (epList.length > 0) {
                 const epNode = getEpNode(epList[0]);
@@ -863,7 +860,7 @@
                     m.exactUpdatedAt = exactTime !== null ? exactTime : 0;
                     m.parsedUpdatedAt = newParsedDate;
                     
-                    if (isNewEp) isNewEpReturn = true;
+                    if (isNewEp) hasNewEp = true;
                 }
 
                 if (m.lastReadEpLink || m.lastReadEp) {
@@ -909,7 +906,7 @@
                     m.nextEpLink = null;
                 }
             }
-            return isNewEpReturn;
+            return hasNewEp;
         }
     };
 
@@ -947,8 +944,8 @@
                     </div>
                 `;
                 document.body.appendChild(backdrop);
-                document.getElementById('toki-modal-ok').onclick = () => { backdrop.remove(); resolve(true); };
-                document.getElementById('toki-modal-cancel').onclick = () => { backdrop.remove(); resolve(false); };
+                backdrop.querySelector('#toki-modal-ok').onclick = () => { backdrop.remove(); resolve(true); };
+                backdrop.querySelector('#toki-modal-cancel').onclick = () => { backdrop.remove(); resolve(false); };
             });
         },
         importDialog: function() {
@@ -970,9 +967,9 @@
                     </div>
                 `;
                 document.body.appendChild(backdrop);
-                document.getElementById('toki-import-merge').onclick = () => { backdrop.remove(); resolve('merge'); };
-                document.getElementById('toki-import-overwrite').onclick = () => { backdrop.remove(); resolve('overwrite'); };
-                document.getElementById('toki-import-cancel').onclick = () => { backdrop.remove(); resolve(null); };
+                backdrop.querySelector('#toki-import-merge').onclick = () => { backdrop.remove(); resolve('merge'); };
+                backdrop.querySelector('#toki-import-overwrite').onclick = () => { backdrop.remove(); resolve('overwrite'); };
+                backdrop.querySelector('#toki-import-cancel').onclick = () => { backdrop.remove(); resolve(null); };
             });
         }
     };
@@ -980,20 +977,20 @@
     TokiStore.getBookmarks = function() {
         try {
             const raw = TokiStorage.getItem(STORAGE_KEY);
-            return TokiParser.ensureV10Structure(raw ? JSON.parse(raw) : null);
+            return TokiParser.ensureStructure(raw ? JSON.parse(raw) : null);
         } catch (e) {
             return { manhwa: {}, webtoon: {}, novel: {} };
         }
     }
 
     TokiStore.saveBookmarks = function(data, opts) {
-        const newStructured = TokiParser.ensureV10Structure(data);
+        const newStructured = TokiParser.ensureStructure(data);
         const oldRaw = TokiStorage.getItem(STORAGE_KEY);
         let hasCoreChanges = false;
 
         if (oldRaw && !(opts && opts.silent)) {
             try {
-                const oldStructured = TokiParser.ensureV10Structure(JSON.parse(oldRaw));
+                const oldStructured = TokiParser.ensureStructure(JSON.parse(oldRaw));
                 const categories = ['manhwa', 'webtoon', 'novel'];
                 
                 for (const cat of categories) {
@@ -1306,7 +1303,7 @@
 
                 let remoteData = {};
                 try {
-                    remoteData = TokiParser.ensureV10Structure(JSON.parse(content || '{}'));
+                    remoteData = TokiParser.ensureStructure(JSON.parse(content || '{}'));
                     if (!TokiParser.validateSchema(remoteData)) {
                         throw new Error('Invalid schema format');
                     }
@@ -2477,15 +2474,19 @@
             if (!navigator.locks) {
                 await TokiScanner.executeScan(scanType);
             } else {
-                await new Promise(resolve => {
+                await new Promise((resolve, reject) => {
                     navigator.locks.request('toki_bg_scan_lock', { ifAvailable: true }, async (lock) => {
                         if (!lock) {
                             if (scanType !== 'auto') TokiUI.toast('다른 탭에서 이미 스캔 중입니다.', 'error');
                             resolve();
                             return;
                         }
-                        await TokiScanner.executeScan(scanType);
-                        resolve();
+                        try {
+                            await TokiScanner.executeScan(scanType);
+                            resolve();
+                        } catch(e) {
+                            reject(e);
+                        }
                     });
                 });
             }
@@ -2540,9 +2541,9 @@
 
         let updateCount = 0;
         let recoveredCount = 0;
-        let originalTotal = parseInt(TokiStorage.getItem('toki_scan_total_v20') || totalKeys);
+        let originalTotal = parseInt(TokiStorage.getItem('toki_scan_total') || totalKeys);
         if (queue.length === totalKeys) {
-            TokiStorage.setItem('toki_scan_total_v20', totalKeys);
+            TokiStorage.setItem('toki_scan_total', totalKeys);
             originalTotal = totalKeys;
         }
 
@@ -2665,14 +2666,14 @@
         const activePromises = [];
         const CONCURRENCY_LIMIT = 15;
         for (let i = 0; i < CONCURRENCY_LIMIT; i++) { activePromises.push(enqueue()); }
-        await Promise.all(activePromises);
+        await Promise.allSettled(activePromises);
 
         let finalQ = [];
         try {
             finalQ = JSON.parse(TokiStorage.getItem(SCAN_QUEUE_KEY) || '[]');
         } catch(e) { finalQ = []; }
         if (finalQ.length === 0) {
-            TokiStorage.removeItem('toki_scan_total_v20');
+            TokiStorage.removeItem('toki_scan_total');
             if (TokiGist.getMode()) TokiGist.push();
             TokiStore.state.isScanning = false;
             dispatchSync({ type: 'DONE', count: updateCount, recovered: recoveredCount, force: scanType === 'force', scanType: scanType, totalKeys: totalKeys });
@@ -3129,14 +3130,14 @@
                     `;
                     if (!m.hasNewUp) {
                         actionBtns += `
-                            <a href="javascript:void(0);" class="toki-btn toki-btn-sub" style="background:var(--toki-done-bg); color:var(--toki-done-text); cursor:default;">정주행 완료</a>
-                        `;
+                        <a href="#" class="toki-btn toki-btn-sub toki-no-action-btn" style="background:var(--toki-done-bg); color:var(--toki-done-text); cursor:default;">정주행 완료</a>
+                    `;
                     }
                 }
 
                 html += `
                 <div class="toki-card ${isMissing ? 'is-missing' : (m.isClr ? 'is-clr' : '')}" id="bookmark-${m.id}" data-title="${m.title.replace(/"/g, '&quot;')}" data-author="${m.author ? m.author.replace(/"/g, '&quot;') : ''}" data-status="${m.status}" data-reading="${m.lastReadEp != null}" data-genres="${m.genres}" style="${(!isMissing && m.hasNewUp) ? 'background:var(--toki-highlight-bg); border-color:var(--toki-highlight-border);' : ''}">
-                    <a class="toki-card-top" ${isMissing ? 'href="javascript:void(0);"' : `href="${m.url}"`}>
+                    <a class="toki-card-top" ${isMissing ? 'href="#" class="toki-card-top toki-no-action-btn"' : `href="${m.url}"`}>
                         <div class="toki-thumb">
                             <img src="${m.thumb}" alt="thumb">
                         </div>
@@ -3156,7 +3157,7 @@
                     </a>
                     <div class="toki-actions">
                         ${actionBtns}
-                        <a href="javascript:void(0);" data-id="${m.id}" data-category="${m.category}" class="toki-btn toki-btn-del toki-del-btn">삭제</a>
+                        <a href="#" data-id="${m.id}" data-category="${m.category}" class="toki-btn toki-btn-del toki-del-btn">삭제</a>
                     </div>
                 </div>`;
             });
@@ -3171,10 +3172,28 @@
         }
 
         html += `</div>`;
+
+        const activeId = document.activeElement ? document.activeElement.id : null;
+        const cursorStart = document.activeElement && document.activeElement.id === 'toki-search-input' ? document.activeElement.selectionStart : null;
+        const cursorEnd = document.activeElement && document.activeElement.id === 'toki-search-input' ? document.activeElement.selectionEnd : null;
+
         wrapper.innerHTML = html;
+
+        if (activeId) {
+            const el = document.getElementById(activeId);
+            if (el) {
+                el.focus();
+                if (activeId === 'toki-search-input' && cursorStart !== null) {
+                    el.setSelectionRange(cursorStart, cursorEnd);
+                }
+            }
+        }
 
         if (!wrapper.dataset.listener) {
             wrapper.addEventListener('click', async (e) => {
+                if (e.target.closest('a[href="#"]') || e.target.closest('.toki-no-action-btn') || e.target.closest('.toki-del-btn')) {
+                    e.preventDefault();
+                }
                 const delBtn = e.target.closest('.toki-del-btn');
                 if (delBtn) {
                     const id = delBtn.getAttribute('data-id');
@@ -3319,7 +3338,7 @@
 
         const sortSelect = document.getElementById('sortSelect');
         if (sortSelect) sortSelect.addEventListener('change', function() { TokiStore.setPref(this.value); TokiView.renderFavoritesList(); });
-        document.getElementById('sortDirBtn').addEventListener('click', function() { TokiStorage.setItem(SORT_ASC_KEY, !sortAsc); TokiView.renderFavoritesList(); });
+        document.getElementById('sortDirBtn').addEventListener('click', function() { const currentAsc = TokiStorage.getItem(SORT_ASC_KEY) === 'true'; TokiStorage.setItem(SORT_ASC_KEY, !currentAsc); TokiView.renderFavoritesList(); });
         document.getElementById('pinUpCheck').addEventListener('change', function() { TokiStorage.setItem(PIN_UP_KEY, this.checked); TokiView.renderFavoritesList(); });
         document.getElementById('pinClrCheck').addEventListener('change', function() { TokiStorage.setItem(PIN_CLR_KEY, this.checked); TokiView.renderFavoritesList(); });
         document.getElementById('syncSettingsBtn').addEventListener('click', () => TokiGist.showSettingsModal());
@@ -3363,5 +3382,14 @@
             }
         }
     });
-    TokiApp.init();
+
+    (async () => {
+        await TokiApp.init();
+        if (typeof TokiGist !== 'undefined' && TokiGist.getMode()) {
+            await TokiGist.pull();
+        }
+        if (typeof TokiScanner !== 'undefined') {
+            TokiScanner.runBackgroundScan('auto');
+        }
+    })();
 })();
