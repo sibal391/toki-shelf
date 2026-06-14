@@ -226,6 +226,19 @@
             return found;
         },
 
+        findFallbackNextEp: function(allEps, epList, targetEpText, getNodeText) {
+            const epIdx = allEps.findIndex(el => getNodeText(el) === targetEpText);
+            const epSet = new Set(epList);
+            const fallbackEp = epIdx > 0 
+                ? allEps.slice(0, epIdx).reverse().find(el => epSet.has(el)) 
+                : null;
+
+            return {
+                nextEp: fallbackEp ? getNodeText(fallbackEp) : null,
+                nextEpLink: fallbackEp ? fallbackEp.getAttribute('href') : null
+            };
+        },
+
         parseSeriesPage: function(doc, text, category, m, scanType = 'force') {
             const allEps = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a'));
             const epList = allEps.filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
@@ -313,6 +326,10 @@
                     } else if (freeLastIdx === 0) {
                         m.nextEp = null; 
                         m.nextEpLink = null;
+                    } else if (freeLastIdx === -1 && m.lastReadEp) {
+                        const fallback = TokiUtils.findFallbackNextEp(allEps, epList, m.lastReadEp, el => exShortEp(getEpNode(el).textContent));
+                        m.nextEp = fallback.nextEp;
+                        m.nextEpLink = fallback.nextEpLink;
                     }
                 }
             } else {
@@ -1877,27 +1894,17 @@
         if (match) {
             const category = match[1];
             const workId = match[2];
+            const fallbackTitle = document.title.split('|')[0].trim();
+            const shortEp = extractShortEp(fallbackTitle);
+            
             const processMarks = () => {
                 let marks = getBookmarks();
                 if (marks[category] && marks[category][workId]) {
-                    const fallbackTitle = document.title.split('|')[0].trim();
-                    const shortEp = extractShortEp(fallbackTitle);
 
                     marks[category][workId].lastReadEp = shortEp;
                     marks[category][workId].lastReadEpLink = location.pathname;
                     marks[category][workId].lastReadAt = Date.now();
 
-                    const nextBtn = Array.from(document.querySelectorAll('a')).find(a =>
-                        a.innerText.includes('다음화') || a.innerText.includes('다음 화') || a.id === 'goNextBtn' || a.className.includes('btn-next')
-                    );
-
-                    if (nextBtn && nextBtn.getAttribute('href') && nextBtn.getAttribute('href') !== '#') {
-                        marks[category][workId].nextEpLink = nextBtn.getAttribute('href');
-                        marks[category][workId].nextEp = "다음화";
-                    } else {
-                        marks[category][workId].nextEpLink = null;
-                        marks[category][workId].nextEp = null;
-                    }
                     saveBookmarks(marks);
                     if (typeof GistSync !== 'undefined') GistSync.push();
                 }
@@ -1964,6 +1971,10 @@
                         } else if (lastIdx === 0) {
                             updatedMarks[category][workId].nextEp = null;
                             updatedMarks[category][workId].nextEpLink = null;
+                        } else if (lastIdx === -1 && updatedMarks[category][workId].lastReadEp) {
+                            const fallback = TokiUtils.findFallbackNextEp(allEps, epList, updatedMarks[category][workId].lastReadEp, el => extractShortEp(getEpNode(el).textContent));
+                            updatedMarks[category][workId].nextEp = fallback.nextEp;
+                            updatedMarks[category][workId].nextEpLink = fallback.nextEpLink;
                         }
                         saveBookmarks(updatedMarks);
                         if (typeof GistSync !== 'undefined') GistSync.push();
@@ -2912,12 +2923,6 @@
                     actionBtns = `<button data-id="${m.id}" data-category="${m.category}" class="toki-btn toki-btn-main toki-recovery-btn" style="background:#ff4757; color:white; border:none; width:100%;">🔍 새 주소로 데이터 승계</button>`;
                 } else if (!m.lastReadEpLink && !m.lastReadEp) {
                     actionBtns = `<a href="${m.firstEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#00b894; color:white;">첫화부터 보기</a>`;
-                } else if (m.nextEpLink) {
-                    const nextText = m.nextEp === '다음화' ? '다음화 보기' : `다음화 보기 (${m.nextEp})`;
-                    actionBtns = `
-                        <a href="${m.lastReadEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
-                        <a href="${m.nextEpLink}" class="toki-btn toki-btn-sub" style="background:#ff4757; color:white;">${nextText}</a>
-                    `;
                 } else if (m.nextEpLink) {
                     const nextText = m.nextEp === '다음화' ? '다음화 보기' : `다음화 보기 (${m.nextEp})`;
                     actionBtns = `
