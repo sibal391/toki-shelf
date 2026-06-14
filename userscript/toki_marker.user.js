@@ -1947,8 +1947,8 @@
     TokiParser.extractShortEp = function(text) {
         if (!text) return "";
         
-        const prefixMatch = text.match(/(외전|특별편|단편|번외|시즌\s*\d+)(?:\s*(?:제\s*)?(\d+(?:[\.\-]\d+)?)\s*(화|권)?)?/);
-        const standardMatch = text.match(/(?:제\s*)?(\d+(?:[\.\-]\d+)?)\s*(화|권)/);
+        const prefixMatch = text.match(/(외전|특별편|단편|번외|시즌\s*\d+)(?:\s*(?:제\s*)?(\d+(?:[\.\-~]\d+)?)\s*(화|권)?)?/);
+        const standardMatch = text.match(/(?:제\s*)?(\d+(?:[\.\-~]\d+)?)\s*(화|권)/);
         const specialMatch = text.match(/(프롤로그|에필로그|후기|최종화|마지막화)/);
 
         if (prefixMatch && prefixMatch[2]) {
@@ -1970,7 +1970,7 @@
         }
 
         const lastWord = text.trim().split(' ').pop();
-        if (/^\d+(?:[\.\-]\d+)?$/.test(lastWord)) return lastWord + '화';
+        if (/^\d+(?:[\.\-~]\d+)?$/.test(lastWord)) return lastWord + '화';
         
         const fallbackText = text.split('-')[0].split('|')[0].trim();
         return fallbackText.length > 20 ? fallbackText.substring(0, 20) + '...' : fallbackText;
@@ -2920,9 +2920,17 @@
         const sortAsc = (rawSortAsc === true || rawSortAsc === 'true');
 
         markList.sort((a, b) => {
-            if (a.isMissing !== b.isMissing) return a.isMissing ? -1 : 1;
-            if (pinUpMode && a.hasNewUp !== b.hasNewUp) return a.hasNewUp ? -1 : 1;
-            if (pinClrMode && a.isClr !== b.isClr) return a.isClr ? 1 : -1;
+            const aMissing = !!a.isMissing;
+            const bMissing = !!b.isMissing;
+            if (aMissing !== bMissing) return aMissing ? -1 : 1;
+
+            const aUp = !!a.hasNewUp;
+            const bUp = !!b.hasNewUp;
+            if (pinUpMode && aUp !== bUp) return aUp ? -1 : 1;
+
+            const aClr = !!a.isClr;
+            const bClr = !!b.isClr;
+            if (pinClrMode && aClr !== bClr) return aClr ? 1 : -1;
 
             const getSortTime = (x) => x.exactUpdatedAt || x.parsedUpdatedAt || x.latestUpdatedAt || x.addedAt || 0;
 
