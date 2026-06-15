@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260615075430
+// @version        260615193321
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -694,6 +694,16 @@
             return title.replace(/\[단독\]|\(완결\)|\[.*?\]|\(.*?\)/g, '').trim().split(/\s+/).slice(0, 3).join(' ');
         },
 
+        getNormalizedPath: (url) => {
+            if (!url || typeof url !== 'string') return "";
+            try {
+                const parsed = new URL(url, location.origin);
+                return parsed.pathname.replace(/\/$/, "");
+            } catch(e) {
+                return url.split('?')[0].split('#')[0].replace(/\/$/, "");
+            }
+        },
+
         getRelativeUrl: (url) => {
             if (!url || typeof url !== 'string') return url;
             try {
@@ -843,7 +853,7 @@
                 const fetchedDate = latestDateEl ? latestDateEl.innerText.trim() : m.latestDate;
 
                 let exactTime = null;
-                if (paidEpsList.length === 0 && typeof TokiParser.parseExactUpdatedAt === 'function') exactTime = TokiParser.parseExactUpdatedAt(text);
+                if (typeof TokiParser.parseExactUpdatedAt === 'function') exactTime = TokiParser.parseExactUpdatedAt(text);
                 let newParsedDate = exactTime;
                 if (typeof parseSiteDateToTimestamp === 'function' && !newParsedDate) newParsedDate = parseSiteDateToTimestamp(fetchedDate);
 
@@ -869,7 +879,7 @@
                         if (m.lastReadEpLink) {
                             idx = list.findIndex(el => {
                                 const href = el.getAttribute('href');
-                                return href && href.includes(m.lastReadEpLink);
+                                return href && TokiParser.getNormalizedPath(href) === TokiParser.getNormalizedPath(m.lastReadEpLink);
                             });
                         }
                         if (idx === -1 && m.lastReadEp) {
@@ -974,10 +984,110 @@
         }
     };
 
+    const TokiDBMapper = {
+        serialize: function(data) {
+            const categories = ['manhwa', 'webtoon', 'novel'];
+            const serialized = { manhwa: {}, webtoon: {}, novel: {} };
+
+            for (const cat of categories) {
+                const catData = data[cat] || {};
+                for (const workId in catData) {
+                    const runtimeObj = catData[workId];
+                    if (!runtimeObj) continue;
+
+                    const extractId = (link) => link ? link.split('/').pop() : undefined;
+
+                    const storedObj = {
+                        title: runtimeObj.title,
+                        latestEp: runtimeObj.latestEp,
+                        latestEpId: extractId(runtimeObj.latestEpLink),
+                        firstEpId: extractId(runtimeObj.firstEpLink),
+                        addedAt: runtimeObj.addedAt,
+                        latestUpdatedAt: runtimeObj.latestUpdatedAt,
+                        updatedAt: runtimeObj.exactUpdatedAt || runtimeObj.parsedUpdatedAt || 0,
+                        status: runtimeObj.status,
+                        lastScannedAt: runtimeObj.lastScannedAt
+                    };
+
+                    if (runtimeObj.author) storedObj.author = runtimeObj.author;
+                    if (runtimeObj.genres) storedObj.genres = runtimeObj.genres;
+                    if (runtimeObj.thumb) storedObj.thumb = runtimeObj.thumb;
+
+                    if (runtimeObj.lastReadEp) storedObj.lastReadEp = runtimeObj.lastReadEp;
+                    if (runtimeObj.lastReadEpLink) storedObj.lastReadEpId = extractId(runtimeObj.lastReadEpLink);
+                    if (runtimeObj.lastReadAt) storedObj.lastReadAt = runtimeObj.lastReadAt;
+
+                    if (runtimeObj.nextEp) storedObj.nextEp = runtimeObj.nextEp;
+                    if (runtimeObj.nextEpLink) storedObj.nextEpId = extractId(runtimeObj.nextEpLink);
+
+                    if (runtimeObj.paidEps && runtimeObj.paidEps.length > 0) storedObj.paidEps = runtimeObj.paidEps;
+                    if (runtimeObj.paidToFreeTransitionAt) storedObj.paidToFreeAt = runtimeObj.paidToFreeTransitionAt;
+
+                    serialized[cat][workId] = storedObj;
+                }
+            }
+            return serialized;
+        },
+
+        deserialize: function(storedData) {
+            if (!storedData || typeof storedData !== 'object') {
+                return { manhwa: {}, webtoon: {}, novel: {} };
+            }
+
+            const categories = ['manhwa', 'webtoon', 'novel'];
+            const deserialized = { manhwa: {}, webtoon: {}, novel: {} };
+
+            for (const cat of categories) {
+                const catData = storedData[cat] || {};
+                for (const workId in catData) {
+                    const storedObj = catData[workId];
+                    if (!storedObj) continue;
+
+                    if ('url' in storedObj || 'id' in storedObj) {
+                        deserialized[cat][workId] = storedObj;
+                        continue;
+                    }
+
+                    const getFullLink = (epId) => epId ? `/${cat}/${workId}/${epId}` : null;
+
+                    const runtimeObj = {
+                        id: workId,
+                        title: storedObj.title,
+                        author: storedObj.author || "",
+                        genres: storedObj.genres || "",
+                        url: `/${cat}/${workId}`,
+                        thumb: storedObj.thumb || "",
+                        latestEp: storedObj.latestEp,
+                        latestEpLink: getFullLink(storedObj.latestEpId),
+                        firstEpLink: getFullLink(storedObj.firstEpId),
+                        lastReadEp: storedObj.lastReadEp || null,
+                        lastReadEpLink: getFullLink(storedObj.lastReadEpId),
+                        lastReadAt: storedObj.lastReadAt || null,
+                        nextEp: storedObj.nextEp || null,
+                        nextEpLink: getFullLink(storedObj.nextEpId),
+                        addedAt: storedObj.addedAt,
+                        latestUpdatedAt: storedObj.latestUpdatedAt,
+                        exactUpdatedAt: storedObj.updatedAt || 0,
+                        parsedUpdatedAt: storedObj.updatedAt || 0,
+                        status: storedObj.status,
+                        lastScannedAt: storedObj.lastScannedAt || null,
+                        paidEps: storedObj.paidEps || [],
+                        paidToFreeTransitionAt: storedObj.paidToFreeAt || 0
+                    };
+
+                    deserialized[cat][workId] = runtimeObj;
+                }
+            }
+            return deserialized;
+        }
+    };
+
     TokiStore.getBookmarks = function() {
         try {
             const raw = TokiStorage.getItem(STORAGE_KEY);
-            return TokiParser.ensureStructure(raw ? JSON.parse(raw) : null);
+            const parsed = raw ? JSON.parse(raw) : null;
+            const mapped = TokiDBMapper.deserialize(parsed);
+            return TokiParser.ensureStructure(mapped);
         } catch (e) {
             return { manhwa: {}, webtoon: {}, novel: {} };
         }
@@ -990,7 +1100,9 @@
 
         if (oldRaw && !(opts && opts.silent)) {
             try {
-                const oldStructured = TokiParser.ensureStructure(JSON.parse(oldRaw));
+                const parsedOld = JSON.parse(oldRaw);
+                const oldDeserialized = TokiDBMapper.deserialize(parsedOld);
+                const oldStructured = TokiParser.ensureStructure(oldDeserialized);
                 const categories = ['manhwa', 'webtoon', 'novel'];
                 
                 for (const cat of categories) {
@@ -1039,7 +1151,8 @@
             hasCoreChanges = true;
         }
 
-        TokiStorage.setItem(STORAGE_KEY, JSON.stringify(newStructured));
+        const serialized = TokiDBMapper.serialize(newStructured);
+        TokiStorage.setItem(STORAGE_KEY, JSON.stringify(serialized));
 
         if (hasCoreChanges && !(opts && opts.silent)) {
             const dc = parseInt(TokiStorage.getItem(DIRTY_KEY) || '0');
@@ -2134,7 +2247,7 @@
                     const currentPath = location.pathname;
                     let lastIdx = epList.findIndex(el => {
                         const href = el.getAttribute('href');
-                        return href && href.includes(currentPath);
+                        return href && TokiParser.getNormalizedPath(href) === TokiParser.getNormalizedPath(currentPath);
                     });
 
                     const getEpNode = (el) => {
@@ -3346,7 +3459,7 @@
 
         const sortSelect = document.getElementById('sortSelect');
         if (sortSelect) sortSelect.addEventListener('change', function() { TokiStore.setPref(this.value); TokiView.renderFavoritesList(); });
-        document.getElementById('sortDirBtn').addEventListener('click', function() { const currentAsc = TokiStorage.getItem(SORT_ASC_KEY) === 'true'; TokiStorage.setItem(SORT_ASC_KEY, !currentAsc); TokiView.renderFavoritesList(); });
+        document.getElementById('sortDirBtn').addEventListener('click', function() { const rawSortAsc = TokiStorage.getItem(SORT_ASC_KEY); const currentAsc = (rawSortAsc === true || rawSortAsc === 'true'); TokiStorage.setItem(SORT_ASC_KEY, (!currentAsc).toString()); TokiView.renderFavoritesList(); });
         document.getElementById('pinUpCheck').addEventListener('change', function() { TokiStorage.setItem(PIN_UP_KEY, this.checked); TokiView.renderFavoritesList(); });
         document.getElementById('pinClrCheck').addEventListener('change', function() { TokiStorage.setItem(PIN_CLR_KEY, this.checked); TokiView.renderFavoritesList(); });
         document.getElementById('syncSettingsBtn').addEventListener('click', () => TokiGist.showSettingsModal());
