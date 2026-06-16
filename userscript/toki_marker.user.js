@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260616110435
+// @version        260616120735
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -78,7 +78,7 @@
         .toki-recovery-modal { background: var(--toki-modal-bg); border-radius: 12px; width: 400px; max-width: 90%; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); animation: modalSlideIn 0.3s forwards; text-align: left; }
         .toki-recovery-modal .toki-spinner { width: 40px; height: 40px; border: 4px solid var(--toki-border); border-top-color: #ff4757; border-radius: 50%; animation: spin 1s linear infinite; margin: 20px auto; }
         .toki-recovery-item { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--toki-border); border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: 0.2s; background: var(--toki-bg-sub); }
-        .toki-recovery-item:hover { border-color: #ff4757; background: rgba(255, 71, 87, 0.05); transform: translateY(-2px); }
+        @media (hover: hover) { .toki-recovery-item:hover { border-color: #ff4757; background: rgba(255, 71, 87, 0.05); transform: translateY(-2px); } }
         .toki-control-bar { display: flex; justify-content: space-between; align-items: center; background: var(--toki-bg-sub); padding: 12px 16px; border-radius: 8px; margin: 15px 0 25px 0; border: 1px solid var(--toki-border); box-shadow: var(--toki-card-shadow); flex-wrap: wrap; gap: 10px; }
         .toki-card { background: var(--toki-bg); border-radius: 8px; margin-bottom: 12px; padding: 12px; border: 1px solid var(--toki-border-light); box-shadow: var(--toki-card-shadow); display: flex; flex-direction: column; gap: 12px; }
         .toki-card-top { display: flex; text-decoration: none; color: inherit; align-items: center; }
@@ -93,7 +93,7 @@
         .toki-date-sub { font-size: 11px; color: var(--toki-text-muted); margin-left: 6px; }
         .toki-actions { display: flex; gap: 8px; width: 100%; }
         .toki-btn { padding: 10px 0; border-radius: 6px; font-size: 13px; font-weight: bold; text-align: center; text-decoration: none; cursor: pointer; border: none; transition: filter 0.2s; display: flex; justify-content: center; align-items: center; }
-        .toki-btn:hover { filter: brightness(0.95); color: white; }
+        @media (hover: hover) { .toki-btn:hover { filter: brightness(0.95); color: white; } }
 
         #toki-toast-container { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 10000001; display: flex; flex-direction: column-reverse; gap: 10px; align-items: center; }
         .toki-toast { background: rgba(45, 52, 54, 0.95); color: white; padding: 12px 24px; border-radius: 50px; font-size: 14px; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.2); animation: toastFadeIn 0.3s ease-out; pointer-events: none; backdrop-filter: blur(5px); border: 1px solid rgba(255,255,255,0.1); white-space: nowrap; transition: opacity 0.2s, transform 0.2s; width: max-content; min-width: 160px; text-align: center; }
@@ -108,34 +108,34 @@
         .toki-modal-btns { display: flex; gap: 10px; justify-content: center; }
         .toki-modal-btn { flex: 1; padding: 10px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; border: none; }
         .toki-modal-btn.cancel { background: #dfe6e9; color: #2d3436; }
-        .toki-modal-btn.cancel:hover { background: #b2bec3; }
+        @media (hover: hover) { .toki-modal-btn.cancel:hover { background: #b2bec3; } }
         .toki-modal-btn.confirm { background: #ff4757; color: white; }
         .toki-modal-btn.primary { background: #0984e3; color: white; }
 
         .toki-filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .toki-filter-btn { padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: bold; cursor: pointer; border: 1px solid var(--toki-filter-border); background: var(--toki-filter-bg); color: var(--toki-text-sub); transition: 0.2s; display: flex; align-items: center; gap: 6px; user-select: none; }
-        .toki-filter-btn:hover { background: var(--toki-filter-hover); }
+        @media (hover: hover) { .toki-filter-btn:hover { background: var(--toki-filter-hover); } }
         .toki-filter-btn.active { background: #0984e3; color: white; border-color: #0984e3; }
         .toki-filter-btn.reset { background: #ff7675; color: white; border-color: #ff7675; }
-        .toki-filter-btn.reset:hover { background: #d63031; }
+        @media (hover: hover) { .toki-filter-btn.reset:hover { background: #d63031; } }
         .toki-dropdown { position: relative; }
         .toki-dropdown-menu { position: absolute; top: 100%; left: 0; margin-top: 5px; background: var(--toki-dropdown-bg); border: 1px solid var(--toki-filter-border); border-radius: 8px; box-shadow: var(--toki-dropdown-shadow); width: 600px; max-width: 90vw; max-height: 400px; overflow-y: auto; z-index: 100; display: none; padding: 12px; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
         .toki-dropdown-menu.show { display: grid; }
         .toki-genre-item { padding: 6px 8px; font-size: 12px; font-weight: bold; cursor: pointer; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--toki-genre-bg); border: 1px solid var(--toki-genre-border); color: var(--toki-text-sub); transition: 0.15s; }
-        .toki-genre-item:hover { background: var(--toki-genre-hover); }
+        @media (hover: hover) { .toki-genre-item:hover { background: var(--toki-genre-hover); } }
         .toki-genre-item.active { background: #0984e3; color: white; border-color: #0984e3; }
         .toki-genre-item.active .chk { display: inline-block; }
         .toki-genre-item .chk { display: none; margin-right: 2px; }
         .toki-mode-btn { padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 900; cursor: pointer; border: 1px solid #2d3436; background: #2d3436; color: white; transition: 0.2s; display: flex; align-items: center; gap: 6px; user-select: none; }
-        .toki-mode-btn:hover { background: #636e72; border-color: #636e72; }
+        @media (hover: hover) { .toki-mode-btn:hover { background: #636e72; border-color: #636e72; } }
         .toki-mode-btn.or-mode { background: #00b894; border-color: #00b894; }
-        .toki-mode-btn.or-mode:hover { background: #55efc4; border-color: #55efc4; }
+        @media (hover: hover) { .toki-mode-btn.or-mode:hover { background: #55efc4; border-color: #55efc4; } }
 
         .toki-pin-toggle { font-size:13px; font-weight:800; color:#ff4757; display:flex; align-items:center; gap:4px; cursor:pointer; background:var(--toki-pin-bg); padding:6px 10px; border-radius:6px; border:1px solid var(--toki-highlight-border); user-select:none; transition:0.2s; }
-        .toki-pin-toggle:hover { background:var(--toki-pin-hover); }
+        @media (hover: hover) { .toki-pin-toggle:hover { background:var(--toki-pin-hover); } }
         .toki-pin-toggle input { cursor: pointer; margin: 0; }
         .toki-pin-toggle.clr-pin { color:var(--toki-text-sub); background:var(--toki-clr-pin-bg); border-color:var(--toki-clr-pin-border); }
-        .toki-pin-toggle.clr-pin:hover { background:var(--toki-clr-pin-hover); }
+        @media (hover: hover) { .toki-pin-toggle.clr-pin:hover { background:var(--toki-clr-pin-hover); } }
         .toki-pin-toggle:has(input:checked) { border-color: #ff4757; background: rgba(255, 71, 87, 0.05); }
         .toki-pin-toggle.clr-pin:has(input:checked) { border-color: #00b894; background: rgba(0, 184, 148, 0.05); }
 
@@ -143,9 +143,9 @@
         .toki-sync-modal-box { position: relative; background: var(--toki-modal-bg); border-radius: 16px; width: 380px; max-width: 90%; padding: 28px; box-shadow: 0 15px 35px rgba(0,0,0,0.3); animation: modalSlideIn 0.3s forwards; }
         .toki-sync-title { font-size: 20px; font-weight: 900; color: var(--toki-text); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
         .toki-sync-title .status-toggle { font-size: 11px; padding: 4px 12px; border-radius: 20px; background: #dfe6e9; color: #636e72; cursor: pointer; transition: 0.2s; border: 1px solid #b2bec3; user-select: none; }
-        .toki-sync-title .status-toggle:hover { background: #b2bec3; }
+        @media (hover: hover) { .toki-sync-title .status-toggle:hover { background: #b2bec3; } }
         .toki-sync-title .status-toggle.on { background: #00b894; color: white; border-color: #00b894; }
-        .toki-sync-title .status-toggle.on:hover { background: #00a383; }
+        @media (hover: hover) { .toki-sync-title .status-toggle.on:hover { background: #00a383; } }
         .toki-sync-desc { font-size: 13.5px; color: var(--toki-text-sub); margin-bottom: 20px; line-height: 1.6; text-align: left; }
         .toki-sync-input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--toki-filter-border); background: var(--toki-bg-input); color: var(--toki-text); margin-bottom: 20px; font-family: monospace; font-size: 13px; box-sizing: border-box; }
         .toki-sync-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -153,7 +153,7 @@
         .toki-sync-btn.primary { background: #0984e3; color: white; border-color: #0984e3; }
         .toki-sync-btn.success { background: #00b894; color: white; border-color: #00b894; }
         .toki-sync-btn.cancel { background: #f1f2f6; color: #2d3436; border: 1px solid #dfe6e9; }
-        .toki-sync-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        @media (hover: hover) { .toki-sync-btn:hover { opacity: 0.9; transform: translateY(-1px); } }
         .toki-sync-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
         .toki-stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 15px; padding: 0 5px; }
@@ -162,7 +162,7 @@
         .toki-stat-item .value { font-size: 15px; font-weight: 900; color: var(--toki-text); }
 
         .toki-pc .toki-card { border-radius: 8px; transition: all 0.2s; }
-        .toki-pc .toki-card:hover { border-color: #0984e3; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        @media (hover: hover) { .toki-pc .toki-card:hover { border-color: #0984e3; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); } }
         .toki-pc .toki-actions { display: flex; gap: 10px; width: 100%; margin-top: 5px; }
         .toki-pc .toki-btn-main { flex: 1; }
         .toki-pc .toki-btn-sub { flex: 1; }
@@ -198,8 +198,26 @@
         .toki-mobile .toki-action-row button { height: 48px; font-size: 13px; border-radius: 8px; font-weight: 800; border: none; color: white; cursor: pointer; }
         .toki-mobile .btn-import, .toki-mobile .btn-export { background: #2d3436 !important; }
         .toki-mobile #syncSettingsBtn { background: #4b6584 !important; }
-        .toki-mobile #checkUpdatesBtn { background: #0984e3 !important; box-shadow: 0 2px 5px rgba(9, 132, 227, 0.3); }
+        .toki-mobile #checkUpdatesBtn { box-shadow: 0 2px 5px rgba(9, 132, 227, 0.3); }
         .toki-mobile .toki-sync-group button { width: 100%; margin: 0; }
+        .toki-mobile button, .toki-mobile .toki-btn, .toki-mobile .toki-pin-toggle, .toki-mobile select { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 0.2s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.2s ease; }
+        @media (hover: none) {
+            .toki-mobile button:active, .toki-mobile .toki-btn:active, .toki-mobile .toki-pin-toggle:active {
+                transform: scale(0.95);
+                opacity: 0.7;
+                transition: transform 0.05s ease, opacity 0.05s ease;
+            }
+            .toki-scan-btn:active { transform: none; opacity: 1; } /* ScanBtn has its own JS driven scale */
+        }
+        
+        .toki-scan-btn { transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.4s ease; will-change: transform; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; background-color: #0984e3 !important; }
+        .toki-scan-btn.pressing { transform: scale(0.95); background-color: #0652dd !important; }
+        .toki-scan-btn .scan-icon { display: inline-block; transition: transform 1s linear; }
+        .toki-scan-btn.pressing .scan-icon { transform: rotate(360deg); }
+        .toki-scan-btn.scanning .scan-icon { animation: toki-spin 1s linear infinite; }
+        @keyframes toki-spin { 100% { transform: rotate(360deg); } }
+        .toki-scan-btn .btn-text { display: inline-block; transition: opacity 0.2s ease; }
+        .toki-scan-btn.fade-out .btn-text { opacity: 0; }
 
         .toki-mobile .toki-card { padding: 12px; border-radius: 12px; }
         .toki-mobile .toki-thumb { width: 75px; height: 100px; }
@@ -213,7 +231,7 @@
         .toki-mobile-close { grid-column: 1 / -1 !important; margin-top: 15px !important; background: #2d3436 !important; color: white !important; padding: 16px !important; border-radius: 12px !important; text-align: center !important; font-weight: 800 !important; font-size: 15px !important; box-shadow: 0 4px 10px rgba(0,0,0,0.2) !important; cursor: pointer; }
 
         .toki-sort-item { padding: 10px 15px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--toki-text-sub); border-radius: 6px; transition: 0.2s; }
-        .toki-sort-item:hover { background: var(--toki-bg-sub); color: #0984e3; }
+        @media (hover: hover) { .toki-sort-item:hover { background: var(--toki-bg-sub); color: #0984e3; } }
         .toki-sort-item.active { background: #0984e3; color: white; }
         .toki-icon-blue { display: none; }
         .toki-title { display: flex; align-items: center; gap: 6px; word-break: keep-all; line-height: 1.4; }
@@ -269,8 +287,10 @@
           justify-content: center;
           transition: color 0.2s;
         }
+        @media (hover: hover) {
         .toki-search-clear:hover {
           color: #ff4757;
+        }
         }
 
         .toki-mobile .toki-search-wrap {
@@ -304,9 +324,11 @@
           transition: background-color 0.2s, transform 0.2s !important;
           z-index: 10 !important;
         }
+        @media (hover: hover) {
         .my-local-fav-heart:hover {
           background: rgba(0, 0, 0, 0.6) !important;
           transform: scale(1.1) !important;
+        }
         }
         .my-local-fav-heart svg {
           transition: transform 0.2s, fill 0.2s, stroke 0.2s !important;
@@ -340,10 +362,12 @@
             border-radius: 9px;
             transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
         }
+        @media (hover: hover) {
         .toki-tab-btn:hover {
             background: var(--toki-bg);
             color: var(--toki-text);
             transform: translateY(-1px);
+        }
         }
         .toki-tab-btn.active {
             background: rgba(9, 132, 227, 0.12);
@@ -2832,7 +2856,10 @@
                 if (TokiStore.state.btnTimeout) { clearTimeout(TokiStore.state.btnTimeout); TokiStore.state.btnTimeout = null; }
                 btn.disabled = true;
                 btn.style.background = '#b2bec3';
-                btn.innerText = `스캔 중... (${msg.current}/${msg.total})`;
+                btn.classList.add('scanning');
+                const textSpan = btn.querySelector('.btn-text');
+                if (textSpan) textSpan.textContent = `스캔 중... (${msg.current}/${msg.total})`;
+                else btn.innerText = `스캔 중... (${msg.current}/${msg.total})`;
             }
         } else if (msg.type === 'DONE') {
             TokiStore.state.isScanning = false;
@@ -2858,7 +2885,10 @@
                 }
                 if (btn) {
                     if (TokiStore.state.btnTimeout) clearTimeout(TokiStore.state.btnTimeout);
-                    btn.innerText = `완료! (${displayStr}) 🎉`;
+                    btn.classList.remove('scanning');
+                    const textSpan = btn.querySelector('.btn-text');
+                    if (textSpan) textSpan.textContent = `완료! (${displayStr}) 🎉`;
+                    else btn.innerText = `완료! (${displayStr}) 🎉`;
                     btn.style.background = '#00b894';
                     TokiStore.state.btnTimeout = setTimeout(() => { TokiView.renderFavoritesList(); }, 1500);
                 }
@@ -2873,9 +2903,16 @@
 
                 if (btn) {
                     if (TokiStore.state.btnTimeout) clearTimeout(TokiStore.state.btnTimeout);
-                    btn.innerText = '모두 최신입니다 ✨';
+                    btn.classList.remove('scanning');
+                    const textSpan = btn.querySelector('.btn-text');
+                    if (textSpan) textSpan.textContent = '모두 최신입니다 ✨';
+                    else btn.innerText = '모두 최신입니다 ✨';
                     btn.style.background = '#0984e3';
-                    TokiStore.state.btnTimeout = setTimeout(() => { btn.innerText = '🔄 스마트 스캔'; btn.disabled = false; }, 3000);
+                    TokiStore.state.btnTimeout = setTimeout(() => { 
+                        if (textSpan) textSpan.textContent = '스캔';
+                        else btn.innerText = '🔄 스캔'; 
+                        btn.disabled = false; 
+                    }, 3000);
                 }
             }
         }
@@ -3007,7 +3044,14 @@
         if (!wrapper) {
             wrapper = document.createElement('div');
             wrapper.id = ID_BOOKMARKS_WRAPPER;
-            if (isMobile) wrapper.classList.add('toki-mobile');
+            if (isMobile) {
+                wrapper.classList.add('toki-mobile');
+                wrapper.addEventListener('contextmenu', (e) => {
+                    if (e.target.closest('button') || e.target.closest('.toki-pin-toggle') || e.target.closest('.toki-btn') || e.target.closest('select')) {
+                        e.preventDefault();
+                    }
+                });
+            }
             else wrapper.classList.add('toki-pc');
             wrapper.style.maxWidth = isMobile ? '100%' : '1200px';
             mainContainer.appendChild(wrapper);
@@ -3184,7 +3228,7 @@
                         </div>
                         <div class="toki-action-row">
                             <button id="syncSettingsBtn">☁️ 웹 동기화</button>
-                            <button id="checkUpdatesBtn">🔄 스마트 스캔</button>
+                            <button id="checkUpdatesBtn" class="toki-scan-btn"><span class="scan-icon">🔄</span> <span class="btn-text">스캔</span></button>
                         </div>
                     </div>
                 </div>
@@ -3239,7 +3283,7 @@
                         <button id="syncSettingsBtn" style="padding:8px 12px; background:#4b6584; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">☁️ 웹 동기화</button>
                         <button id="importDataBtn" class="btn-import" style="padding:8px 12px; background:#2d3436; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">가져오기</button>
                         <button id="exportDataBtn" class="btn-export" style="padding:8px 12px; background:#2d3436; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">내보내기</button>
-                        <button id="checkUpdatesBtn" style="padding:8px 16px; background:#0984e3; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; box-shadow:0 2px 5px rgba(9, 132, 227, 0.3);">🔄 스마트 스캔</button>
+                        <button id="checkUpdatesBtn" class="toki-scan-btn" style="padding:8px 16px; background:#0984e3; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; box-shadow:0 2px 5px rgba(9, 132, 227, 0.3);"><span class="scan-icon">🔄</span> <span class="btn-text">스캔</span></button>
                     </div>
                 </div>
             `;
@@ -3498,16 +3542,74 @@
         document.getElementById('pinUpCheck').addEventListener('change', function() { TokiStorage.setItem(PIN_UP_KEY, this.checked); TokiView.renderFavoritesList(); });
         document.getElementById('pinClrCheck').addEventListener('change', function() { TokiStorage.setItem(PIN_CLR_KEY, this.checked); TokiView.renderFavoritesList(); });
         document.getElementById('syncSettingsBtn').addEventListener('click', () => TokiGist.showSettingsModal());
-        document.getElementById('checkUpdatesBtn').addEventListener('click', (e) => {
-            const isForce = e.shiftKey;
-            if (isForce) {
+        const scanBtn = document.getElementById('checkUpdatesBtn');
+        let pressTimer;
+        let isLongPress = false;
+        let isPressed = false;
+
+        const triggerForceScan = () => {
+            if (TokiStore.state.isScanning) { TokiUI.toast('이미 스캔 중입니다.', 'error'); return; }
+            isLongPress = true;
+            if (navigator.vibrate) navigator.vibrate(40);
+            
+            scanBtn.classList.remove('pressing');
+            scanBtn.disabled = true;
+            scanBtn.classList.add('scanning');
+            
+            const textSpan = scanBtn.querySelector('.btn-text');
+            if (textSpan) textSpan.textContent = '포스 모드 실행';
+            else scanBtn.innerText = '포스 모드 실행';
+            
+            setTimeout(() => {
                 TokiStorage.removeItem(SCAN_QUEUE_KEY);
                 TokiScanner.runBackgroundScan('force');
+            }, 600);
+        };
+
+        const startPress = (e) => {
+            if (e.type === 'mousedown' && e.button !== 0) return;
+            if (TokiStore.state.isScanning) return;
+            isPressed = true;
+            isLongPress = false;
+            scanBtn.classList.add('pressing');
+            pressTimer = setTimeout(triggerForceScan, 1000);
+        };
+
+        const cancelPress = () => {
+            if (!isPressed) return;
+            isPressed = false;
+            scanBtn.classList.remove('pressing');
+            clearTimeout(pressTimer);
+        };
+
+        const executeClick = (e) => {
+            if (isLongPress) return;
+            if (TokiStore.state.isScanning) { TokiUI.toast('이미 스캔 중입니다.', 'error'); return; }
+            
+            if (e.shiftKey) {
+                triggerForceScan();
             } else {
-                TokiStorage.removeItem(SCAN_QUEUE_KEY);
-                TokiScanner.runBackgroundScan('smart');
+                scanBtn.disabled = true;
+                scanBtn.classList.add('scanning');
+                const textSpan = scanBtn.querySelector('.btn-text');
+                if (textSpan) textSpan.textContent = '스마트 모드 실행';
+                else scanBtn.innerText = '스마트 모드 실행';
+                
+                setTimeout(() => {
+                    TokiStorage.removeItem(SCAN_QUEUE_KEY);
+                    TokiScanner.runBackgroundScan('smart');
+                }, 600);
             }
-        });
+        };
+
+        scanBtn.addEventListener('mousedown', startPress);
+        scanBtn.addEventListener('touchstart', startPress, {passive: true});
+        scanBtn.addEventListener('mouseup', cancelPress);
+        scanBtn.addEventListener('mouseleave', cancelPress);
+        scanBtn.addEventListener('touchend', cancelPress);
+        scanBtn.addEventListener('touchcancel', cancelPress);
+        scanBtn.addEventListener('click', executeClick);
+        scanBtn.addEventListener('contextmenu', (e) => { e.preventDefault(); });
         document.getElementById('exportDataBtn').addEventListener('click', exportData);
         document.getElementById('importDataBtn').addEventListener('click', importData);
     }
