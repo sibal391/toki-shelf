@@ -726,7 +726,7 @@
                 for (const k in obj) {
                     const item = obj[k];
                     if (item && typeof item === 'object') {
-                        ['url', 'latestEpLink', 'firstEpLink', 'lastReadEpLink', 'nextEpLink', 'thumb'].forEach(prop => {
+                        ['url', 'firstEpLink', 'lastReadEpLink', 'nextEpLink', 'thumb'].forEach(prop => {
                             if (item[prop]) item[prop] = TokiParser.getRelativeUrl(item[prop]);
                         });
                     }
@@ -817,7 +817,7 @@
         },
 
         parseSeriesPage: function(doc, text, category, m, scanType = 'force') {
-            const allEps = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a'));
+            const allEps = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a'));
             const epList = allEps.filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
             const paidEpsList = allEps.filter(el => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent.includes('🔒'));
             const genreEls = doc.querySelectorAll('.hero-v2-tags .hero-v2-tag');
@@ -830,7 +830,7 @@
 
             const getEpNode = (el) => {
                 if (category === 'novel') return el.querySelector('.ne-title') || el.querySelector('.ne-num') || el;
-                return el.querySelector('.ne-title, .ep-row-v2-title strong, .ep-row-v2-title, .ne-num') || el;
+                return el.querySelector('.ne-title, .ep-row-v2-title strong, .nd-ep-row strong, .ep-row-v2-link strong, .ne-num, .ep-row-v2-title') || el;
             };
 
             const exShortEp = (str) => typeof TokiParser.extractShortEp === 'function' ? TokiParser.extractShortEp(str) : str;
@@ -849,7 +849,7 @@
                 const epNode = getEpNode(epList[0]);
                 const fetchedLatestEp = epNode ? exShortEp(epNode.textContent) : '';
                 const fetchedLatestLink = epList[0].getAttribute('href');
-                const latestDateEl = epList[0].querySelector('.ep-row-v2-date, .ne-date');
+                const latestDateEl = epList[0].querySelector('.ep-row-v2-date, .nd-ep-row-date, .ne-date');
                 const fetchedDate = latestDateEl ? latestDateEl.innerText.trim() : m.latestDate;
 
                 let exactTime = null;
@@ -865,7 +865,6 @@
 
                 if (scanType === 'force' || isNewEp || !m.exactUpdatedAt) {
                     m.latestEp = fetchedLatestEp;
-                    m.latestEpLink = fetchedLatestLink;
                     m.latestDate = fetchedDate;
                     m.exactUpdatedAt = exactTime !== null ? exactTime : 0;
                     m.parsedUpdatedAt = newParsedDate;
@@ -916,6 +915,25 @@
                     m.nextEpLink = null;
                 }
             }
+            
+            const thumbEl = doc.querySelector('.hero-v2-thumb img, .nd-thumb img');
+            let newThumb = '';
+            if (thumbEl) {
+                newThumb = thumbEl.getAttribute('src') || thumbEl.getAttribute('data-src') || '';
+            }
+            if (!newThumb) {
+                const metaOg = doc.querySelector('meta[property=\"og:image\"]');
+                if (metaOg) newThumb = metaOg.getAttribute('content') || '';
+            }
+            if (newThumb && !newThumb.startsWith('data:')) {
+                if (newThumb.startsWith('//')) {
+                    newThumb = 'https:' + newThumb;
+                } else if (newThumb.startsWith('/')) {
+                    newThumb = new URL(newThumb, location.origin).href;
+                }
+                if (m.thumb !== newThumb) m.thumb = newThumb;
+            }
+            
             return hasNewEp;
         }
     };
@@ -999,29 +1017,31 @@
 
                     const storedObj = {
                         title: runtimeObj.title,
-                        latestEp: runtimeObj.latestEp,
-                        latestEpId: extractId(runtimeObj.latestEpLink),
+                        author: runtimeObj.author || undefined,
+                        genres: runtimeObj.genres || undefined,
+                        thumb: runtimeObj.thumb || undefined,
+                        status: runtimeObj.status,
+                        
                         firstEpId: extractId(runtimeObj.firstEpLink),
+                        latestEp: runtimeObj.latestEp,
+                        
+                        lastReadEp: runtimeObj.lastReadEp || undefined,
+                        lastReadEpId: runtimeObj.lastReadEpLink ? extractId(runtimeObj.lastReadEpLink) : undefined,
+                        nextEp: runtimeObj.nextEp || undefined,
+                        nextEpId: runtimeObj.nextEpLink ? extractId(runtimeObj.nextEpLink) : undefined,
+                        
                         addedAt: runtimeObj.addedAt,
+                        lastReadAt: runtimeObj.lastReadAt || undefined,
+                        lastScannedAt: runtimeObj.lastScannedAt,
                         latestUpdatedAt: runtimeObj.latestUpdatedAt,
                         updatedAt: runtimeObj.exactUpdatedAt || runtimeObj.parsedUpdatedAt || 0,
-                        status: runtimeObj.status,
-                        lastScannedAt: runtimeObj.lastScannedAt
+                        
+                        paidEps: (runtimeObj.paidEps && runtimeObj.paidEps.length > 0) ? runtimeObj.paidEps : undefined,
+                        paidToFreeAt: runtimeObj.paidToFreeTransitionAt || undefined,
+                        isMissing: runtimeObj.isMissing || undefined
                     };
-
-                    if (runtimeObj.author) storedObj.author = runtimeObj.author;
-                    if (runtimeObj.genres) storedObj.genres = runtimeObj.genres;
-                    if (runtimeObj.thumb) storedObj.thumb = runtimeObj.thumb;
-
-                    if (runtimeObj.lastReadEp) storedObj.lastReadEp = runtimeObj.lastReadEp;
-                    if (runtimeObj.lastReadEpLink) storedObj.lastReadEpId = extractId(runtimeObj.lastReadEpLink);
-                    if (runtimeObj.lastReadAt) storedObj.lastReadAt = runtimeObj.lastReadAt;
-
-                    if (runtimeObj.nextEp) storedObj.nextEp = runtimeObj.nextEp;
-                    if (runtimeObj.nextEpLink) storedObj.nextEpId = extractId(runtimeObj.nextEpLink);
-
-                    if (runtimeObj.paidEps && runtimeObj.paidEps.length > 0) storedObj.paidEps = runtimeObj.paidEps;
-                    if (runtimeObj.paidToFreeTransitionAt) storedObj.paidToFreeAt = runtimeObj.paidToFreeTransitionAt;
+                    
+                    Object.keys(storedObj).forEach(key => storedObj[key] === undefined && delete storedObj[key]);
 
                     serialized[cat][workId] = storedObj;
                 }
@@ -1058,7 +1078,6 @@
                         url: `/${cat}/${workId}`,
                         thumb: storedObj.thumb || "",
                         latestEp: storedObj.latestEp,
-                        latestEpLink: getFullLink(storedObj.latestEpId),
                         firstEpLink: getFullLink(storedObj.firstEpId),
                         lastReadEp: storedObj.lastReadEp || null,
                         lastReadEpLink: getFullLink(storedObj.lastReadEpId),
@@ -1072,7 +1091,8 @@
                         status: storedObj.status,
                         lastScannedAt: storedObj.lastScannedAt || null,
                         paidEps: storedObj.paidEps || [],
-                        paidToFreeTransitionAt: storedObj.paidToFreeAt || 0
+                        paidToFreeTransitionAt: storedObj.paidToFreeAt || 0,
+                        isMissing: storedObj.isMissing || false
                     };
 
                     deserialized[cat][workId] = runtimeObj;
@@ -1132,10 +1152,11 @@
                             oldItem.lastReadEp !== newItem.lastReadEp ||
                             oldItem.lastReadEpLink !== newItem.lastReadEpLink ||
                             oldItem.latestEp !== newItem.latestEp ||
-                            oldItem.latestEpLink !== newItem.latestEpLink ||
+
                             oldItem.nextEp !== newItem.nextEp ||
                             oldItem.nextEpLink !== newItem.nextEpLink ||
-                            oldItem.url !== newItem.url
+                            oldItem.url !== newItem.url ||
+                            oldItem.firstEpLink !== newItem.firstEpLink
                         ) {
                             hasCoreChanges = true;
                             break;
@@ -1416,7 +1437,8 @@
 
                 let remoteData = {};
                 try {
-                    remoteData = TokiParser.ensureStructure(JSON.parse(content || '{}'));
+                    const parsedData = TokiParser.ensureStructure(JSON.parse(content || '{}'));
+                    remoteData = TokiDBMapper.deserialize(parsedData);
                     if (!TokiParser.validateSchema(remoteData)) {
                         throw new Error('Invalid schema format');
                     }
@@ -1488,7 +1510,7 @@
 
                                 if (remoteUpdateTime > localUpdateTime) {
                                     mergedItem.latestEp = remoteItem.latestEp;
-                                    mergedItem.latestEpLink = remoteItem.latestEpLink;
+
                                     mergedItem.latestDate = remoteItem.latestDate;
                                     mergedItem.exactUpdatedAt = remoteItem.exactUpdatedAt;
                                     mergedItem.parsedUpdatedAt = remoteItem.parsedUpdatedAt;
@@ -1657,7 +1679,7 @@
 
                         if (isManual) TokiUI.toast('☁️ 서버에 북마크를 업로드 중...');
 
-                        const dataToPush = TokiStore.getBookmarks();
+                        const dataToPush = TokiDBMapper.serialize(TokiStore.getBookmarks());
                         const data = await self.request({
                             method: 'PATCH',
                             url: `https://api.github.com/gists/${self.getGistId()}`,
@@ -2113,7 +2135,9 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url; 
-        a.download = `toki_bookmarks_${new Date().toISOString().slice(2, 10).replace(/-/g, '')}.json`;
+        const pad = n => n.toString().padStart(2, '0');
+        const now = new Date();
+        a.download = `toki_bookmarks_${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.json`;
         document.body.appendChild(a); 
         a.click(); 
         document.body.removeChild(a); 
@@ -2134,13 +2158,14 @@
                     const parsed = JSON.parse(event.target.result);
                     if (typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
 
-                    const sanitizedData = TokiParser.ensureV10Structure(parsed);
+                    const sanitizedData = TokiParser.ensureStructure(parsed);
+                    const runtimeData = TokiDBMapper.deserialize(sanitizedData);
                     const now = Date.now();
                     const categories = ['manhwa', 'webtoon', 'novel'];
 
                     for (const cat of categories) {
-                        for (const key of Object.keys(sanitizedData[cat])) {
-                            const item = sanitizedData[cat][key];
+                        for (const key of Object.keys(runtimeData[cat])) {
+                            const item = runtimeData[cat][key];
                             if (!item.addedAt) item.addedAt = now;
                             if (!item.latestUpdatedAt) item.latestUpdatedAt = now;
                         }
@@ -2149,14 +2174,14 @@
                     const action = await TokiUI.importDialog();
                     if (!action) return;
                     if (action === 'overwrite') {
-                        TokiStore.saveBookmarks(sanitizedData);
+                        TokiStore.saveBookmarks(runtimeData);
                         TokiUI.toast('데이터 덮어쓰기 완료', 'success');
                     } else if (action === 'merge') {
                         const local = TokiStore.getBookmarks();
                         const merged = {
-                            manhwa: Object.assign({}, local.manhwa, sanitizedData.manhwa),
-                            webtoon: Object.assign({}, local.webtoon, sanitizedData.webtoon),
-                            novel: Object.assign({}, local.novel, sanitizedData.novel)
+                            manhwa: Object.assign({}, local.manhwa, runtimeData.manhwa),
+                            webtoon: Object.assign({}, local.webtoon, runtimeData.webtoon),
+                            novel: Object.assign({}, local.novel, runtimeData.novel)
                         };
                         TokiStore.saveBookmarks(merged);
                         TokiUI.toast('데이터 병합 완료', 'success');
@@ -2353,7 +2378,7 @@
                                     url: `/novel/${workId}`,
                                     thumb: "", 
                                     latestEp: _currentEpText,
-                                    latestEpLink: location.pathname,
+
                                     latestDate: TokiParser.formatDateTime(now),
                                     firstEpLink: `/novel/${workId}`,
                                     lastReadEp: _currentEpText,
@@ -2549,7 +2574,6 @@
                 
                 const latestEpEl = freeEpItem ? getEpNode(freeEpItem) : null;
                 const latestEp = latestEpEl ? TokiParser.extractShortEp(latestEpEl.textContent) : '';
-                const latestEpLink = freeEpItem ? freeEpItem.getAttribute('href') : '';
                 const latestDateEl = freeEpItem ? freeEpItem.querySelector('.ep-row-v2-date, .nd-ep-row-date, .ne-date') : null;
                 const latestDate = latestDateEl ? latestDateEl.innerText.trim() : '';
                 const firstEpBtn = document.querySelector('.cta-ghost, .nd-first-ep, .nd-actions .btn--primary');
@@ -2561,7 +2585,7 @@
                 const exactTime = TokiParser.parseExactUpdatedAt(document.documentElement.innerHTML);
                 _marks[category][workId] = {
                     id: workId, title: title, author: author, genres: genres, url: location.pathname, thumb: thumb,
-                    latestEp: latestEp, latestEpLink: latestEpLink, latestDate: latestDate, firstEpLink: firstEpLink,
+                    latestEp: latestEp, latestDate: latestDate, firstEpLink: firstEpLink,
                     lastReadEp: null, lastReadEpLink: null, lastReadAt: null, nextEp: null, nextEpLink: null,
                     exactUpdatedAt: exactTime, parsedUpdatedAt: exactTime || parseSiteDateToTimestamp(latestDate),
                     addedAt: now, latestUpdatedAt: now, paidToFreeTransitionAt: 0, paidEps: paidEps, status: parseStatus(document)
@@ -2688,7 +2712,15 @@
                 const is404 = res.status === 404 || 
                               doc.title.includes('404:') || 
                               text.includes('작품을 찾을 수 없습니다') ||
-                              (!doc.querySelector('.hero-v2-title, .novel-title') && doc.title.includes('찾을 수 없'));
+                              (!doc.querySelector('.hero-v2-title, .nd-title, .novel-title') && doc.title.includes('찾을 수 없'));
+                
+                const isCaptcha = text.includes('cf-browser-verification') || 
+                                  text.includes('Ray ID:') || 
+                                  doc.title.includes('Just a moment');
+                                  
+                if (isCaptcha || res.status === 403) {
+                    throw new Error('Captcha or forbidden detected');
+                }
                 
                 if (is404) {
                     const cleanTitle = TokiParser.getCleanTitle(m.title);
