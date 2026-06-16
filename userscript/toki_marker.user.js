@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260615193321
+// @version        260616110435
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -850,7 +850,7 @@
                 const fetchedLatestEp = epNode ? exShortEp(epNode.textContent) : '';
                 const fetchedLatestLink = epList[0].getAttribute('href');
                 const latestDateEl = epList[0].querySelector('.ep-row-v2-date, .nd-ep-row-date, .ne-date');
-                const fetchedDate = latestDateEl ? latestDateEl.innerText.trim() : m.latestDate;
+                const fetchedDate = latestDateEl ? latestDateEl.innerText.trim() : '';
 
                 let exactTime = null;
                 if (typeof TokiParser.parseExactUpdatedAt === 'function') exactTime = TokiParser.parseExactUpdatedAt(text);
@@ -865,7 +865,6 @@
 
                 if (scanType === 'force' || isNewEp || !m.exactUpdatedAt) {
                     m.latestEp = fetchedLatestEp;
-                    m.latestDate = fetchedDate;
                     m.exactUpdatedAt = exactTime !== null ? exactTime : 0;
                     m.parsedUpdatedAt = newParsedDate;
                     
@@ -1511,7 +1510,6 @@
                                 if (remoteUpdateTime > localUpdateTime) {
                                     mergedItem.latestEp = remoteItem.latestEp;
 
-                                    mergedItem.latestDate = remoteItem.latestDate;
                                     mergedItem.exactUpdatedAt = remoteItem.exactUpdatedAt;
                                     mergedItem.parsedUpdatedAt = remoteItem.parsedUpdatedAt;
                                     mergedItem.latestUpdatedAt = remoteItem.latestUpdatedAt;
@@ -2379,7 +2377,6 @@
                                     thumb: "", 
                                     latestEp: _currentEpText,
 
-                                    latestDate: TokiParser.formatDateTime(now),
                                     firstEpLink: `/novel/${workId}`,
                                     lastReadEp: _currentEpText,
                                     lastReadEpLink: location.pathname,
@@ -2585,7 +2582,7 @@
                 const exactTime = TokiParser.parseExactUpdatedAt(document.documentElement.innerHTML);
                 _marks[category][workId] = {
                     id: workId, title: title, author: author, genres: genres, url: location.pathname, thumb: thumb,
-                    latestEp: latestEp, latestDate: latestDate, firstEpLink: firstEpLink,
+                    latestEp: latestEp, firstEpLink: firstEpLink,
                     lastReadEp: null, lastReadEpLink: null, lastReadAt: null, nextEp: null, nextEpLink: null,
                     exactUpdatedAt: exactTime, parsedUpdatedAt: exactTime || parseSiteDateToTimestamp(latestDate),
                     addedAt: now, latestUpdatedAt: now, paidToFreeTransitionAt: 0, paidEps: paidEps, status: parseStatus(document)
@@ -3084,6 +3081,12 @@
                 cmp = getSortTime(a) - getSortTime(b);
             } else if (currentSort === 'readDesc') {
                 cmp = (a.lastReadAt || 0) - (b.lastReadAt || 0);
+                if (cmp === 0) {
+                    cmp = getSortTime(a) - getSortTime(b);
+                    if (cmp === 0) {
+                        cmp = (a.addedAt || 0) - (b.addedAt || 0);
+                    }
+                }
             } else if (currentSort === 'addedDesc') {
                 cmp = (a.addedAt || 0) - (b.addedAt || 0);
             } else if (currentSort === 'titleAsc') {
@@ -3260,7 +3263,7 @@
                 const genreHtml = (m.genres ? `<div class="toki-genre">${m.genres}</div>` : '') + paidInfo;
                 const authorHtml = m.author ? `<div class="toki-author">✍️ ${m.author}</div>` : '';
                 const displayTime = m.exactUpdatedAt || m.parsedUpdatedAt;
-                const siteDateText = displayTime ? `(${formatDateTime(displayTime)})` : (m.latestDate ? `(${m.latestDate})` : '');
+                const siteDateText = displayTime ? `(${formatDateTime(displayTime)})` : '';
                 const readDateText = m.lastReadAt ? `(${formatDateTime(m.lastReadAt)})` : '';
                 const statusBadge = m.status === 'completed'
                     ? `<span style="font-size:10px; background:#e1b12c; color:white; border-radius:4px; padding:0 5px; height:18px; display:inline-flex; align-items:center; justify-content:center; font-weight:800; line-height:1; flex-shrink:0;">완결</span>`
