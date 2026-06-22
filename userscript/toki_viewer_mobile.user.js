@@ -7,7 +7,7 @@
 // @description:en Touch-based viewer optimized for mobile screens
 // @version        260521103416
 // @include        *://sbxh*.com/*
-// @include        *://*.sbxh*.com/*
+// @include        *://toki*.com/*
 // @author         nanikit & gemini
 // @license        MIT
 // @connect        *

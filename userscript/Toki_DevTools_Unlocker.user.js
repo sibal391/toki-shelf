@@ -8,7 +8,7 @@
 // @description:en Neutralize devtools detection, keyboard shortcut blocking, context menu blocking, and redirect traps on newtoki sites.
 // @author         gemini
 // @include        *://sbxh*.com/*
-// @include        *://*.sbxh*.com/*
+// @include        *://toki*.com/*
 // @run-at         document-start
 // @grant          unsafeWindow
 // @license        MIT

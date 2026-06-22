@@ -7,7 +7,7 @@
 // @description:en press i to open
 // @version        260608080210
 // @include        *://sbxh*.com/*
-// @include        *://*.sbxh*.com/*
+// @include        *://toki*.com/*
 // @author         nanikit & gemini
 // @license        MIT
 // @connect        *

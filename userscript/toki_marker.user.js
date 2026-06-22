@@ -9,7 +9,7 @@
 // @author         gemini
 // @license        MIT
 // @include        *://sbxh*.com/*
-// @include        *://*.sbxh*.com/*
+// @include        *://toki*.com/*
 // @grant          GM_xmlhttpRequest
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -639,10 +639,6 @@
         removeItem: GM_deleteValue
     };
 
-
-    const isTokiSite = /^(.*\.)?(sbxh\d*)\.(com|net)$/i.test(location.hostname);
-    if (!isTokiSite) return;
-
     const STORAGE_KEY = 'toki_bookmarks';
     const PREF_KEY = 'toki_sort_pref';
     const PIN_UP_KEY = 'toki_pin_up';
@@ -733,7 +729,7 @@
             try {
                 if (url.startsWith('http')) {
                     const parsed = new URL(url);
-                    if (/^(.*\.)?(sbxh\d*)\.(com|net)$/i.test(parsed.hostname)) {
+                    if (parsed.hostname === location.hostname) {
                         return parsed.pathname + parsed.search + parsed.hash;
                     }
                 }
