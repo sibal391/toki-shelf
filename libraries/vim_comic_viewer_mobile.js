@@ -3,7 +3,7 @@
 // @name:ko        vim comic viewer
 // @description    Universal comic reader
 // @description:ko 만화 뷰어 라이브러리
-// @version        260608080315
+// @version        260623013015
 // @namespace      local.vim_comic_viewer
 // @exclude        *
 // @match          http://unused-field.space/
@@ -3011,9 +3011,16 @@ function useWebtoonEngine({ viewport, active }) {
 
 		const handleWheel = (e) => {
 			if (e.ctrlKey) return;
-			if (isAutoScrolling && !isTouchingRef.current) {
-				e.preventDefault();
-				velocityRef.current += e.deltaY * 0.5;
+			e.preventDefault();
+			if (!isTouchingRef.current) {
+				let dy = e.deltaY;
+				if (e.deltaMode === WheelEvent.DOM_DELTA_LINE) dy *= 33.33;
+				else if (e.deltaMode === WheelEvent.DOM_DELTA_PAGE) dy *= 100;
+				
+				const sign = Math.sign(dy);
+				const absDy = Math.abs(dy);
+				const dampenedDy = sign * Math.pow(absDy, 0.85) * 1.2;
+				velocityRef.current += dampenedDy;
 			}
 		};
 
@@ -3057,10 +3064,13 @@ function useWebtoonEngine({ viewport, active }) {
 			else if (isAutoScrolling && !isTouchingRef.current) targetVelocity = 400 * speed;
 
 			const lerpFactor = 1 - Math.pow(1 - 0.15, dt * 60);
-			velocityRef.current += (targetVelocity - velocityRef.current) * lerpFactor;
 
-			if ((!isAutoScrolling || isTouchingRef.current) && keysPressedRef.current.size === 0) {
-				velocityRef.current *= Math.pow(friction, dt * 60);
+			if (targetVelocity !== 0) {
+				velocityRef.current += (targetVelocity - velocityRef.current) * lerpFactor;
+			} else {
+				if (!isTouchingRef.current) {
+					velocityRef.current *= Math.pow(friction, dt * 60);
+				}
 			}
 
 			if (Math.abs(velocityRef.current) > 0.1 && !isTouchingRef.current) {
@@ -3078,7 +3088,31 @@ function useWebtoonEngine({ viewport, active }) {
 			rafIdRef.current = requestAnimationFrame(update);
 		};
 
-		viewport.addEventListener("wheel", handleWheel, { passive: isAutoScrolling ? false : true });
+		let lastScrollY = viewport.scrollTop;
+		let lastScrollTime = performance.now();
+		let overflowRafId = null;
+
+		const handleScroll = () => {
+			const currentY = viewport.scrollTop;
+			const now = performance.now();
+			const dt = now - lastScrollTime;
+			
+			if (dt > 0 && !isTouchingRef.current) {
+				const velocity = Math.abs(currentY - lastScrollY) / dt * 1000;
+				if (velocity > 12000) {
+					viewport.style.overflow = "hidden";
+					if (overflowRafId) cancelAnimationFrame(overflowRafId);
+					overflowRafId = requestAnimationFrame(() => {
+						viewport.style.overflow = "";
+					});
+				}
+			}
+			lastScrollY = currentY;
+			lastScrollTime = now;
+		};
+
+		viewport.addEventListener("scroll", handleScroll, { passive: true });
+		viewport.addEventListener("wheel", handleWheel, { passive: false });
 		viewport.addEventListener("touchstart", handleTouchStart, { passive: true });
 		viewport.addEventListener("touchend", handleTouchEnd, { passive: true });
 		viewport.addEventListener("touchcancel", handleTouchEnd, { passive: true });
@@ -3087,6 +3121,7 @@ function useWebtoonEngine({ viewport, active }) {
 		rafIdRef.current = requestAnimationFrame(update);
 
 		return () => {
+			viewport.removeEventListener("scroll", handleScroll);
 			viewport.removeEventListener("wheel", handleWheel);
 			viewport.removeEventListener("touchstart", handleTouchStart);
 			viewport.removeEventListener("touchend", handleTouchEnd);
@@ -3094,6 +3129,7 @@ function useWebtoonEngine({ viewport, active }) {
 			window.removeEventListener("keydown", handleKey, { capture: true });
 			window.removeEventListener("keyup", handleKey, { capture: true });
 			cancelAnimationFrame(rafIdRef.current);
+			if (overflowRafId) cancelAnimationFrame(overflowRafId);
 		};
 	}, [viewport, active, speed, friction, isAutoScrolling, bindings]);
 }
