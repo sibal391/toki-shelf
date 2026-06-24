@@ -51,6 +51,8 @@ define("main", (require, exports, module) => {
 	let lastExtractedPath = location.pathname;
 	let lastExtractedUrls = [];
 
+	const isWebtoonPath = (path) => /^\/(manhwa|webtoon)\/[\w-]+\/[\w-]+/.test(path);
+
 	function createImage(src, props = {}) {
 		const image = new Image();
 		Object.assign(image, props);
@@ -103,12 +105,28 @@ define("main", (require, exports, module) => {
 		});
 	}
 
-	function onNavigate(callback) {
+	function onNavigate(callback, onStart, onError) {
 		const safeCallback = () => setTimeout(callback, 0);
 		const { navigation } = window;
 		if (typeof navigation !== "undefined") {
+			const handleNavigate = (e) => {
+				try {
+					const destUrl = new URL(e.destination.url);
+					if (destUrl.pathname !== location.pathname) {
+						onStart(destUrl.pathname);
+					}
+				} catch (err) {
+					onStart();
+				}
+			};
+			if (onStart) navigation.addEventListener("navigate", handleNavigate);
 			navigation.addEventListener("navigatesuccess", safeCallback);
-			return () => navigation.removeEventListener("navigatesuccess", safeCallback);
+			if (onError) navigation.addEventListener("navigateerror", onError);
+			return () => {
+				if (onStart) navigation.removeEventListener("navigate", handleNavigate);
+				navigation.removeEventListener("navigatesuccess", safeCallback);
+				if (onError) navigation.removeEventListener("navigateerror", onError);
+			};
 		}
 		return hookHistoryApi(safeCallback);
 	}
@@ -132,10 +150,7 @@ define("main", (require, exports, module) => {
 		};
 	}
 
-	const ntkOptions = {
-		onPreviousSeries: () => document.querySelector(".vw-act[aria-label='이전화']")?.click?.(),
-		onNextSeries: () => document.querySelector(".vw-act[aria-label='다음화']")?.click?.()
-	};
+
 
 	async function tryHookNtk() {
 		if (location.href.includes("newtoki")) {
@@ -155,6 +170,25 @@ define("main", (require, exports, module) => {
 	async function hookNtk() {
 		let viewer = null;
 		let lastPath = "";
+
+		const showLoading = (destPath) => {
+			if (destPath && typeof destPath === "string" && !isWebtoonPath(destPath)) return;
+			if (viewer) viewer.setOptions({ source: () => new Promise(() => {}) }).catch(() => {});
+		};
+		const restoreSource = () => {
+			if (viewer) viewer.setOptions({ source: getSourceFunction() }).catch(() => {});
+		};
+
+		const ntkOptions = {
+			onPreviousSeries: () => {
+				showLoading();
+				document.querySelector(".vw-act[aria-label='이전화']")?.click?.();
+			},
+			onNextSeries: () => {
+				showLoading();
+				document.querySelector(".vw-act[aria-label='다음화']")?.click?.();
+			}
+		};
 
 		window.addEventListener("keydown", (event) => {
 			if (event.ctrlKey || event.shiftKey || event.altKey || vim_comic_viewer.utils.isTyping(event)) return;
@@ -189,13 +223,13 @@ define("main", (require, exports, module) => {
 		async function refresh() {
 			const currentPath = location.pathname;
 			if (lastPath === currentPath) return;
-			if (!/^\/(manhwa|webtoon)\/[\w-]+\/[\w-]+/.test(currentPath)) return;
+			if (!isWebtoonPath(currentPath)) return;
 
 			lastPath = currentPath;
 			const isFullscreenBefore = !!document.fullscreenElement;
 
 			if (!viewer) {
-				viewer = await createNtkViewer();
+				viewer = await createNtkViewer(ntkOptions);
 			} else {
 				restoreViewerElement(viewer);
 				await viewer.setOptions({
@@ -226,7 +260,7 @@ define("main", (require, exports, module) => {
 		onNavigate(() => {
 			setTimeout(refresh, 200);
 			setTimeout(refresh, 1000);
-		});
+		}, showLoading, restoreSource);
 	}
 
 	function restoreViewerElement(viewer) {
@@ -250,10 +284,10 @@ define("main", (require, exports, module) => {
 		return cachedSourceFunc;
 	}
 
-	async function createNtkViewer() {
+	async function createNtkViewer(options) {
 		const viewer = await (0, vim_comic_viewer.initialize)({
 			source: getSourceFunction(),
-			...ntkOptions
+			...options
 		});
 		const isManga = location.pathname.includes("manhwa");
 		viewer.setScriptPreferences({
@@ -310,7 +344,7 @@ define("main", (require, exports, module) => {
 	function extractNtkUrls() {
 		let urls = getReactImages();
 
-		if (!urls || urls.length === 0) {
+		if (!urls) {
 			let nextUrls = [];
 
 			if (location.pathname === initialPath) {

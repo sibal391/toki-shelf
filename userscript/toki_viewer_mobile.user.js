@@ -51,6 +51,8 @@ define('main', (require, exports, module) => {
 	let lastExtractedPath = location.pathname;
 	let lastExtractedUrls = [];
 
+	const isWebtoonPath = (path) => /^\/(manhwa|webtoon)\/[\w-]+\/[\w-]+/.test(path);
+
 	const MAX_RETRY_COUNT = 150;
 	const RETRY_INTERVAL_MS = 200;
 
@@ -61,12 +63,28 @@ define('main', (require, exports, module) => {
 		return image;
 	}
 
-	function onNavigate(callback) {
+	function onNavigate(callback, onStart, onError) {
 		const safeCallback = () => setTimeout(callback, 0);
 		const { navigation } = window;
 		if (typeof navigation !== 'undefined') {
+			const handleNavigate = (e) => {
+				try {
+					const destUrl = new URL(e.destination.url);
+					if (destUrl.pathname !== location.pathname) {
+						onStart(destUrl.pathname);
+					}
+				} catch (err) {
+					onStart();
+				}
+			};
+			if (onStart) navigation.addEventListener('navigate', handleNavigate);
 			navigation.addEventListener('navigatesuccess', safeCallback);
-			return () => navigation.removeEventListener('navigatesuccess', safeCallback);
+			if (onError) navigation.addEventListener('navigateerror', onError);
+			return () => {
+				if (onStart) navigation.removeEventListener('navigate', handleNavigate);
+				navigation.removeEventListener('navigatesuccess', safeCallback);
+				if (onError) navigation.removeEventListener('navigateerror', onError);
+			};
 		}
 		return hookHistoryApi(safeCallback);
 	}
@@ -94,10 +112,29 @@ define('main', (require, exports, module) => {
 		document.querySelector(selector)?.click?.();
 	}
 
+	function showLoading(destPath) {
+		if (destPath && typeof destPath === 'string' && !isWebtoonPath(destPath)) return;
+		if (ntkViewer) {
+			ntkViewer.setOptions({ source: () => new Promise(() => {}) }).catch(() => {});
+		}
+	}
+
+	function restoreSource() {
+		if (ntkViewer) {
+			ntkViewer.setOptions({ source: getSourceFunction() }).catch(() => {});
+		}
+	}
+
 	function getSeriesOptions() {
 		return {
-			onPreviousSeries: () => navigateToEpisode(".vw-act[aria-label='이전화']"),
-			onNextSeries: () => navigateToEpisode(".vw-act[aria-label='다음화']"),
+			onPreviousSeries: () => {
+				showLoading();
+				navigateToEpisode(".vw-act[aria-label='이전화']");
+			},
+			onNextSeries: () => {
+				showLoading();
+				navigateToEpisode(".vw-act[aria-label='다음화']");
+			},
 			hasPreviousSeries: !!document.querySelector(".vw-act[aria-label='이전화']"),
 			hasNextSeries: !!document.querySelector(".vw-act[aria-label='다음화']")
 		};
@@ -246,7 +283,7 @@ define('main', (require, exports, module) => {
 					ntkViewer = null;
 				}
 			}
-		});
+		}, showLoading, restoreSource);
 	}
 
 	let cachedSourcePath = null;
@@ -436,7 +473,7 @@ define('main', (require, exports, module) => {
 		let urls = [];
 
 		const reactUrls = getReactImages();
-		if (reactUrls && reactUrls.length > 0) {
+		if (reactUrls) {
 			return reactUrls;
 		}
 
