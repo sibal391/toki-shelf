@@ -5,7 +5,7 @@
 // @description    i,j,k 키를 눌러보세요
 // @description:ko i,j,k 키를 눌러보세요
 // @description:en press i to open
-// @version        260608080210
+// @version        260624232510
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
 // @author         nanikit & gemini
@@ -264,12 +264,15 @@ define("main", (require, exports, module) => {
 	}
 
 	async function getNtkComicSource() {
-		for (let i = 0; i < 30; i++) {
+		const MAX_RETRY_COUNT = 150;
+		const RETRY_INTERVAL_MS = 200;
+		
+		for (let i = 0; i < MAX_RETRY_COUNT; i++) {
 			const urls = extractNtkUrls();
 			if (urls.length) {
 				return createQueueSource(urls, 3);
 			}
-			await vim_comic_viewer.utils.timeout(200);
+			await vim_comic_viewer.utils.timeout(RETRY_INTERVAL_MS);
 		}
 		return [];
 	}
@@ -307,7 +310,7 @@ define("main", (require, exports, module) => {
 	function extractNtkUrls() {
 		let urls = getReactImages();
 
-		if (!urls) {
+		if (!urls || urls.length === 0) {
 			let nextUrls = [];
 
 			if (location.pathname === initialPath) {

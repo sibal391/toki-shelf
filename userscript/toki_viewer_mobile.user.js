@@ -5,7 +5,7 @@
 // @description    모바일 화면에 최적화된 터치 기반 뷰어
 // @description:ko 모바일 화면에 최적화된 터치 기반 뷰어
 // @description:en Touch-based viewer optimized for mobile screens
-// @version        260521103416
+// @version        260624232510
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
 // @author         nanikit & gemini
@@ -51,7 +51,7 @@ define('main', (require, exports, module) => {
 	let lastExtractedPath = location.pathname;
 	let lastExtractedUrls = [];
 
-	const MAX_RETRY_COUNT = 30;
+	const MAX_RETRY_COUNT = 150;
 	const RETRY_INTERVAL_MS = 200;
 
 	function createImage(src, props) {
@@ -436,7 +436,7 @@ define('main', (require, exports, module) => {
 		let urls = [];
 
 		const reactUrls = getReactImages();
-		if (reactUrls) {
+		if (reactUrls && reactUrls.length > 0) {
 			return reactUrls;
 		}
 
