@@ -830,9 +830,18 @@
                 ? allEps.slice(0, epIdx).reverse().find(el => epSet.has(el)) 
                 : null;
 
+            let nextEpLink = null;
+            if (fallbackEp) {
+                if (fallbackEp.classList.contains('is-disabled') || fallbackEp.getAttribute('aria-disabled') === 'true') {
+                    nextEpLink = '#disabled';
+                } else {
+                    nextEpLink = fallbackEp.getAttribute('href');
+                }
+            }
+
             return {
                 nextEp: fallbackEp ? getNodeText(fallbackEp) : null,
-                nextEpLink: fallbackEp ? fallbackEp.getAttribute('href') : null
+                nextEpLink: nextEpLink
             };
         },
 
@@ -917,7 +926,8 @@
                     if (freeLastIdx > 0) {
                         const nextEl = epList[freeLastIdx - 1];
                         m.nextEp = exShortEp(getEpNode(nextEl).textContent);
-                        m.nextEpLink = nextEl.getAttribute('href');
+                        const href = nextEl.getAttribute('href');
+                        m.nextEpLink = (nextEl.classList.contains('is-disabled') || nextEl.getAttribute('aria-disabled') === 'true') ? '#disabled' : href;
                     } else if (freeLastIdx === 0) {
                         m.nextEp = null; 
                         m.nextEpLink = null;
@@ -1087,7 +1097,10 @@
                         continue;
                     }
 
-                    const getFullLink = (epId) => epId ? `/${cat}/${workId}/${epId}` : null;
+                    const getFullLink = (epId) => {
+                        if (epId === '#disabled') return '#disabled';
+                        return epId ? `/${cat}/${workId}/${epId}` : null;
+                    };
 
                     const runtimeObj = {
                         id: workId,
@@ -2330,7 +2343,8 @@
                             const nextNode = getEpNode(nextEl);
 
                             updatedMarks[category][workId].nextEp = TokiParser.extractShortEp(nextNode.textContent);
-                            updatedMarks[category][workId].nextEpLink = nextEl.getAttribute('href');
+                            const href = nextEl.getAttribute('href');
+                            updatedMarks[category][workId].nextEpLink = (nextEl.classList.contains('is-disabled') || nextEl.getAttribute('aria-disabled') === 'true') ? '#disabled' : href;
                         } else if (lastIdx === 0) {
                             updatedMarks[category][workId].nextEp = null;
                             updatedMarks[category][workId].nextEpLink = null;
@@ -3314,6 +3328,12 @@
                     actionBtns = `<button data-id="${m.id}" data-category="${m.category}" class="toki-btn toki-btn-main toki-recovery-btn" style="background:#ff4757; color:white; border:none; width:100%;">🔍 새 주소로 데이터 승계</button>`;
                 } else if (!m.lastReadEpLink && !m.lastReadEp) {
                     actionBtns = `<a href="${m.firstEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#00b894; color:white;">첫화부터 보기</a>`;
+                } else if (m.nextEpLink === '#disabled') {
+                    const nextText = m.nextEp === '다음화' ? '다음화 점검 중' : `다음화 점검 중 (${m.nextEp})`;
+                    actionBtns = `
+                        <a href="${m.lastReadEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
+                        <a href="#" class="toki-btn toki-btn-sub toki-no-action-btn" style="background:var(--toki-done-bg); color:var(--toki-done-text); cursor:not-allowed;">${nextText}</a>
+                    `;
                 } else if (m.nextEpLink) {
                     const nextText = m.nextEp === '다음화' ? '다음화 보기' : `다음화 보기 (${m.nextEp})`;
                     actionBtns = `
