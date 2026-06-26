@@ -5,7 +5,7 @@
 // @description    i,j,k 키를 눌러보세요
 // @description:ko i,j,k 키를 눌러보세요
 // @description:en press i to open
-// @version        260624232510
+// @version        260626215525
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
 // @author         nanikit & gemini
@@ -152,21 +152,6 @@ define("main", (require, exports, module) => {
 
 
 
-	async function tryHookNtk() {
-		if (location.href.includes("newtoki")) {
-			await hookNtk();
-			return;
-		}
-		for (let i = 0; i < 50; i++) {
-			const title = document.querySelector("title");
-			if (title?.textContent.includes("뉴토끼")) {
-				await hookNtk();
-				return;
-			}
-			await vim_comic_viewer.utils.timeout(100);
-		}
-	}
-
 	async function hookNtk() {
 		let viewer = null;
 		let lastPath = "";
@@ -220,6 +205,57 @@ define("main", (require, exports, module) => {
 			window.removeEventListener("keydown", restoreImmersive, { capture: true });
 		};
 
+		function injectViewerButtonDirect(container) {
+			if (container.querySelector(".vw-top-viewer-trigger")) return;
+
+			const wrap = document.createElement("div");
+			wrap.className = "vw-viewer-wrap";
+
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = "vw-icon vw-top-viewer-trigger";
+			button.title = "뷰어 모드";
+			button.setAttribute("aria-label", "뷰어 모드");
+			button.innerHTML = "📖";
+
+			button.addEventListener("click", async (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				if (!viewer) {
+					viewer = await createNtkViewer(ntkOptions);
+				}
+				await viewer.setImmersive(true);
+			});
+
+			wrap.appendChild(button);
+			container.prepend(wrap);
+		}
+
+		let activeLayoutObserver = null;
+		function setupViewerObserver() {
+			if (activeLayoutObserver) {
+				activeLayoutObserver.disconnect();
+			}
+
+			const initialContainer = document.querySelector(".vw-top-actions");
+			if (initialContainer) {
+				injectViewerButtonDirect(initialContainer);
+				return;
+			}
+
+			activeLayoutObserver = new MutationObserver((_, obs) => {
+				const container = document.querySelector(".vw-top-actions");
+				if (container) {
+					injectViewerButtonDirect(container);
+					obs.disconnect();
+					if (activeLayoutObserver === obs) {
+						activeLayoutObserver = null;
+					}
+				}
+			});
+			activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
+		}
+
 		async function refresh() {
 			const currentPath = location.pathname;
 			if (lastPath === currentPath) return;
@@ -256,8 +292,10 @@ define("main", (require, exports, module) => {
 		}
 
 		await refresh();
+		setupViewerObserver();
 		
 		onNavigate(() => {
+			setupViewerObserver();
 			setTimeout(refresh, 200);
 			setTimeout(refresh, 1000);
 		}, showLoading, restoreSource);
@@ -396,112 +434,7 @@ define("main", (require, exports, module) => {
 	}
 
 	async function main() {
-		const origin = getOrigin();
-		if (origin === "unknown") {
-			await tryHookNtk();
-			return;
-		}
-		await hookToki(origin);
-	}
-
-	async function hookToki(origin) {
-		await markVisitedLinks();
-		registerEpisodeNavigator();
-		const buttons = injectViewerButtons();
-		const source = await getTokiComicSource();
-		const controller = await (0, vim_comic_viewer.initialize)({
-			source: () => createQueueSource(source, 3),
-			onPreviousSeries: () => document.getElementById("goPrevBtn")?.click?.(),
-			onNextSeries: () => document.getElementById("goNextBtn")?.click?.()
-		});
-		controller.setScriptPreferences({
-			manualPreset: origin,
-			preferences: { pageDirection: origin === "manatoki" ? "rightToLeft" : "leftToRight" }
-		});
-		for (const button of buttons) {
-			button.addEventListener("click", async () => {
-				await controller.setImmersive(true);
-			});
-		}
-	}
-
-	function getOrigin() {
-		return ["manatoki", "newtoki", "booktoki"].find(o => location.origin.includes(o)) ?? "unknown";
-	}
-
-	function injectViewerButtons() {
-		const template = document.createElement("template");
-		template.innerHTML = `<a class="show_viewer" alt="뷰어로 보기"><i class="ion-ios-book at-tip" aria-hidden="true" style="color: blue;"></i></a>`;
-		const templateButton = template.content.firstElementChild;
-		
-		const buttons = [];
-		const navContainers = document.querySelectorAll(".toon-nav");
-		for (const nav of navContainers) {
-			const button = templateButton.cloneNode(true);
-			nav.prepend(button);
-			buttons.push(button);
-		}
-		return buttons;
-	}
-
-	async function getTokiComicSource() {
-		while (true) {
-			const urls = extractTokiUrls();
-			if (urls.length) return urls;
-			await vim_comic_viewer.utils.timeout(200);
-		}
-	}
-
-	function registerEpisodeNavigator() {
-		window.addEventListener("keydown", (event) => {
-			if (event.ctrlKey || event.shiftKey || event.altKey || vim_comic_viewer.utils.isTyping(event)) return;
-			
-			switch (event.key) {
-				case "t":
-					document.getElementById("sticky-wrapper")?.scrollIntoView({ block: "center" });
-					break;
-				case "m":
-					document.querySelector(".view-good")?.scrollIntoView({ block: "center" });
-					break;
-				case "ArrowLeft":
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					document.getElementById("goPrevBtn")?.click?.();
-					break;
-				case "ArrowRight":
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					document.getElementById("goNextBtn")?.click?.();
-					break;
-			}
-		}, { capture: true });
-	}
-
-	function extractTokiUrls() {
-		return [...document.querySelectorAll("div.view-padding img")].flatMap(image => {
-			if (image.offsetParent === null) return [];
-			const data = Object.values(image.dataset);
-			return data.length ? data : [image.src];
-		});
-	}
-
-	async function markVisitedLinks() {
-		const links = document.querySelectorAll(".post-row a");
-		const visitedLinks = new Set(await GM.getValue("visitedPaths", []));
-		for (const link of links) {
-			const url = link.getAttribute("href");
-			if (!url) continue;
-			
-			const path = new URL(url, location.origin).pathname;
-			if (visitedLinks.has(path)) {
-				link.style.color = "#e2e2e2";
-			}
-			
-			link.addEventListener("click", async () => {
-				visitedLinks.add(path);
-				await GM.setValue("visitedPaths", [...visitedLinks]);
-			});
-		}
+		await hookNtk();
 	}
 
 	main();

@@ -5,7 +5,7 @@
 // @description    모바일 화면에 최적화된 터치 기반 뷰어
 // @description:ko 모바일 화면에 최적화된 터치 기반 뷰어
 // @description:en Touch-based viewer optimized for mobile screens
-// @version        260624232510
+// @version        260626215525
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
 // @author         nanikit & gemini
@@ -140,24 +140,6 @@ define('main', (require, exports, module) => {
 		};
 	}
 
-	function isNtk() {
-		return location.href.includes('newtoki') || document.querySelector('title')?.textContent.includes('뉴토끼');
-	}
-
-	async function tryHookNtk() {
-		if (isNtk()) {
-			await hookNtk();
-			return;
-		}
-		
-		const titleObserver = new MutationObserver((_, obs) => {
-			if (isNtk()) {
-				obs.disconnect();
-				hookNtk();
-			}
-		});
-		titleObserver.observe(document.head || document.documentElement, { childList: true, subtree: true });
-	}
 
 	let ntkViewer = null;
 	let activeLayoutObserver = null;
@@ -545,117 +527,7 @@ define('main', (require, exports, module) => {
 	}
 
 	async function main() {
-		const origin = getOrigin();
-		if (origin === 'unknown') {
-			await tryHookNtk();
-			return;
-		}
-		await hookToki(origin);
-	}
-
-	async function hookToki(origin) {
-		markVisitedLinks();
-		registerEpisodeNavigator();
-		const buttons = duplicateViewerButton();
-		const source = await getGeneralComicSource();
-		const controller = await (0, vim_comic_viewer.initialize)({
-			source: () => source.map((url) => () => createImage(url)),
-			onPreviousSeries: () => navigateToEpisode('#goPrevBtn'),
-			onNextSeries: () => navigateToEpisode('#goNextBtn')
-		});
-		controller.setScriptPreferences({
-			manualPreset: origin,
-			preferences: { pageDirection: origin === 'manatoki' ? 'rightToLeft' : 'leftToRight' }
-		});
-		for (const button of buttons) {
-			button.addEventListener('click', async (e) => {
-				e.preventDefault();
-				await controller.setImmersive(true);
-			});
-		}
-	}
-
-	function getOrigin() {
-		return ['manatoki', 'booktoki'].find(o => location.origin.includes(o)) ?? 'unknown';
-	}
-
-	function duplicateViewerButton() {
-		const template = document.createElement('template');
-		template.innerHTML = `<a class="show_viewer mobile_viewer_btn" alt="뷰어로 보기" style="
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			padding: 10px 16px;
-			background: #3b82f6;
-			color: white !important;
-			border-radius: 8px;
-			font-weight: bold;
-			font-size: 14px;
-			text-decoration: none;
-			box-shadow: 0 4px 6px rgba(59, 130, 246, 0.3);
-			margin-right: 8px;
-		">
-			<i class="ion-ios-book" aria-hidden="true" style="margin-right: 6px; font-size: 16px;"></i> 뷰어 모드
-		</a>`;
-		const templateButton = template.content.firstElementChild;
-		return Array.from(document.querySelectorAll('.toon-nav')).map(div => {
-			const button = templateButton.cloneNode(true);
-			div.prepend(button);
-			return button;
-		});
-	}
-
-	async function getGeneralComicSource() {
-		while (true) {
-			const urls = getGeneralImageUrls();
-			if (urls.length) return urls;
-			await vim_comic_viewer.utils.timeout(RETRY_INTERVAL_MS);
-		}
-	}
-
-
-
-	function registerEpisodeNavigator() {
-		window.addEventListener("keydown", (event) => {
-			if (event.ctrlKey || event.shiftKey || event.altKey || vim_comic_viewer.utils.isTyping(event)) return;
-			
-			if (event.key === "ArrowLeft") {
-				event.preventDefault();
-				event.stopImmediatePropagation();
-				navigateToEpisode('#goPrevBtn');
-			} else if (event.key === "ArrowRight") {
-				event.preventDefault();
-				event.stopImmediatePropagation();
-				navigateToEpisode('#goNextBtn');
-			}
-		}, { capture: true });
-	}
-
-	function getGeneralImageUrls() {
-		return [...document.querySelectorAll('div.view-padding img')].flatMap(getImageUrlFromElement);
-	}
-
-	function getImageUrlFromElement(image) {
-		if (image.offsetParent === null) return [];
-		const data = Object.values(image.dataset);
-		return data.length ? data : [image.src];
-	}
-
-	async function markVisitedLinks() {
-		const links = document.querySelectorAll('.post-row a');
-		const visitedLinks = new Set(await GM.getValue('visitedPaths', []));
-		for (const link of links) {
-			const url = link.getAttribute('href');
-			if (!url) return;
-			const path = new URL(url).pathname;
-			if (visitedLinks.has(path)) {
-				link.style.color = '#e2e2e2';
-			}
-			link.addEventListener('click', async () => {
-				visitedLinks.add(path);
-				await GM.setValue('visitedPaths', [...visitedLinks]);
-			});
-		}
+		await hookNtk();
 	}
 
 	main();
