@@ -3,7 +3,7 @@
 // @name:ko        vim comic viewer
 // @description    Universal comic reader
 // @description:ko 만화 뷰어 라이브러리
-// @version        260605045248
+// @version        260629021210
 // @namespace      https://greasyfork.org/en/users/713014-nanikit
 // @exclude        *
 // @match          http://unused-field.space/
@@ -3126,13 +3126,15 @@ const LeftSideHiddenButton = styled("button", {
 	...sideButtonCss,
 	left: 0,
 	"&:not(:hover) > *": { transform: "translateX(-60%)" },
-	"&:hover > *, &:focus > *, &:focus-visible > *": { transform: "translateX(-20%)" }
+	"&:hover > *, &:focus > *, &:focus-visible > *": { transform: "translateX(-20%)" },
+	"&:disabled": { opacity: 0.3, cursor: "not-allowed" }
 });
 const RightSideHiddenButton = styled("button", {
 	...sideButtonCss,
 	right: 0,
 	"&:not(:hover) > *": { transform: "translateX(+60%)" },
-	"&:hover > *, &:focus > *, &:focus-visible > *": { transform: "translateX(+20%)" }
+	"&:hover > *, &:focus > *, &:focus-visible > *": { transform: "translateX(+20%)" },
+	"&:disabled": { opacity: 0.3, cursor: "not-allowed" }
 });
 const FlexCenter = styled("div", {
 	display: "flex",
@@ -3142,7 +3144,7 @@ const FlexCenter = styled("div", {
 	height: "100%"
 });
 function SideSeriesButtons() {
-	const { onNextSeries, onPreviousSeries } = (0, jotai.useAtomValue)(viewerOptionsAtom);
+	const { onNextSeries, onPreviousSeries, onNextSeriesDisabled, onPreviousSeriesDisabled } = (0, jotai.useAtomValue)(viewerOptionsAtom);
 	const scrollElement = (0, jotai.useAtomValue)(scrollElementAtom);
 	const swipeRatio = useHorizontalSwipe({
 		element: scrollElement,
@@ -3154,6 +3156,7 @@ function SideSeriesButtons() {
 		scrollElement?.scrollBy({ top: event.deltaY });
 	}
 	return  (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [onPreviousSeries &&  (0, react_jsx_runtime.jsx)(LeftSideHiddenButton, {
+		disabled: onPreviousSeriesDisabled,
 		onClick: onPreviousSeries,
 		onWheel: forwardWheelEvent,
 		touchDevice: isTouchDevice,
@@ -3165,6 +3168,7 @@ function SideSeriesButtons() {
 			})
 		})
 	}), onNextSeries &&  (0, react_jsx_runtime.jsx)(RightSideHiddenButton, {
+		disabled: onNextSeriesDisabled,
 		onClick: onNextSeries,
 		onWheel: forwardWheelEvent,
 		touchDevice: isTouchDevice,

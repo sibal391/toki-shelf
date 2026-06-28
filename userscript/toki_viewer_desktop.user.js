@@ -5,7 +5,7 @@
 // @description    i,j,k 키를 눌러보세요
 // @description:ko i,j,k 키를 눌러보세요
 // @description:en press i to open
-// @version        260626215525
+// @version        260629021210
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
 // @author         nanikit & gemini
@@ -164,16 +164,53 @@ define("main", (require, exports, module) => {
 			if (viewer) viewer.setOptions({ source: getSourceFunction() }).catch(() => {});
 		};
 
-		const ntkOptions = {
-			onPreviousSeries: () => {
+		const getBounceTarget = () => {
+			if (viewer && viewer.container && viewer.container.clientWidth > 0 && viewer.container.clientHeight > 0) {
+				const viewport = viewer.container.querySelector("div[data-overlayscrollbars-viewport]");
+				if (viewport) return viewport;
+			}
+			return document.fullscreenElement || document.querySelector(".vw-imgs") || document.querySelector("main.container") || document.querySelector("main") || document.body;
+		};
+
+		const playBoundaryBounce = (label) => {
+			const target = getBounceTarget();
+			const direction = label === "다음화" ? 10 : -10;
+			
+			target.animate([
+				{ transform: 'translateX(0)' },
+				{ transform: `translateX(${direction}px)` },
+				{ transform: `translateX(${direction / -2}px)` },
+				{ transform: 'translateX(0)' }
+			], { duration: 300, easing: 'ease-out' });
+		};
+
+		const getNavigationButton = (label) => {
+			const button = document.querySelector(`.vw-act[aria-label='${label}']`);
+			return (button && !button.disabled) ? button : null;
+		};
+
+		const navigateSeries = (label) => {
+			const button = getNavigationButton(label);
+			if (button) {
 				showLoading();
-				document.querySelector(".vw-act[aria-label='이전화']")?.click?.();
-			},
-			onNextSeries: () => {
-				showLoading();
-				document.querySelector(".vw-act[aria-label='다음화']")?.click?.();
+				button.click();
+			} else {
+				playBoundaryBounce(label);
 			}
 		};
+
+		const isNavigateDisabled = (label) => !getNavigationButton(label);
+
+		const staticOptions = {
+			onPreviousSeries: () => navigateSeries("이전화"),
+			onNextSeries: () => navigateSeries("다음화")
+		};
+
+		const getNtkOptions = () => ({
+			...staticOptions,
+			onPreviousSeriesDisabled: isNavigateDisabled("이전화"),
+			onNextSeriesDisabled: isNavigateDisabled("다음화")
+		});
 
 		window.addEventListener("keydown", (event) => {
 			if (event.ctrlKey || event.shiftKey || event.altKey || vim_comic_viewer.utils.isTyping(event)) return;
@@ -181,11 +218,11 @@ define("main", (require, exports, module) => {
 			if (event.key === "ArrowLeft") {
 				event.preventDefault();
 				event.stopImmediatePropagation();
-				ntkOptions.onPreviousSeries();
+				navigateSeries("이전화");
 			} else if (event.key === "ArrowRight") {
 				event.preventDefault();
 				event.stopImmediatePropagation();
-				ntkOptions.onNextSeries();
+				navigateSeries("다음화");
 			}
 		}, { capture: true });
 
@@ -222,7 +259,7 @@ define("main", (require, exports, module) => {
 				e.preventDefault();
 				e.stopPropagation();
 				if (!viewer) {
-					viewer = await createNtkViewer(ntkOptions);
+					viewer = await createNtkViewer(getNtkOptions());
 				}
 				await viewer.setImmersive(true);
 			});
@@ -265,12 +302,12 @@ define("main", (require, exports, module) => {
 			const isFullscreenBefore = !!document.fullscreenElement;
 
 			if (!viewer) {
-				viewer = await createNtkViewer(ntkOptions);
+				viewer = await createNtkViewer(getNtkOptions());
 			} else {
 				restoreViewerElement(viewer);
 				await viewer.setOptions({
 					source: getSourceFunction(),
-					...ntkOptions
+					...getNtkOptions()
 				});
 				
 				setTimeout(() => {
@@ -367,7 +404,7 @@ define("main", (require, exports, module) => {
 							if (item.src) reactUrls.push(item.src);
 						}
 						if (reactUrls.length < val.length) {
-							return []; // API fetch not yet complete, still missing some src
+							return [];
 						}
 						return reactUrls;
 					}
@@ -382,7 +419,7 @@ define("main", (require, exports, module) => {
 	function extractNtkUrls() {
 		let urls = getReactImages();
 
-		if (!urls) {
+		if (!urls || urls.length === 0) {
 			let nextUrls = [];
 
 			if (location.pathname === initialPath) {
@@ -408,7 +445,7 @@ define("main", (require, exports, module) => {
 						}
 					}
 				} catch (error) {
-					console.warn("Failed to extract image URLs from state:", error);
+					console.warn("Failed to extract image URLs from script:", error);
 				}
 			}
 
