@@ -3,7 +3,7 @@
 // @name:ko        vim comic viewer
 // @description    Universal comic reader
 // @description:ko 만화 뷰어 라이브러리
-// @version        260629021210
+// @version        260629042610
 // @namespace      https://greasyfork.org/en/users/713014-nanikit
 // @exclude        *
 // @match          http://unused-field.space/
@@ -3333,7 +3333,7 @@ function InnerViewer(props) {
 			}),
 			 (0, react_jsx_runtime.jsx)(SideSeriesButtons, {}),
 			status === "loading" &&  (0, react_jsx_runtime.jsx)(CenterText, { children: strings.loading }),
-			status === "error" &&  (0, react_jsx_runtime.jsx)(CenterText, { children: strings.errorIsOccurred }),
+			status === "error" &&  (0, react_jsx_runtime.jsx)(CenterText, { children: strings.failedToLoadImage }),
 			status === "complete" &&  (0, react_jsx_runtime.jsx)(LeftBottomControl, {}),
 			 (0, react_jsx_runtime.jsx)(FullscreenButton, { onClick: (0, jotai.useSetAtom)(toggleImmersiveAtom) }),
 			 (0, react_jsx_runtime.jsx)(react_toastify.ToastContainer, {})

@@ -3,7 +3,7 @@
 // @name:ko        vim comic viewer
 // @description    Universal comic reader
 // @description:ko 만화 뷰어 라이브러리
-// @version        260623013015
+// @version        260629042610
 // @namespace      local.vim_comic_viewer
 // @exclude        *
 // @match          http://unused-field.space/
@@ -3390,7 +3390,7 @@ function InnerViewer(props) {
 				})
 			}),
 			status === "loading" &&  (0, react_jsx_runtime.jsx)(CenterText, { children: strings.loading }),
-			status === "error" &&  (0, react_jsx_runtime.jsx)(CenterText, { children: strings.errorIsOccurred }),
+			status === "error" &&  (0, react_jsx_runtime.jsx)(CenterText, { children: strings.failedToLoadImage }),
 			status === "complete" &&  (0, react_jsx_runtime.jsx)(LeftBottomControl, {}),
 			isAndroid && (0, react_jsx_runtime.jsx)(MobileOverlay, {}),
 			 (0, react_jsx_runtime.jsx)(SideSeriesButtons, {}),

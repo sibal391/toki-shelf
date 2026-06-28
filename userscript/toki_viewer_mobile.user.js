@@ -5,7 +5,7 @@
 // @description    모바일 화면에 최적화된 터치 기반 뷰어
 // @description:ko 모바일 화면에 최적화된 터치 기반 뷰어
 // @description:en Touch-based viewer optimized for mobile screens
-// @version        260626215525
+// @version        260629042610
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
 // @author         nanikit & gemini
@@ -297,6 +297,9 @@ define('main', (require, exports, module) => {
 			const urls = getNtkImageUrls();
 			if (urls.length) {
 				return urls.map((url) => () => createImage(url));
+			}
+			if (document.querySelector(".vw-empty")) {
+				throw new Error("Maintenance page detected.");
 			}
 			await vim_comic_viewer.utils.timeout(RETRY_INTERVAL_MS);
 		}

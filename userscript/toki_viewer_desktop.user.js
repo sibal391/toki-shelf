@@ -5,7 +5,7 @@
 // @description    i,j,k 키를 눌러보세요
 // @description:ko i,j,k 키를 눌러보세요
 // @description:en press i to open
-// @version        260629021210
+// @version        260629042610
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
 // @author         nanikit & gemini
@@ -380,6 +380,9 @@ define("main", (require, exports, module) => {
 			const urls = extractNtkUrls();
 			if (urls.length) {
 				return createQueueSource(urls, 3);
+			}
+			if (document.querySelector(".vw-empty")) {
+				throw new Error("Maintenance page detected.");
 			}
 			await vim_comic_viewer.utils.timeout(RETRY_INTERVAL_MS);
 		}
