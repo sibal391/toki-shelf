@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260624232510
+// @version        260704061618
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -595,7 +595,7 @@
             newM.isMissing = false;
             
             const oldLatestEp = newM.latestEp;
-            TokiParser.parseSeriesPage(doc, text, category, newM, 'force');
+            await TokiParser.parseSeriesPage(doc, text, category, newM, 'force');
             if (newM.latestEp !== oldLatestEp) {
                 newM.latestUpdatedAt = Date.now();
             }
@@ -810,7 +810,7 @@
                         const pageDoc = new DOMParser().parseFromString(pageText, 'text/html');
                         
                         const tempM = {};
-                        TokiParser.parseSeriesPage(pageDoc, pageText, category, tempM, 'force');
+                        await TokiParser.parseSeriesPage(pageDoc, pageText, category, tempM, 'force');
                         
                         r.ep = tempM.latestEp || '';
                         r.paidEpsLength = tempM.paidEps?.length || 0;
@@ -845,8 +845,51 @@
             };
         },
 
-        parseSeriesPage: function(doc, text, category, m, scanType = 'force') {
-            const allEps = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a'));
+        fetchAllEpisodeElementsAsync: async function(doc) {
+            let allElements = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a'));
+            
+            const pagerLinks = Array.from(doc.querySelectorAll('.pager-window--desktop a.pager-num'))
+                .map(a => a.href)
+                .filter(href => href !== window.location.href && !href.endsWith('#disabled') && !href.endsWith('#'));
+
+            const uniquePagerLinks = [...new Set(pagerLinks)];
+            
+            for (const url of uniquePagerLinks) {
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) continue;
+                    const htmlText = await response.text();
+                    const pageDoc = new DOMParser().parseFromString(htmlText, 'text/html');
+                    const elements = Array.from(pageDoc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a'));
+                    allElements = allElements.concat(elements);
+                    await new Promise(resolve => setTimeout(resolve, 300));
+                } catch (e) {
+                    console.error('Failed to fetch pagination:', e);
+                }
+            }
+            
+            const seenHref = new Set();
+            const uniqueElements = allElements.filter(el => {
+                const href = el.getAttribute('href');
+                if (!href || seenHref.has(href)) return false;
+                seenHref.add(href);
+                return true;
+            });
+            
+            return uniqueElements.sort((a, b) => {
+                const getNo = el => {
+                    const noEl = el.querySelector('.ep-row-v2-no, .ne-num, .nd-ep-num');
+                    if (noEl) return parseInt(noEl.textContent.trim(), 10) || 0;
+                    const text = el.querySelector('.ep-row-v2-title strong, .ne-title, .nd-ep-row strong')?.textContent || el.textContent;
+                    const match = text.match(/(\d+)/);
+                    return match ? parseInt(match[0], 10) : 0;
+                };
+                return getNo(b) - getNo(a);
+            });
+        },
+
+        parseSeriesPage: async function(doc, text, category, m, scanType = 'force') {
+            const allEps = await TokiParser.fetchAllEpisodeElementsAsync(doc);
             const epList = allEps.filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
             const paidEpsList = allEps.filter(el => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent.includes('🔒'));
             const genreEls = doc.querySelectorAll('.hero-v2-tags .hero-v2-tag');
@@ -2293,9 +2336,9 @@
                 processMarks();
             }
 
-                fetch(`/${category}/${workId}`).then(res => res.text()).then(text => {
+                fetch(`/${category}/${workId}`).then(res => res.text()).then(async text => {
                     const doc = new DOMParser().parseFromString(text, 'text/html');
-                    const allEps = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .novel-eps li a'));
+                    const allEps = await TokiParser.fetchAllEpisodeElementsAsync(doc);
                     const isPaid = el => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent.includes('🔒');
                     const epList = allEps.filter(el => !isPaid(el));
                     const paidEpsList = allEps.filter(isPaid);
@@ -2594,7 +2637,7 @@
                 const genreEls = document.querySelectorAll('.hero-v2-tags .hero-v2-tag, .nd-tags .nd-tag, .nd-genres .nd-genre');
                 const genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
 
-                const allEpItems = Array.from(document.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a'));
+                const allEpItems = await TokiParser.fetchAllEpisodeElementsAsync(document);
                 const epItems = allEpItems.filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
                 const paidEpItems = allEpItems.filter(el => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent.includes('🔒'));
                 
@@ -2775,7 +2818,7 @@
                             newM.isMissing = false;
                             
                             const oldLatestEp = newM.latestEp;
-                            TokiParser.parseSeriesPage(newDoc, newText, item.category, newM, 'force');
+                            await TokiParser.parseSeriesPage(newDoc, newText, item.category, newM, 'force');
                             if (newM.latestEp !== oldLatestEp) {
                                 newM.latestUpdatedAt = Date.now();
                                 updateCount++;
@@ -2800,7 +2843,7 @@
                     }
                 } else {
                     if (m.isMissing === true) m.isMissing = false;
-                    const isNewEp = TokiParser.parseSeriesPage(doc, text, item.category, m, scanType);
+                    const isNewEp = await TokiParser.parseSeriesPage(doc, text, item.category, m, scanType);
                     if (isNewEp) {
                         updateCount++;
                     }
