@@ -5,7 +5,7 @@
 // @description    모바일 화면에 최적화된 터치 기반 뷰어
 // @description:ko 모바일 화면에 최적화된 터치 기반 뷰어
 // @description:en Touch-based viewer optimized for mobile screens
-// @version        260629042610
+// @version        260721231411
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
 // @author         nanikit & gemini
@@ -182,26 +182,21 @@ define('main', (require, exports, module) => {
 
 	function setupViewerObserver() {
 		if (activeLayoutObserver) {
-			activeLayoutObserver.disconnect();
+			return;
 		}
+
+		activeLayoutObserver = new MutationObserver(() => {
+			const container = document.querySelector('.vw-top-actions');
+			if (container) {
+				injectViewerButtonDirect(container);
+			}
+		});
+		activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
 
 		const initialContainer = document.querySelector('.vw-top-actions');
 		if (initialContainer) {
 			injectViewerButtonDirect(initialContainer);
-			return;
 		}
-
-		activeLayoutObserver = new MutationObserver((_, obs) => {
-			const container = document.querySelector('.vw-top-actions');
-			if (container) {
-				injectViewerButtonDirect(container);
-				obs.disconnect();
-				if (activeLayoutObserver === obs) {
-					activeLayoutObserver = null;
-				}
-			}
-		});
-		activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
 	}
 
 	async function hookNtk() {
