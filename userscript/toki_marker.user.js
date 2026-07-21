@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260704061618
+// @version        260721171232
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -924,10 +924,10 @@
                 const latestDateEl = epList[0].querySelector('.ep-row-v2-date, .nd-ep-row-date, .ne-date');
                 const fetchedDate = latestDateEl ? latestDateEl.innerText.trim() : '';
 
+                let newParsedDate = typeof parseSiteDateToTimestamp === 'function' ? parseSiteDateToTimestamp(fetchedDate) : 0;
                 let exactTime = null;
-                if (typeof TokiParser.parseExactUpdatedAt === 'function') exactTime = TokiParser.parseExactUpdatedAt(text);
-                let newParsedDate = exactTime;
-                if (typeof parseSiteDateToTimestamp === 'function' && !newParsedDate) newParsedDate = parseSiteDateToTimestamp(fetchedDate);
+                if (typeof TokiParser.parseExactUpdatedAt === 'function') exactTime = TokiParser.parseExactUpdatedAt(newParsedDate);
+                if (exactTime) newParsedDate = exactTime;
 
                 const isNewEp = (fetchedLatestEp !== m.latestEp);
                 const isPaidToFree = isNewEp && m.paidEps && m.paidEps.includes(fetchedLatestEp);
@@ -2078,38 +2078,18 @@
     }
 
     // Extract precise update timestamps from JSON embedded inside HTML
-    TokiParser.parseExactUpdatedAt = function(htmlText) {
-        try {
-            const Q = '[\\\\"]+';
-            const getEpoch = (key) => {
-                const match = htmlText.match(new RegExp(key + Q + ':' + Q + '([^"\\\\]+?)' + Q));
-                return match ? new Date(match[1].replace(' ', 'T')).getTime() : null;
-            };
-
-            const availEpoch = getEpoch('availableAt');
-            const pubEpoch = getEpoch('publishedAt');
-            const crtEpoch = getEpoch('createdAt');
-
-            if (availEpoch) {
-                let bestEpoch = availEpoch;
-                const kstDate = new Date(bestEpoch + 9 * 60 * 60 * 1000);
-
-                if (kstDate.getUTCHours() === 0 && kstDate.getUTCMinutes() === 0 && crtEpoch) {
-                    const crtKst = new Date(crtEpoch + 9 * 60 * 60 * 1000);
-                    kstDate.setUTCHours(crtKst.getUTCHours(), crtKst.getUTCMinutes(), 0, 0);
-                    bestEpoch = kstDate.getTime() - 9 * 60 * 60 * 1000;
-                }
-                return bestEpoch;
-            }
-            if (pubEpoch && crtEpoch) {
-                const pubKst = new Date(pubEpoch + 9 * 60 * 60 * 1000);
-                const crtKst = new Date(crtEpoch + 9 * 60 * 60 * 1000);
-                pubKst.setUTCHours(crtKst.getUTCHours(), crtKst.getUTCMinutes(), 0, 0);
-                return pubKst.getTime() - 9 * 60 * 60 * 1000;
-            }
-            if (crtEpoch) return crtEpoch;
-        } catch (e) {}
-        return null;
+    TokiParser.parseExactUpdatedAt = function(baseTimestamp) {
+        if (!baseTimestamp) return null;
+        
+        const KST_OFFSET = 9 * 3600000;
+        const DAY_MS = 86400000;
+        
+        if ((baseTimestamp + KST_OFFSET) % DAY_MS === 0) {
+            const timeOfDay = (Date.now() + KST_OFFSET) % DAY_MS;
+            return baseTimestamp + timeOfDay;
+        }
+        
+        return baseTimestamp;
     }
 
     function parseStatus(doc) {
@@ -2656,12 +2636,13 @@
                 const author = TokiParser.extractAuthor(document.documentElement.innerHTML, document.title);
 
                 const now = Date.now();
-                const exactTime = TokiParser.parseExactUpdatedAt(document.documentElement.innerHTML);
+                const parsedLatestDate = parseSiteDateToTimestamp(latestDate);
+                const exactTime = TokiParser.parseExactUpdatedAt(parsedLatestDate);
                 _marks[category][workId] = {
                     id: workId, title: title, author: author, genres: genres, url: location.pathname, thumb: thumb,
                     latestEp: latestEp, firstEpLink: firstEpLink,
                     lastReadEp: null, lastReadEpLink: null, lastReadAt: null, nextEp: null, nextEpLink: null,
-                    exactUpdatedAt: exactTime, parsedUpdatedAt: exactTime || parseSiteDateToTimestamp(latestDate),
+                    exactUpdatedAt: exactTime, parsedUpdatedAt: exactTime || parsedLatestDate,
                     addedAt: now, latestUpdatedAt: now, paidToFreeTransitionAt: 0, paidEps: paidEps, status: parseStatus(document)
                 };
                 TokiUI.toast('성공적으로 북마크에 등록되었습니다.', 'success');
