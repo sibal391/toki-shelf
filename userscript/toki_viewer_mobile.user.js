@@ -12,6 +12,7 @@
 // @license        MIT
 // @connect        *
 // @grant          GM.addValueChangeListener
+// @grant          GM.deleteValue
 // @grant          GM.getResourceText
 // @grant          GM.getValue
 // @grant          GM.removeValueChangeListener
@@ -38,7 +39,8 @@
 // @resource       link:react-toastify          https://cdn.jsdelivr.net/npm/react-toastify@10.0.5/dist/react-toastify.js
 // @resource       link:react/jsx-runtime       https://cdn.jsdelivr.net/npm/react@19.0.0/cjs/react-jsx-runtime.production.js
 // @resource       link:scheduler               https://cdn.jsdelivr.net/npm/scheduler@0.23.2/cjs/scheduler.production.min.js
-// @resource       link:vcv-inject-node-env     data:,unsafeWindow.process=%7Benv:%7BNODE_ENV:%22production%22%7D%7D
+// payload: unsafeWindow.process={env:{NODE_ENV:"production"}}
+// @resource       link:vcv-inject-node-env     data:text/plain;base64,dW5zYWZlV2luZG93LnByb2Nlc3M9e2Vudjp7Tk9ERV9FTlY6InByb2R1Y3Rpb24ifX0=
 // @resource       link:vim_comic_viewer        https://gist.githubusercontent.com/sibal391/8ffe4735f34190560773681b358845c2/raw/vim_comic_viewer_mobile.js
 // @resource       overlayscrollbars-css        https://cdn.jsdelivr.net/npm/overlayscrollbars@2.10.0/styles/overlayscrollbars.min.css
 // @resource       react-toastify-css           https://cdn.jsdelivr.net/npm/react-toastify@10.0.5/dist/ReactToastify.css

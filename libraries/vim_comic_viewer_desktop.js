@@ -10,6 +10,7 @@
 // @author         nanikit & gemini
 // @license        MIT
 // @grant          GM.addValueChangeListener
+// @grant          GM.deleteValue
 // @grant          GM.getValue
 // @grant          GM.removeValueChangeListener
 // @grant          GM.setValue
@@ -34,7 +35,8 @@
 // @resource       link:react-dom/client        https://cdn.jsdelivr.net/npm/react-dom@19.0.0/cjs/react-dom-client.production.js
 // @resource       link:react-toastify          https://cdn.jsdelivr.net/npm/react-toastify@10.0.5/dist/react-toastify.js
 // @resource       link:scheduler               https://cdn.jsdelivr.net/npm/scheduler@0.23.2/cjs/scheduler.production.min.js
-// @resource       link:vcv-inject-node-env     data:,unsafeWindow.process=%7Benv:%7BNODE_ENV:%22production%22%7D%7D
+// payload: unsafeWindow.process={env:{NODE_ENV:"production"}}
+// @resource       link:vcv-inject-node-env     data:text/plain;base64,dW5zYWZlV2luZG93LnByb2Nlc3M9e2Vudjp7Tk9ERV9FTlY6InByb2R1Y3Rpb24ifX0=
 // @resource       overlayscrollbars-css        https://cdn.jsdelivr.net/npm/overlayscrollbars@2.10.0/styles/overlayscrollbars.min.css
 // @resource       react-toastify-css           https://cdn.jsdelivr.net/npm/react-toastify@10.0.5/dist/ReactToastify.css
 // ==/UserScript==
@@ -495,7 +497,7 @@ const getSafeFileName = (str) => {
 const save = (blob) => {
 	return saveAs(blob, `${getSafeFileName(document.title)}.zip`);
 };
-GM.getResourceText("react-toastify-css").then(insertCss);
+Promise.resolve(GM.getResourceText("react-toastify-css")).then(insertCss);
 const aborterAtom = (0, jotai.atom)(null);
 const cancelDownloadAtom = (0, jotai.atom)(null, (get) => {
 	get(aborterAtom)?.abort();
@@ -2086,7 +2088,7 @@ const OverlayScroller = styled("div", {
 		overflow: "auto"
 	} } }
 });
-GM.getResourceText("overlayscrollbars-css").then(insertCss);
+Promise.resolve(GM.getResourceText("overlayscrollbars-css")).then(insertCss);
 const Backdrop = styled("div", {
 	position: "absolute",
 	top: 0,
