@@ -1,0 +1,21 @@
+export const STORAGE_KEY = 'toki_bookmarks';
+export const PREF_KEY = 'toki_sort_pref';
+export const PIN_UP_KEY = 'toki_pin_up';
+export const PIN_CLR_KEY = 'toki_pin_clr';
+export const SORT_ASC_KEY = 'toki_sort_asc';
+export const SCAN_QUEUE_KEY = 'toki_scan_queue';
+export const SYNC_AT_KEY = 'toki_last_sync_at';
+export const REMOTE_AT_KEY = 'toki_last_remote_at';
+export const DIRTY_KEY = 'toki_dirty_count';
+
+export const GIST_TOKEN_KEY = 'toki_gh_token';
+export const GIST_ID_KEY = 'toki_gist_id';
+export const GIST_SYNC_MODE_KEY = 'toki_sync_mode';
+export const GIST_FALLBACK_KEY = 'toki_sync_fallback';
+export const GIST_OFFLINE_DIRTY_KEY = 'toki_offline_dirty';
+export const GIST_UNPUSHED_KEY = 'toki_unpushed_changes';
+export const GIST_RATE_REMAINING_KEY = 'toki_rate_limit_remaining';
+export const GIST_RATE_RESET_KEY = 'toki_rate_limit_reset';
+export const GIST_RATE_LIMIT_KEY = 'toki_rate_limit_limit';
+
+export const FAV_LAST_TAB_KEY = 'toki_fav_last_tab';

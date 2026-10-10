@@ -3,6 +3,9 @@
 /.vscode
 /html
 /resource
+/node_modules
+/dist
+package-lock.json
 
 # 파일
 *.bak

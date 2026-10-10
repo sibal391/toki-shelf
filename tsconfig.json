@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": false,
+    "allowJs": true,
+    "checkJs": false,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["vite-plugin-monkey/dist/client", "node"],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["packages/toki-marker/src/*"]
+    }
+  },
+  "include": ["packages/**/*"]
+}
