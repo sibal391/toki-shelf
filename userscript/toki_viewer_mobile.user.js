@@ -5,7 +5,7 @@
 // @description    모바일 화면에 최적화된 터치 기반 뷰어
 // @description:ko 모바일 화면에 최적화된 터치 기반 뷰어
 // @description:en Touch-based viewer optimized for mobile screens
-// @version        261010204600
+// @version        261011021300
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
 // @include        *://*.newtoki*.org/*
@@ -50,6 +50,11 @@
 // @resource       react-toastify-css           https://cdn.jsdelivr.net/npm/react-toastify@10.0.5/dist/ReactToastify.css
 // ==/UserScript==
 'use strict';
+
+if (typeof GM !== 'undefined' && GM.getResourceText) {
+	const originalGetResourceText = GM.getResourceText.bind(GM);
+	GM.getResourceText = (...args) => Promise.resolve(originalGetResourceText(...args));
+}
 
 define('main', (require, exports, module) => {
 	const vim_comic_viewer = require('vim_comic_viewer');
@@ -320,10 +325,6 @@ define('main', (require, exports, module) => {
 	}
 
 	function setupViewerObserver() {
-		if (activeLayoutObserver) {
-			return;
-		}
-
 		const tryInject = () => {
 			const adapter = resolveSiteAdapter();
 			const container = adapter.getActionContainer();
@@ -332,8 +333,10 @@ define('main', (require, exports, module) => {
 			}
 		};
 
-		activeLayoutObserver = new MutationObserver(tryInject);
-		activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
+		if (!activeLayoutObserver) {
+			activeLayoutObserver = new MutationObserver(tryInject);
+			activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
+		}
 		tryInject();
 	}
 
@@ -368,6 +371,9 @@ define('main', (require, exports, module) => {
 
 		onNavigate(async () => {
 			setupViewerObserver();
+			setTimeout(setupViewerObserver, 200);
+			setTimeout(setupViewerObserver, 1000);
+
 			if (ntkViewer) {
 				const wasImmersive = sessionStorage.getItem('vim_comic_viewer.was_immersive') === 'true';
 				if (wasImmersive) {
@@ -380,11 +386,14 @@ define('main', (require, exports, module) => {
 						});
 					};
 
-					if (document.querySelector('.vw-top-actions')) {
+					const adapter = resolveSiteAdapter();
+					const container = adapter.getActionContainer();
+					if (container) {
 						updateViewer();
 					} else {
 						const observer = new MutationObserver((_, obs) => {
-							if (document.querySelector('.vw-top-actions')) {
+							const freshContainer = adapter.getActionContainer();
+							if (freshContainer) {
 								obs.disconnect();
 								updateViewer();
 							}
@@ -394,7 +403,9 @@ define('main', (require, exports, module) => {
 				} else {
 					try {
 						await ntkViewer.setImmersive(false);
-					} catch (e) {}
+					} catch (e) {
+						console.debug('[TokiViewer] Failed to exit immersive mode:', e);
+					}
 					ntkViewer = null;
 				}
 			}
@@ -426,7 +437,7 @@ define('main', (require, exports, module) => {
 	}
 
 	const modernAdapter = {
-		name: 'modern-nextjs',
+		name: 'modern-spa',
 		isMatch: () => !!(document.querySelector('.vw-root, .vw-main, .vw-imgs, .c-ADXBy, .vw-top-actions') || document.querySelector('main.container')),
 		extractUrls: () => getNtkImageUrls(),
 		getNavigationButton: (label) => {
@@ -586,7 +597,9 @@ define('main', (require, exports, module) => {
 							}
 							if (found) break;
 						}
-					} catch (e) {}
+					} catch (e) {
+						console.debug('[TokiViewer] Failed to parse images chunk from __next_f:', e);
+					}
 				}
 			}
 
@@ -617,7 +630,9 @@ define('main', (require, exports, module) => {
 			if (urls.length > 0) {
 				return [...new Set(urls)];
 			}
-		} catch (err) {}
+		} catch (err) {
+			console.debug('[TokiViewer] Error extracting URLs from __next_f:', err);
+		}
 		return [];
 	}
 
@@ -644,7 +659,9 @@ define('main', (require, exports, module) => {
 						if (urls.length > 0) return urls;
 					}
 				}
-			} catch (e) {}
+			} catch (e) {
+				console.debug('[TokiViewer] Failed to parse script JSON images:', e);
+			}
 		}
 
 		try {
@@ -664,7 +681,9 @@ define('main', (require, exports, module) => {
 					if (urls.length > 0) return urls;
 				}
 			}
-		} catch (e) {}
+		} catch (e) {
+			console.debug('[TokiViewer] Failed to parse HTML regex images:', e);
+		}
 
 		return [];
 	}
@@ -699,14 +718,67 @@ define('main', (require, exports, module) => {
 		return null;
 	}
 
-	function getNtkImageUrls() {
-		let urls = [];
+	function filterNoiseImageUrls(urls) {
+		const noiseKeywords = [
+			'toon_category', 'logo', 'banner', 'avatar', 'thumb',
+			'favicon', 'icon', 'ad_', 'widget', 'partner',
+			'google', 'analytics', 'popup', 'loading'
+		];
+		return urls.filter((url) => {
+			if (!url) return false;
+			const lowerUrl = url.toLowerCase();
+			return !noiseKeywords.some((kw) => lowerUrl.includes(kw));
+		});
+	}
 
-		const reactUrls = getReactImages();
-		if (reactUrls) {
-			return reactUrls;
+	function extractFallbackImageUrlsFromDom() {
+		const placeholders = document.querySelectorAll(".vw-imgs [aria-hidden='true'], .c-ADXBy [aria-hidden='true']");
+		if (placeholders.length > 0) return null; // Still loading
+
+		const urls = [];
+		const selectors = [
+			'.vw-imgs img', 'div.view-padding img', '.c-ADXBy img', '.c-cWVoJO img',
+			'.view-content img', 'div.view-body img', '.view-img img', 'main.vw-main img',
+			'div.vw-root img', 'div.toon-view img'
+		];
+
+		for (const sel of selectors) {
+			try {
+				document.querySelectorAll(sel).forEach((el) => {
+					const src = el.getAttribute('src') || el.src || el.getAttribute('data-src') || el.getAttribute('data-original') || (el.dataset && Object.values(el.dataset)[0]);
+					if (typeof src === 'string' && src.startsWith('http') && !urls.includes(src)) {
+						urls.push(src);
+					}
+				});
+			} catch (e) {
+				console.debug('[TokiViewer] Error scanning selector:', sel, e);
+			}
 		}
 
+		if (urls.length === 0) {
+			try {
+				document.querySelectorAll('img').forEach((img) => {
+					const src = img.getAttribute('src') || img.src || img.getAttribute('data-src') || (img.dataset && Object.values(img.dataset)[0]);
+					if (typeof src === 'string' && src.startsWith('http')) {
+						const lowerSrc = src.toLowerCase();
+						if (['board_uploads', 'toonflix', 'toon_category', 'data/file', 'data/toon'].some((kw) => lowerSrc.includes(kw))) {
+							if (!urls.includes(src)) urls.push(src);
+						}
+					}
+				});
+			} catch (e) {
+				console.debug('[TokiViewer] Error scanning generic img fallback:', e);
+			}
+		}
+
+		return urls;
+	}
+
+	function getNtkImageUrls() {
+		const reactUrls = getReactImages();
+		if (reactUrls) return reactUrls;
+
+		let urls = [];
 		const nextFUrls = getUrlsFromNextF();
 		if (nextFUrls && nextFUrls.length > 0) {
 			urls.push(...nextFUrls);
@@ -720,46 +792,12 @@ define('main', (require, exports, module) => {
 		}
 
 		if (urls.length === 0) {
-			const placeholders = document.querySelectorAll(".vw-imgs [aria-hidden='true'], .c-ADXBy [aria-hidden='true']");
-			if (placeholders.length > 0) return []; // Still loading
-
-			const selectors = [
-				'.vw-imgs img', 'div.view-padding img', '.c-ADXBy img', '.c-cWVoJO img',
-				'.view-content img', 'div.view-body img', '.view-img img', 'main.vw-main img',
-				'div.vw-root img', 'div.toon-view img'
-			];
-
-			for (const sel of selectors) {
-				try {
-					document.querySelectorAll(sel).forEach(el => {
-						const src = el.getAttribute('src') || el.src || el.getAttribute('data-src') || el.getAttribute('data-original') || (el.dataset && Object.values(el.dataset)[0]);
-						if (typeof src === 'string' && src.startsWith('http') && !urls.includes(src)) {
-							urls.push(src);
-						}
-					});
-				} catch (e) {}
-			}
-
-			if (urls.length === 0) {
-				try {
-					document.querySelectorAll('img').forEach(img => {
-						const src = img.getAttribute('src') || img.src || img.getAttribute('data-src') || (img.dataset && Object.values(img.dataset)[0]);
-						if (typeof src === 'string' && src.startsWith('http')) {
-							const lowerSrc = src.toLowerCase();
-							if (['board_uploads', 'toonflix', 'toon_category', 'data/file', 'data/toon'].some(kw => lowerSrc.includes(kw))) {
-								if (!urls.includes(src)) urls.push(src);
-							}
-						}
-					});
-				} catch (e) {}
-			}
+			const domUrls = extractFallbackImageUrlsFromDom();
+			if (domUrls === null) return []; // Still loading
+			urls.push(...domUrls);
 		}
 
-		const finalUrls = urls.filter(url => {
-			if (!url) return false;
-			const lowerUrl = url.toLowerCase();
-			return !['toon_category', 'logo', 'banner', 'avatar', 'thumb', 'favicon', 'icon', 'ad_', 'widget', 'partner', 'google', 'analytics', 'popup', 'loading'].some(kw => lowerUrl.includes(kw));
-		});
+		const finalUrls = filterNoiseImageUrls(urls);
 
 		if (location.pathname !== lastExtractedPath) {
 			if (finalUrls.length === lastExtractedUrls.length && finalUrls.every((u, i) => u === lastExtractedUrls[i])) {
@@ -782,6 +820,10 @@ define('main', (require, exports, module) => {
 });
 
 define('tampermonkey_grants', function() {
+	if (typeof GM !== 'undefined' && GM.getResourceText) {
+		const originalGetResourceText = GM.getResourceText.bind(GM);
+		GM.getResourceText = (...args) => Promise.resolve(originalGetResourceText(...args));
+	}
 	Object.assign(this.window, { GM, unsafeWindow });
 });
 

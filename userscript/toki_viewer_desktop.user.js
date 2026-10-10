@@ -5,7 +5,7 @@
 // @description    i,j,k 키를 눌러보세요
 // @description:ko i,j,k 키를 눌러보세요
 // @description:en press i to open
-// @version        261010204600
+// @version        261011021300
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
 // @include        *://*.newtoki*.org/*
@@ -50,6 +50,11 @@
 // @resource       react-toastify-css           https://cdn.jsdelivr.net/npm/react-toastify@10.0.5/dist/ReactToastify.css
 // ==/UserScript==
 "use strict";
+
+if (typeof GM !== "undefined" && GM.getResourceText) {
+	const originalGetResourceText = GM.getResourceText.bind(GM);
+	GM.getResourceText = (...args) => Promise.resolve(originalGetResourceText(...args));
+}
 
 define("main", (require, exports, module) => {
 	const vim_comic_viewer = require("vim_comic_viewer");
@@ -390,10 +395,6 @@ define("main", (require, exports, module) => {
 
 		let activeLayoutObserver = null;
 		function setupViewerObserver() {
-			if (activeLayoutObserver) {
-				return;
-			}
-
 			const tryInject = () => {
 				const adapter = resolveSiteAdapter();
 				const container = adapter.getActionContainer();
@@ -402,8 +403,10 @@ define("main", (require, exports, module) => {
 				}
 			};
 
-			activeLayoutObserver = new MutationObserver(tryInject);
-			activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
+			if (!activeLayoutObserver) {
+				activeLayoutObserver = new MutationObserver(tryInject);
+				activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
+			}
 			tryInject();
 		}
 
@@ -468,6 +471,8 @@ define("main", (require, exports, module) => {
 		
 		onNavigate(() => {
 			setupViewerObserver();
+			setTimeout(setupViewerObserver, 200);
+			setTimeout(setupViewerObserver, 1000);
 			setTimeout(refresh, 200);
 			setTimeout(refresh, 1000);
 		}, showLoading, restoreSource);
@@ -729,7 +734,13 @@ define("main", (require, exports, module) => {
 	main();
 });
 
-define("tampermonkey_grants", function() { Object.assign(this.window, { GM, unsafeWindow }); });
+define("tampermonkey_grants", function() {
+	if (typeof GM !== "undefined" && GM.getResourceText) {
+		const originalGetResourceText = GM.getResourceText.bind(GM);
+		GM.getResourceText = (...args) => Promise.resolve(originalGetResourceText(...args));
+	}
+	Object.assign(this.window, { GM, unsafeWindow });
+});
 requirejs.config({ deps: ["tampermonkey_grants"] });
 load();
 
