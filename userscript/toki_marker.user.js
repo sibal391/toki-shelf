@@ -2,7 +2,7 @@
 // @name           토끼 마커
 // @name:ko        토끼 마커
 // @name:en        Toki Marker
-// @version        260721171232
+// @version        261010204600
 // @description    비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko 비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:en Manage Newtoki bookmarks without logging in, syncing them with localStorage and GitHub Gist.
@@ -10,6 +10,10 @@
 // @license        MIT
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
+// @include        *://*.newtoki*.org/*
+// @include        *://newtoki*.org/*
+// @include        *://*.manatoki*.org/*
+// @include        *://manatoki*.org/*
 // @grant          GM_xmlhttpRequest
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -846,9 +850,9 @@
         },
 
         fetchAllEpisodeElementsAsync: async function(doc) {
-            let allElements = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a'));
+            let allElements = Array.from(doc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a, .serial-list .list-item a.item-subject, .list-wrap .list-item a.item-subject'));
             
-            const pagerLinks = Array.from(doc.querySelectorAll('.pager-window--desktop a.pager-num'))
+            const pagerLinks = Array.from(doc.querySelectorAll('.pager-window--desktop a.pager-num, .serial-page a, .list-page a, ul.pagination a, .pagination a'))
                 .map(a => a.href)
                 .filter(href => href !== window.location.href && !href.endsWith('#disabled') && !href.endsWith('#'));
 
@@ -860,7 +864,7 @@
                     if (!response.ok) continue;
                     const htmlText = await response.text();
                     const pageDoc = new DOMParser().parseFromString(htmlText, 'text/html');
-                    const elements = Array.from(pageDoc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a'));
+                    const elements = Array.from(pageDoc.querySelectorAll('.ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a, .serial-list .list-item a.item-subject, .list-wrap .list-item a.item-subject'));
                     allElements = allElements.concat(elements);
                     await new Promise(resolve => setTimeout(resolve, 300));
                 } catch (e) {
@@ -878,9 +882,9 @@
             
             return uniqueElements.sort((a, b) => {
                 const getNo = el => {
-                    const noEl = el.querySelector('.ep-row-v2-no, .ne-num, .nd-ep-num');
+                    const noEl = el.querySelector('.ep-row-v2-no, .ne-num, .nd-ep-num, .wr-num') || el.closest('.list-item')?.querySelector('.wr-num');
                     if (noEl) return parseInt(noEl.textContent.trim(), 10) || 0;
-                    const text = el.querySelector('.ep-row-v2-title strong, .ne-title, .nd-ep-row strong')?.textContent || el.textContent;
+                    const text = el.querySelector('.ep-row-v2-title strong, .ne-title, .nd-ep-row strong, .item-subject')?.textContent || el.textContent;
                     const match = text.match(/(\d+)/);
                     return match ? parseInt(match[0], 10) : 0;
                 };
@@ -892,25 +896,35 @@
             const allEps = await TokiParser.fetchAllEpisodeElementsAsync(doc);
             const epList = allEps.filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
             const paidEpsList = allEps.filter(el => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent.includes('🔒'));
-            const genreEls = doc.querySelectorAll('.hero-v2-tags .hero-v2-tag');
+            const genreEls = doc.querySelectorAll('.hero-v2-tags .hero-v2-tag, .nd-tags .nd-tag, .nd-genres .nd-genre');
 
             if (typeof parseStatus === 'function') m.status = parseStatus(doc);
             m.lastScannedAt = Date.now();
-            if (!m.genres && genreEls.length > 0) m.genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
+            if (!m.genres && genreEls.length > 0) {
+                m.genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
+            } else if (!m.genres) {
+                const legacyGenreRow = Array.from(doc.querySelectorAll('.theme-detail-info-row')).find(r => r.innerText.includes('장르'));
+                if (legacyGenreRow) {
+                    const val = legacyGenreRow.querySelector('.theme-detail-info-value');
+                    if (val) m.genres = val.innerText.trim();
+                }
+            }
 
             if (!m.author) m.author = TokiParser.extractAuthor(text, doc.title);
 
             const getEpNode = (el) => {
                 if (category === 'novel') return el.querySelector('.ne-title') || el.querySelector('.ne-num') || el;
-                return el.querySelector('.ne-title, .ep-row-v2-title strong, .nd-ep-row strong, .ep-row-v2-link strong, .ne-num, .ep-row-v2-title') || el;
+                return el.querySelector('.ne-title, .ep-row-v2-title strong, .nd-ep-row strong, .ep-row-v2-link strong, .ne-num, .ep-row-v2-title, .item-subject') || el;
             };
 
             const exShortEp = (str) => typeof TokiParser.extractShortEp === 'function' ? TokiParser.extractShortEp(str) : str;
             const fetchedPaidEps = paidEpsList.map(el => exShortEp(getEpNode(el).textContent));
             
-            const firstEpBtn = doc.querySelector('.cta-ghost, .nd-first-ep, .nd-actions .btn--primary');
+            const firstEpBtn = doc.querySelector('.cta-ghost, .nd-first-ep, .nd-actions .btn--primary, .theme-detail-actions button[onclick*="location.href"]');
             if (firstEpBtn) {
-                m.firstEpLink = firstEpBtn.getAttribute('href');
+                const onclickAttr = firstEpBtn.getAttribute('onclick');
+                const onclickMatch = onclickAttr ? onclickAttr.match(/location\.href\s*=\s*['"]([^'"]+)['"]/) : null;
+                m.firstEpLink = onclickMatch ? onclickMatch[1] : firstEpBtn.getAttribute('href');
             } else if (allEps.length > 0) {
                 m.firstEpLink = allEps[allEps.length - 1].getAttribute('href');
             }
@@ -921,7 +935,7 @@
                 const epNode = getEpNode(epList[0]);
                 const fetchedLatestEp = epNode ? exShortEp(epNode.textContent) : '';
                 const fetchedLatestLink = epList[0].getAttribute('href');
-                const latestDateEl = epList[0].querySelector('.ep-row-v2-date, .nd-ep-row-date, .ne-date');
+                const latestDateEl = epList[0].querySelector('.ep-row-v2-date, .nd-ep-row-date, .ne-date, .wr-date') || epList[0].closest('.list-item')?.querySelector('.wr-date');
                 const fetchedDate = latestDateEl ? latestDateEl.innerText.trim() : '';
 
                 let newParsedDate = typeof parseSiteDateToTimestamp === 'function' ? parseSiteDateToTimestamp(fetchedDate) : 0;
@@ -2256,7 +2270,15 @@
 
     function isViewerUIApplied() {
         const botActions = document.querySelector('.vw-bot-actions');
-        if (!botActions) return true;
+        if (!botActions) {
+            const legacyNav = document.querySelector('.theme-viewer-nav');
+            if (legacyNav) {
+                const hasBookmarkBtn = !!legacyNav.querySelector(`.toki-go-bookmark, #${ID_VIEWER_UI}`);
+                const hasSiteBookmark = !!legacyNav.querySelector('.theme-viewer-bookmark-btn');
+                return hasBookmarkBtn && !hasSiteBookmark;
+            }
+            return true;
+        }
 
         const checkText = (el, txt) => el.innerText.includes(txt) || el.getAttribute('aria-label')?.includes(txt) || el.title?.includes(txt);
         const findBtn = txt => Array.from(botActions.children).find(el => checkText(el, txt));
@@ -2488,6 +2510,40 @@
                 if (listBtn) botActions.insertBefore(favLink, listBtn);
                 else botActions.appendChild(favLink);
             }
+        } else {
+            const legacyNavs = document.querySelectorAll('.theme-viewer-nav');
+            if (legacyNavs.length > 0) {
+                legacyNavs.forEach((nav, idx) => {
+                    if (nav.querySelector(`.toki-go-bookmark, #${ID_VIEWER_UI}`)) return;
+                    nav.style.position = 'relative';
+                    nav.style.zIndex = '1050';
+
+                    const siteBookmarkBtn = Array.from(nav.children).find(el => 
+                        el.classList.contains('theme-viewer-bookmark-btn') || 
+                        el.innerText.includes('책갈피') || 
+                        el.getAttribute('aria-label')?.includes('책갈피') || 
+                        el.title?.includes('책갈피')
+                    );
+
+                    const favLink = document.createElement('a');
+                    favLink.className = 'btn btn-white btn-sm toki-go-bookmark';
+                    if (idx === 0) favLink.id = ID_VIEWER_UI;
+                    favLink.href = '/favorites';
+                    favLink.style.marginLeft = '4px';
+                    favLink.innerHTML = `<i class="fa fa-star" style="color:#ffd700; margin-right:3px;"></i><span>북마크</span>`;
+
+                    if (siteBookmarkBtn) {
+                        nav.replaceChild(favLink, siteBookmarkBtn);
+                    } else {
+                        const listBtn = Array.from(nav.children).find(el => el.innerText.includes('목록'));
+                        if (listBtn) {
+                            nav.insertBefore(favLink, listBtn.nextSibling);
+                        } else {
+                            nav.appendChild(favLink);
+                        }
+                    }
+                });
+            }
         }
         } finally {
             TokiStore.state.isInjectingViewer = false;
@@ -2501,37 +2557,58 @@
         const category = pathParts[1];
         const workId = pathParts[2];
         const isNovel = category === 'novel';
+        const isLegacyTheme = !!document.querySelector('.theme-detail-actions, .theme-detail-info, .view-wrap');
 
-        const actionBoxSelector = isNovel ? '.nd-actions' : '.hero-v2-actions';
-        const thumbContainerSelector = isNovel ? '.nd-thumb' : '.hero-v2-thumb';
+        const actionBoxSelector = isLegacyTheme
+            ? '.theme-detail-actions'
+            : (isNovel ? '.nd-actions' : '.hero-v2-actions');
+        const thumbContainerSelector = isLegacyTheme
+            ? '.view-img'
+            : (isNovel ? '.nd-thumb' : '.hero-v2-thumb');
 
         let localBtn = document.getElementById(ID_MANHWA_BTN);
         const actionBox = document.querySelector(actionBoxSelector);
         if (actionBox && !localBtn) {
-            const originalFav = actionBox.querySelector('.cta-fav, .nd-fav');
+            const originalFav = actionBox.querySelector('.cta-fav, .nd-fav, .theme-detail-bookmark-btn');
             if (originalFav && originalFav.style.display !== 'none') originalFav.style.display = 'none';
 
-            const mainCtaBtn = actionBox.querySelector('.cta-primary, .nd-primary, .btn-primary');
+            const mainCtaBtn = actionBox.querySelector('.cta-primary, .nd-primary, .btn-primary, button[onclick*="location.href"]');
             const marks = TokiStore.getBookmarks();
             if (mainCtaBtn && marks[category] && marks[category][workId]) {
                 const item = marks[category][workId];
-                if (item.nextEpLink) {
-                    mainCtaBtn.setAttribute('href', item.nextEpLink);
-                    const epText = item.nextEp === '다음화' ? '다음화' : item.nextEp;
-                    mainCtaBtn.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${epText}</span>`;
-                } else if (item.lastReadEpLink) {
-                    mainCtaBtn.setAttribute('href', item.lastReadEpLink);
-                    mainCtaBtn.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${item.lastReadEp}</span>`;
+                const targetLink = item.nextEpLink || item.lastReadEpLink;
+                const epText = item.nextEp === '다음화' ? '다음화' : (item.nextEp || item.lastReadEp);
+                if (targetLink && epText) {
+                    if (mainCtaBtn.tagName === 'A') {
+                        mainCtaBtn.setAttribute('href', targetLink);
+                    } else {
+                        mainCtaBtn.setAttribute('onclick', `location.href='${targetLink}'`);
+                    }
+                    if (isLegacyTheme) {
+                        mainCtaBtn.className = 'btn btn-blue btn-sm';
+                        mainCtaBtn.innerHTML = `<i class="fa fa-play"></i> 이어보기 (${epText})`;
+                    } else {
+                        mainCtaBtn.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${epText}</span>`;
+                    }
                 }
             }
 
             localBtn = document.createElement('button');
             localBtn.id = ID_MANHWA_BTN;
             localBtn.type = 'button';
-            localBtn.className = 'cta cta-fav';
-            localBtn.style.border = isNovel ? '1px solid var(--toki-border)' : 'none';
+            if (isLegacyTheme) {
+                localBtn.className = 'btn btn-white btn-sm';
+                localBtn.style.marginRight = '4px';
+            } else {
+                localBtn.className = 'cta cta-fav';
+                localBtn.style.border = isNovel ? '1px solid var(--toki-border)' : 'none';
+            }
             localBtn.style.cursor = 'pointer';
-            actionBox.appendChild(localBtn);
+            if (isLegacyTheme && mainCtaBtn) {
+                actionBox.insertBefore(localBtn, mainCtaBtn);
+            } else {
+                actionBox.appendChild(localBtn);
+            }
         }
 
         const ID_THUMB_BTN = 'my-local-thumb-btn';
@@ -2548,7 +2625,7 @@
             thumbBtn.style.border = 'none';
             thumbBtn.style.cursor = 'pointer';
             
-            if (isNovel) {
+            if (isNovel || isLegacyTheme) {
                 thumbBtn.style.position = 'absolute';
                 thumbBtn.style.bottom = '10px';
                 thumbBtn.style.right = '10px';
@@ -2565,7 +2642,10 @@
             const isMarked = !!(_marks[category] && _marks[category][workId]);
 
             if (localBtn) {
-                if (isNovel) {
+                if (isLegacyTheme) {
+                    localBtn.className = isMarked ? 'btn btn-danger btn-sm' : 'btn btn-white btn-sm';
+                    localBtn.innerHTML = `<i class="fa fa-bookmark"></i> <span>${isMarked ? '북마크 취소' : '북마크 추가'}</span>`;
+                } else if (isNovel) {
                     localBtn.className = 'cta cta-fav';
                     localBtn.innerHTML = `
                         <span class="ic">
@@ -2610,30 +2690,57 @@
                     TokiUI.toast('작품이 북마크에서 제외되었습니다.');
                 } else return;
             } else {
-                const titleEl = document.querySelector('.hero-v2-title, .nd-title, .crumb strong');
-                const title = titleEl ? titleEl.innerText.trim() : document.title.split('|')[0].trim();
-                const thumbEl = document.querySelector('.hero-v2-thumb img, .nd-thumb img');
+                const titleEl = document.querySelector('.theme-detail-title-line, .hero-v2-title, .nd-title, .crumb strong');
+                let title = titleEl ? titleEl.innerText.trim() : document.title.split('|')[0].trim();
+                title = title.replace(/\s+(일반웹툰|성인웹툰|BL\/GL|완결웹툰|일본만화|만화)$/i, '').trim();
+
+                const thumbEl = document.querySelector('.hero-v2-thumb img, .nd-thumb img, .view-img img');
                 const thumb = thumbEl ? thumbEl.src : '';
+                
                 const genreEls = document.querySelectorAll('.hero-v2-tags .hero-v2-tag, .nd-tags .nd-tag, .nd-genres .nd-genre');
-                const genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
+                let genres = Array.from(genreEls).map(el => el.innerText.trim().replace(/\s+/g, '')).join(' ');
+                if (!genres) {
+                    const legacyGenreRow = Array.from(document.querySelectorAll('.theme-detail-info-row')).find(r => r.innerText.includes('장르'));
+                    if (legacyGenreRow) {
+                        const val = legacyGenreRow.querySelector('.theme-detail-info-value');
+                        if (val) genres = val.innerText.trim();
+                    }
+                }
 
                 const allEpItems = await TokiParser.fetchAllEpisodeElementsAsync(document);
                 const epItems = allEpItems.filter(el => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent.includes('🔒'));
                 const paidEpItems = allEpItems.filter(el => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent.includes('🔒'));
                 
                 const freeEpItem = epItems.length > 0 ? epItems[0] : null;
-                const getEpNode = (el) => el.querySelector('.ne-title, .ep-row-v2-title strong, .nd-ep-row strong, .ep-row-v2-link strong, .ne-num') || el;
+                const getEpNode = (el) => el.querySelector('.ne-title, .ep-row-v2-title strong, .nd-ep-row strong, .ep-row-v2-link strong, .ne-num, .item-subject') || el;
                 
                 const paidEps = paidEpItems.map(el => TokiParser.extractShortEp(getEpNode(el).textContent));
                 
-                const latestEpEl = freeEpItem ? getEpNode(freeEpItem) : null;
+                const latestEpEl = freeEpItem ? getEpNode(freeEpItem) : document.querySelector('.theme-detail-meta-item.is-episode .theme-detail-meta-value');
                 const latestEp = latestEpEl ? TokiParser.extractShortEp(latestEpEl.textContent) : '';
-                const latestDateEl = freeEpItem ? freeEpItem.querySelector('.ep-row-v2-date, .nd-ep-row-date, .ne-date') : null;
+                const latestDateEl = freeEpItem ? (freeEpItem.querySelector('.ep-row-v2-date, .nd-ep-row-date, .ne-date, .wr-date') || freeEpItem.closest('.list-item')?.querySelector('.wr-date')) : null;
                 const latestDate = latestDateEl ? latestDateEl.innerText.trim() : '';
-                const firstEpBtn = document.querySelector('.cta-ghost, .nd-first-ep, .nd-actions .btn--primary');
-                const firstEpLink = firstEpBtn ? firstEpBtn.getAttribute('href') : '';
+                
+                const firstEpBtn = document.querySelector('.cta-ghost, .nd-first-ep, .nd-actions .btn--primary, .theme-detail-actions button[onclick*="location.href"]');
+                let firstEpLink = '';
+                if (firstEpBtn) {
+                    const onclickAttr = firstEpBtn.getAttribute('onclick');
+                    const onclickMatch = onclickAttr ? onclickAttr.match(/location\.href\s*=\s*['"]([^'"]+)['"]/) : null;
+                    firstEpLink = onclickMatch ? onclickMatch[1] : (firstEpBtn.getAttribute('href') || '');
+                }
+                if (!firstEpLink && allEpItems.length > 0) {
+                    firstEpLink = allEpItems[allEpItems.length - 1].getAttribute('href') || '';
+                }
 
-                const author = TokiParser.extractAuthor(document.documentElement.innerHTML, document.title);
+                let author = '';
+                const legacyAuthorRow = Array.from(document.querySelectorAll('.theme-detail-info-row')).find(r => r.innerText.includes('작가'));
+                if (legacyAuthorRow) {
+                    const val = legacyAuthorRow.querySelector('.theme-detail-info-value');
+                    if (val) author = val.innerText.trim();
+                }
+                if (!author) {
+                    author = TokiParser.extractAuthor(document.documentElement.innerHTML, document.title);
+                }
 
                 const now = Date.now();
                 const parsedLatestDate = parseSiteDateToTimestamp(latestDate);
@@ -3031,11 +3138,13 @@
     TokiView.renderFavoritesPage = async function() {
         if (location.pathname !== '/favorites') return;
         if (TokiStore.state.isScanning) return;
-        const mainContainer = document.querySelector('main.container');
+        const mainContainer = document.querySelector('.at-content, main.container, .content-wrapper, main');
         if (!mainContainer) return;
 
         const emptyState = document.querySelector('.ep-empty');
         if (emptyState && emptyState.style.display !== 'none') emptyState.style.display = 'none';
+        const legacyFavSection = document.querySelector('section.theme-bookmark-page');
+        if (legacyFavSection && legacyFavSection.style.display !== 'none') legacyFavSection.style.display = 'none';
         if (document.getElementById('toki-sync-loading')) return;
 
         if (TokiGist.getMode() && !TokiStore.state.isSyncing) {
@@ -3062,8 +3171,9 @@
         TokiStorage.setItem(DIRTY_KEY, '0');
         TokiStorage.setItem('toki_fav_last_viewed', Date.now());
 
-        document.querySelector('.page-top h1').innerHTML = '<span class="em" style="color:#ff4757;">★</span>로컬 북마크';
-        const pageDesc = document.querySelector('.page-top .desc');
+        const pageHeading = document.querySelector('.page-top h1, .page-title h2, .page-title a');
+        if (pageHeading) pageHeading.innerHTML = '<span class="em" style="color:#ff4757;">★</span>로컬 북마크';
+        const pageDesc = document.querySelector('.page-top .desc, .page-title .page-desc');
         if (pageDesc) pageDesc.innerText = '개인정보 보호를 위해 기기에 안전하게 저장된 트래커입니다.';
 
         TokiView.renderFavoritesList();
@@ -3073,7 +3183,7 @@
         const lastFavViewAt = parseInt(TokiStorage.getItem('toki_fav_last_viewed') || '0');
         const ONE_DAY = 24 * 60 * 60 * 1000;
 
-        const mainContainer = document.querySelector('main.container');
+        const mainContainer = document.querySelector('.at-content, main.container, .content-wrapper, main');
         let wrapper = document.getElementById(ID_BOOKMARKS_WRAPPER);
         if (!wrapper) {
             wrapper = document.createElement('div');
@@ -3352,27 +3462,24 @@
                     actionBtns = `<button data-id="${m.id}" data-category="${m.category}" class="toki-btn toki-btn-main toki-recovery-btn" style="background:#ff4757; color:white; border:none; width:100%;">🔍 새 주소로 데이터 승계</button>`;
                 } else if (!m.lastReadEpLink && !m.lastReadEp) {
                     actionBtns = `<a href="${m.firstEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#00b894; color:white;">첫화부터 보기</a>`;
+                } else if (m.isClr) {
+                    actionBtns = `
+                        <a href="${m.lastReadEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
+                        <a href="#" class="toki-btn toki-btn-sub toki-no-action-btn" style="background:var(--toki-done-bg); color:var(--toki-done-text); cursor:default;">정주행 완료</a>
+                    `;
                 } else if (m.nextEpLink === '#disabled') {
                     const nextText = m.nextEp === '다음화' ? '다음화 점검 중' : `다음화 점검 중 (${m.nextEp})`;
                     actionBtns = `
                         <a href="${m.lastReadEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
                         <a href="#" class="toki-btn toki-btn-sub toki-no-action-btn" style="background:var(--toki-done-bg); color:var(--toki-done-text); cursor:not-allowed;">${nextText}</a>
                     `;
-                } else if (m.nextEpLink) {
-                    const nextText = m.nextEp === '다음화' ? '다음화 보기' : `다음화 보기 (${m.nextEp})`;
-                    actionBtns = `
-                        <a href="${m.lastReadEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
-                        <a href="${m.nextEpLink}" class="toki-btn toki-btn-sub" style="background:#ff4757; color:white;">${nextText}</a>
-                    `;
                 } else {
+                    const nextText = m.nextEp ? (m.nextEp === '다음화' ? '다음화 보기' : `다음화 보기 (${m.nextEp})`) : '다음화 보기';
+                    const nextTargetUrl = m.nextEpLink || m.url;
                     actionBtns = `
                         <a href="${m.lastReadEpLink || m.url}" class="toki-btn toki-btn-main" style="background:#0984e3; color:white;">이어보기 (${m.lastReadEp})</a>
+                        <a href="${nextTargetUrl}" class="toki-btn toki-btn-sub" style="background:#ff4757; color:white;">${nextText}</a>
                     `;
-                    if (!m.hasNewUp) {
-                        actionBtns += `
-                        <a href="#" class="toki-btn toki-btn-sub toki-no-action-btn" style="background:var(--toki-done-bg); color:var(--toki-done-text); cursor:default;">정주행 완료</a>
-                    `;
-                    }
                 }
 
                 html += `

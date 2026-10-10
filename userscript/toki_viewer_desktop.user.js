@@ -5,9 +5,13 @@
 // @description    i,j,k 키를 눌러보세요
 // @description:ko i,j,k 키를 눌러보세요
 // @description:en press i to open
-// @version        260721231411
+// @version        261010204600
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
+// @include        *://*.newtoki*.org/*
+// @include        *://newtoki*.org/*
+// @include        *://*.manatoki*.org/*
+// @include        *://manatoki*.org/*
 // @author         nanikit & gemini
 // @license        MIT
 // @connect        *
@@ -53,13 +57,29 @@ define("main", (require, exports, module) => {
 	let lastExtractedPath = location.pathname;
 	let lastExtractedUrls = [];
 
-	const isWebtoonPath = (path) => /^\/(manhwa|webtoon)\/[\w-]+\/[\w-]+/.test(path);
+	const isWebtoonPath = (path) => {
+		if (!path || typeof path !== "string") return false;
+		try {
+			const pathname = path.startsWith("http://") || path.startsWith("https://")
+				? new URL(path).pathname
+				: path;
+			return /^\/(manhwa|webtoon)\/[\w-]+\/[\w-]+/.test(pathname);
+		} catch {
+			return false;
+		}
+	};
 
 	function createImage(src, props = {}) {
 		const image = new Image();
 		Object.assign(image, props);
 		image.src = src;
 		return image;
+	}
+
+	function toB64Url(bytes) {
+		let bin = "";
+		for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+		return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 	}
 
 	function createQueueSource(urls, maxConcurrency = 3) {
@@ -171,7 +191,8 @@ define("main", (require, exports, module) => {
 				const viewport = viewer.container.querySelector("div[data-overlayscrollbars-viewport]");
 				if (viewport) return viewport;
 			}
-			return document.fullscreenElement || document.querySelector(".vw-imgs") || document.querySelector("main.container") || document.querySelector("main") || document.body;
+			const adapter = resolveSiteAdapter();
+			return document.fullscreenElement || adapter.getBounceTarget();
 		};
 
 		const playBoundaryBounce = (label) => {
@@ -187,18 +208,105 @@ define("main", (require, exports, module) => {
 		};
 
 		const getNavigationButton = (label) => {
-			const button = document.querySelector(`.vw-act[aria-label='${label}']`);
-			return (button && !button.disabled) ? button : null;
+			const adapter = resolveSiteAdapter();
+			return adapter.getNavigationButton(label);
 		};
 
-		const navigateSeries = (label) => {
-			const button = getNavigationButton(label);
-			if (button) {
-				showLoading();
-				button.click();
+		function isViewerActive() {
+			if (!viewer) return false;
+			return viewer.viewerMode === "window" || viewer.viewerMode === "fullscreen" || !!document.fullscreenElement;
+		}
+
+		function syncViewerActiveState() {
+			if (isViewerActive()) {
+				sessionStorage.setItem("ntk_viewer_active", "true");
 			} else {
-				playBoundaryBounce(label);
+				sessionStorage.removeItem("ntk_viewer_active");
 			}
+		}
+
+		async function waitForViewerReady(v, maxWaitMs = 2500) {
+			const start = Date.now();
+			while (Date.now() - start < maxWaitMs) {
+				const viewport = v?.container?.querySelector("div[data-overlayscrollbars-viewport]");
+				if (viewport) return viewport;
+				await new Promise((r) => setTimeout(r, 50));
+			}
+			return null;
+		}
+
+		function updateSeriesDom(seriesData, targetUrl) {
+			const currentNavs = document.querySelectorAll(".theme-viewer-nav");
+			const newNavs = seriesData.doc.querySelectorAll(".theme-viewer-nav");
+			if (currentNavs.length > 0 && newNavs.length > 0) {
+				for (let i = 0; i < Math.min(currentNavs.length, newNavs.length); i++) {
+					currentNavs[i].innerHTML = newNavs[i].innerHTML;
+				}
+			}
+			const adapter = resolveSiteAdapter();
+			const container = adapter.getActionContainer();
+			if (container) {
+				injectViewerButtonDirect(container);
+			}
+			if (seriesData.doc.title) {
+				document.title = seriesData.doc.title;
+			}
+			history.pushState(null, "", targetUrl);
+		}
+
+		let isNavigatingSeries = false;
+
+		const navigateSeries = async (label) => {
+			if (isNavigatingSeries) return;
+			const button = getNavigationButton(label);
+			if (!button) {
+				playBoundaryBounce(label);
+				return;
+			}
+
+			const adapter = resolveSiteAdapter();
+			const active = isViewerActive() || sessionStorage.getItem("ntk_viewer_active") === "true";
+
+			if (active && viewer && adapter.fetchSeriesUrls && button.href) {
+				isNavigatingSeries = true;
+				showLoading(button.href);
+				try {
+					const seriesData = await adapter.fetchSeriesUrls(button.href);
+					if (seriesData && seriesData.urls && seriesData.urls.length > 0) {
+						updateSeriesDom(seriesData, button.href);
+						lastPath = location.pathname;
+						lastExtractedPath = location.pathname;
+						lastExtractedUrls = seriesData.urls;
+
+						await viewer.setOptions({
+							source: () => createQueueSource(seriesData.urls, 3),
+							...getNtkOptions()
+						});
+
+						setTimeout(() => {
+							const container = viewer.container?.querySelector("div[data-overlayscrollbars-viewport]");
+							if (container) {
+								container.scrollTo({ top: 0, behavior: "instant" });
+								container.focus();
+							}
+						}, 50);
+
+						sessionStorage.setItem("ntk_viewer_active", "true");
+						isNavigatingSeries = false;
+						return;
+					}
+				} catch (err) {
+					console.warn("In-place series navigation error, falling back:", err);
+				} finally {
+					isNavigatingSeries = false;
+				}
+			}
+
+			if (active) {
+				sessionStorage.setItem("ntk_viewer_active", "true");
+			}
+			showLoading();
+			button.click();
 		};
 
 		const isNavigateDisabled = (label) => !getNavigationButton(label);
@@ -228,6 +336,10 @@ define("main", (require, exports, module) => {
 			}
 		}, { capture: true });
 
+		document.addEventListener("fullscreenchange", () => {
+			setTimeout(syncViewerActiveState, 100);
+		});
+
 		const restoreImmersive = async (event) => {
 			if (event && event.cancelable) {
 				event.preventDefault();
@@ -236,6 +348,7 @@ define("main", (require, exports, module) => {
 			if (viewer && !document.fullscreenElement) {
 				try {
 					await viewer.setImmersive(true);
+					sessionStorage.setItem("ntk_viewer_active", "true");
 				} catch (error) {
 					console.error("Failed to restore immersive mode:", error);
 				}
@@ -247,15 +360,18 @@ define("main", (require, exports, module) => {
 		function injectViewerButtonDirect(container) {
 			if (container.querySelector(".vw-top-viewer-trigger")) return;
 
+			const adapter = resolveSiteAdapter();
 			const wrap = document.createElement("div");
 			wrap.className = "vw-viewer-wrap";
+			wrap.style.display = "inline-block";
+			wrap.style.verticalAlign = "middle";
 
 			const button = document.createElement("button");
 			button.type = "button";
-			button.className = "vw-icon vw-top-viewer-trigger";
 			button.title = "뷰어 모드";
 			button.setAttribute("aria-label", "뷰어 모드");
 			button.innerHTML = "📖";
+			adapter.decorateTriggerButton(button);
 
 			button.addEventListener("click", async (e) => {
 				e.preventDefault();
@@ -263,7 +379,9 @@ define("main", (require, exports, module) => {
 				if (!viewer) {
 					viewer = await createNtkViewer(getNtkOptions());
 				}
+				await waitForViewerReady(viewer);
 				await viewer.setImmersive(true);
+				sessionStorage.setItem("ntk_viewer_active", "true");
 			});
 
 			wrap.appendChild(button);
@@ -276,18 +394,17 @@ define("main", (require, exports, module) => {
 				return;
 			}
 
-			activeLayoutObserver = new MutationObserver(() => {
-				const container = document.querySelector(".vw-top-actions");
+			const tryInject = () => {
+				const adapter = resolveSiteAdapter();
+				const container = adapter.getActionContainer();
 				if (container) {
 					injectViewerButtonDirect(container);
 				}
-			});
-			activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
+			};
 
-			const initialContainer = document.querySelector(".vw-top-actions");
-			if (initialContainer) {
-				injectViewerButtonDirect(initialContainer);
-			}
+			activeLayoutObserver = new MutationObserver(tryInject);
+			activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
+			tryInject();
 		}
 
 		async function refresh() {
@@ -300,6 +417,20 @@ define("main", (require, exports, module) => {
 
 			if (!viewer) {
 				viewer = await createNtkViewer(getNtkOptions());
+				if (sessionStorage.getItem("ntk_viewer_active") === "true") {
+					await waitForViewerReady(viewer);
+					try {
+						await viewer.setImmersive(true);
+						sessionStorage.setItem("ntk_viewer_active", "true");
+					} catch (error) {
+						window.addEventListener("mousedown", restoreImmersive, { capture: true, once: true });
+						window.addEventListener("keydown", restoreImmersive, { capture: true, once: true });
+					}
+					if (!document.fullscreenElement) {
+						window.addEventListener("mousedown", restoreImmersive, { capture: true, once: true });
+						window.addEventListener("keydown", restoreImmersive, { capture: true, once: true });
+					}
+				}
 			} else {
 				restoreViewerElement(viewer);
 				await viewer.setOptions({
@@ -315,18 +446,25 @@ define("main", (require, exports, module) => {
 					}
 				}, 50);
 
-				const wasImmersiveBefore = isFullscreenBefore || viewer.viewerMode === "window" || viewer.viewerMode === "fullscreen";
+				const wasImmersiveBefore = isFullscreenBefore || viewer.viewerMode === "window" || viewer.viewerMode === "fullscreen" || sessionStorage.getItem("ntk_viewer_active") === "true";
 				if (wasImmersiveBefore) {
-					viewer.setImmersive(true).catch(() => {
+					try {
+						await viewer.setImmersive(true);
+						sessionStorage.setItem("ntk_viewer_active", "true");
+					} catch (error) {
 						window.addEventListener("mousedown", restoreImmersive, { capture: true, once: true });
 						window.addEventListener("keydown", restoreImmersive, { capture: true, once: true });
-					});
+					}
+					if (!document.fullscreenElement) {
+						window.addEventListener("mousedown", restoreImmersive, { capture: true, once: true });
+						window.addEventListener("keydown", restoreImmersive, { capture: true, once: true });
+					}
 				}
 			}
 		}
 
-		await refresh();
 		setupViewerObserver();
+		await refresh();
 		
 		onNavigate(() => {
 			setupViewerObserver();
@@ -369,6 +507,156 @@ define("main", (require, exports, module) => {
 		return viewer;
 	}
 
+	const modernAdapter = {
+		name: "modern-spa",
+		isMatch: () => !!(document.querySelector(".vw-root, .vw-main, .vw-imgs, .c-ADXBy, .vw-top-actions") || document.querySelector("main.container")),
+		extractUrls: () => {
+			let urls = getReactImages();
+			if (!urls || urls.length === 0) {
+				let nextUrls = [];
+				if (location.pathname === initialPath) {
+					try {
+						for (const script of document.querySelectorAll("script")) {
+							const text = script.textContent;
+							if (!text) continue;
+							
+							const imagesBlockMatch = text.match(/(?:\\"|")images(?:\\"|"):\s*\[(.*?)\]/);
+							if (imagesBlockMatch && imagesBlockMatch[1]) {
+								const block = imagesBlockMatch[1];
+								const srcRegex = /(?:\\"|")src(?:\\"|"):\s*(?:\\"|")(https?:\/\/[^\\]+?)(?:\\"|")/g;
+								const extUrls = [];
+								let match;
+
+								while ((match = srcRegex.exec(block)) !== null) {
+									extUrls.push(match[1]);
+								}
+
+								if (extUrls.length > nextUrls.length) {
+									nextUrls = extUrls;
+								}
+							}
+						}
+					} catch (error) {
+						console.warn("Failed to extract image URLs from script:", error);
+					}
+				}
+
+				const placeholders = document.querySelectorAll(".vw-imgs [aria-hidden='true'], .c-ADXBy [aria-hidden='true']");
+				const domUrls = placeholders.length > 0 ? [] : [...document.querySelectorAll(".vw-imgs img, .c-ADXBy img")]
+					.map((element) => element.dataset.src || element.src)
+					.filter(Boolean);
+
+				urls = nextUrls.length > domUrls.length ? nextUrls : domUrls;
+			}
+			return urls || [];
+		},
+		getNavigationButton: (label) => {
+			const button = document.querySelector(`.vw-act[aria-label='${label}']`);
+			return (button && !button.disabled) ? button : null;
+		},
+		getActionContainer: () => document.querySelector(".vw-top-actions"),
+		getBounceTarget: () => document.querySelector(".vw-imgs") || document.querySelector("main.container") || document.querySelector("main") || document.body,
+		isMaintenance: () => !!document.querySelector(".vw-empty"),
+		decorateTriggerButton: (button) => {
+			button.className = "vw-icon vw-top-viewer-trigger";
+		}
+	};
+
+	const legacyAdapter = {
+		name: "legacy-theme",
+		isMatch: () => !!(document.querySelector(".theme-viewer-wrap, #theme-viewer-data, .theme-viewer-nav, .theme-viewer-images")),
+		extractUrls: () => {
+			const imageElements = document.querySelectorAll(".theme-viewer-images img, [data-theme-viewer-images] img");
+			if (!imageElements.length) return [];
+			return Array.from(imageElements)
+				.map((el) => el.dataset.src || el.src)
+				.filter(Boolean);
+		},
+		getNavigationButton: (label) => {
+			const navButtons = Array.from(document.querySelectorAll(".theme-viewer-nav a, .theme-viewer-nav button"));
+			const target = navButtons.find((el) => el.innerText.trim() === label);
+			if (!target) return null;
+			const isDisabled = target.disabled || target.classList.contains("disabled") || target.hasAttribute("disabled");
+			if (isDisabled || target.tagName !== "A") return null;
+			return target;
+		},
+		fetchSeriesUrls: async (targetUrl) => {
+			try {
+				const pageRes = await fetch(targetUrl);
+				if (!pageRes.ok) return null;
+				const html = await pageRes.text();
+				const doc = new DOMParser().parseFromString(html, "text/html");
+
+				const staticImgs = Array.from(doc.querySelectorAll(".theme-viewer-images img, [data-theme-viewer-images] img"))
+					.map((el) => el.dataset.src || el.src)
+					.filter(Boolean);
+				if (staticImgs.length > 0) {
+					return { urls: staticImgs, doc };
+				}
+
+				const dataEl = doc.getElementById("theme-viewer-data");
+				if (!dataEl) return null;
+				const cfg = JSON.parse(dataEl.textContent || "{}");
+
+				const a = new Uint8Array(24);
+				crypto.getRandomValues(a);
+				const nonce = toB64Url(a);
+
+				const bodyObj = {
+					workId: cfg.sourceWorkId,
+					episodeId: cfg.episodeId,
+					token: cfg.token,
+					nonce: nonce,
+					proof: ""
+				};
+
+				const apiPath = cfg.imageApiPath || (targetUrl.includes("/manhwa/") ? "/api/manhwa-images" : "/api/webtoon-images");
+				const apiRes = await fetch(apiPath, {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						"x-images-client": "viewer-v1"
+					},
+					body: JSON.stringify(bodyObj)
+				});
+
+				const apiData = await apiRes.json();
+				if (apiData && apiData.ok && Array.isArray(apiData.images)) {
+					const urls = apiData.images.map((img) => img.src).filter(Boolean);
+					if (urls.length > 0) {
+						return { urls, doc };
+					}
+				}
+			} catch (err) {
+				console.warn("Legacy in-place series fetch failed:", err);
+			}
+			return null;
+		},
+		getActionContainer: () => {
+			const nav = document.querySelector(".theme-viewer-nav");
+			if (nav) {
+				nav.style.position = "relative";
+				nav.style.zIndex = "1050";
+			}
+			return nav;
+		},
+		getBounceTarget: () => document.querySelector(".theme-viewer-wrap, .theme-viewer-images") || document.body,
+		isMaintenance: () => false,
+		decorateTriggerButton: (button) => {
+			button.className = "btn btn-blue btn-sm vw-top-viewer-trigger";
+			button.style.marginRight = "6px";
+			button.style.verticalAlign = "middle";
+		}
+	};
+
+	const siteAdapters = [legacyAdapter, modernAdapter];
+	function resolveSiteAdapter() {
+		for (const adapter of siteAdapters) {
+			if (adapter.isMatch()) return adapter;
+		}
+		return modernAdapter;
+	}
+
 	async function getNtkComicSource() {
 		const MAX_RETRY_COUNT = 150;
 		const RETRY_INTERVAL_MS = 200;
@@ -378,7 +666,8 @@ define("main", (require, exports, module) => {
 			if (urls.length) {
 				return createQueueSource(urls, 3);
 			}
-			if (document.querySelector(".vw-empty")) {
+			const adapter = resolveSiteAdapter();
+			if (adapter.isMaintenance()) {
 				throw new Error("Maintenance page detected.");
 			}
 			await vim_comic_viewer.utils.timeout(RETRY_INTERVAL_MS);
@@ -417,45 +706,8 @@ define("main", (require, exports, module) => {
 	}
 
 	function extractNtkUrls() {
-		let urls = getReactImages();
-
-		if (!urls || urls.length === 0) {
-			let nextUrls = [];
-
-			if (location.pathname === initialPath) {
-				try {
-					for (const script of document.querySelectorAll("script")) {
-						const text = script.textContent;
-						if (!text) continue;
-						
-						const imagesBlockMatch = text.match(/(?:\\"|")images(?:\\"|"):\s*\[(.*?)\]/);
-						if (imagesBlockMatch && imagesBlockMatch[1]) {
-							const block = imagesBlockMatch[1];
-							const srcRegex = /(?:\\"|")src(?:\\"|"):\s*(?:\\"|")(https?:\/\/[^\\]+?)(?:\\"|")/g;
-							const extUrls = [];
-							let match;
-
-							while ((match = srcRegex.exec(block)) !== null) {
-								extUrls.push(match[1]);
-							}
-
-							if (extUrls.length > nextUrls.length) {
-								nextUrls = extUrls;
-							}
-						}
-					}
-				} catch (error) {
-					console.warn("Failed to extract image URLs from script:", error);
-				}
-			}
-
-			const placeholders = document.querySelectorAll(".vw-imgs [aria-hidden='true'], .c-ADXBy [aria-hidden='true']");
-			const domUrls = placeholders.length > 0 ? [] : [...document.querySelectorAll(".vw-imgs img, .c-ADXBy img")]
-				.map((element) => element.dataset.src || element.src)
-				.filter(Boolean);
-
-			urls = nextUrls.length > domUrls.length ? nextUrls : domUrls;
-		}
+		const adapter = resolveSiteAdapter();
+		let urls = adapter.extractUrls();
 
 		if (location.pathname !== lastExtractedPath) {
 			if (urls.length === lastExtractedUrls.length && urls.every((u, i) => u === lastExtractedUrls[i])) {
@@ -536,6 +788,10 @@ async function fetchAndCacheGist(url) {
 }
 
 async function load() {
+	if (typeof GM === "undefined" || !GM?.info?.script?.resources) {
+		require(["main"], () => {}, console.error);
+		return;
+	}
 	const links = GM.info.script.resources.filter(x => x.name.startsWith("link:"));
 	await Promise.all(links.map(async ({ name, url }) => {
 		let script;

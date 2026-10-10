@@ -5,9 +5,13 @@
 // @description    모바일 화면에 최적화된 터치 기반 뷰어
 // @description:ko 모바일 화면에 최적화된 터치 기반 뷰어
 // @description:en Touch-based viewer optimized for mobile screens
-// @version        260721231411
+// @version        261010204600
 // @include        *://sbxh*.com/*
 // @include        *://toki*.com/*
+// @include        *://*.newtoki*.org/*
+// @include        *://newtoki*.org/*
+// @include        *://*.manatoki*.org/*
+// @include        *://manatoki*.org/*
 // @author         nanikit & gemini
 // @license        MIT
 // @connect        *
@@ -53,16 +57,62 @@ define('main', (require, exports, module) => {
 	let lastExtractedPath = location.pathname;
 	let lastExtractedUrls = [];
 
-	const isWebtoonPath = (path) => /^\/(manhwa|webtoon)\/[\w-]+\/[\w-]+/.test(path);
+	const isWebtoonPath = (path) => {
+		if (!path || typeof path !== 'string') return false;
+		try {
+			const pathname = path.startsWith('http://') || path.startsWith('https://')
+				? new URL(path).pathname
+				: path;
+			return /^\/(manhwa|webtoon)\/[\w-]+\/[\w-]+/.test(pathname);
+		} catch {
+			return false;
+		}
+	};
 
 	const MAX_RETRY_COUNT = 150;
 	const RETRY_INTERVAL_MS = 200;
 
-	function createImage(src, props) {
+	function createImage(src, props = {}) {
 		const image = new Image();
 		Object.assign(image, props);
 		image.src = src;
 		return image;
+	}
+
+	function toB64Url(bytes) {
+		let bin = '';
+		for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+		return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+	}
+
+	function createQueueSource(urls, maxConcurrency = 3) {
+		const queue = [];
+		let activeCount = 0;
+
+		const runQueue = () => {
+			while (activeCount < maxConcurrency && queue.length > 0) {
+				const item = queue.shift();
+				activeCount++;
+				const img = createImage(item.src, item.props);
+				const finish = () => {
+					activeCount--;
+					runQueue();
+				};
+				img.onload = () => {
+					item.resolve(img);
+					finish();
+				};
+				img.onerror = (e) => {
+					item.reject(e);
+					finish();
+				};
+			}
+		};
+
+		return urls.map((src) => (props) => new Promise((resolve, reject) => {
+			queue.push({ src, props, resolve, reject });
+			runQueue();
+		}));
 	}
 
 	function onNavigate(callback, onStart, onError) {
@@ -110,10 +160,6 @@ define('main', (require, exports, module) => {
 		};
 	}
 
-	function navigateToEpisode(selector) {
-		document.querySelector(selector)?.click?.();
-	}
-
 	function showLoading(destPath) {
 		if (destPath && typeof destPath === 'string' && !isWebtoonPath(destPath)) return;
 		if (ntkViewer) {
@@ -127,21 +173,109 @@ define('main', (require, exports, module) => {
 		}
 	}
 
-	function getSeriesOptions() {
-		return {
-			onPreviousSeries: () => {
-				showLoading();
-				navigateToEpisode(".vw-act[aria-label='이전화']");
-			},
-			onNextSeries: () => {
-				showLoading();
-				navigateToEpisode(".vw-act[aria-label='다음화']");
-			},
-			hasPreviousSeries: !!document.querySelector(".vw-act[aria-label='이전화']"),
-			hasNextSeries: !!document.querySelector(".vw-act[aria-label='다음화']")
-		};
+	const getBounceTarget = () => {
+		const adapter = resolveSiteAdapter();
+		return document.fullscreenElement || adapter.getBounceTarget();
+	};
+
+	const playBoundaryBounce = (label) => {
+		const target = getBounceTarget();
+		const direction = label === '다음화' ? 10 : -10;
+
+		target?.animate?.([
+			{ transform: 'translateX(0)' },
+			{ transform: `translateX(${direction}px)` },
+			{ transform: `translateX(${direction / -2}px)` },
+			{ transform: 'translateX(0)' }
+		], { duration: 300, easing: 'ease-out' });
+	};
+
+	const getNavigationButton = (label) => {
+		const adapter = resolveSiteAdapter();
+		return adapter.getNavigationButton(label);
+	};
+
+	function isViewerActive() {
+		if (!ntkViewer) return false;
+		return sessionStorage.getItem('vim_comic_viewer.was_immersive') === 'true' || !!document.fullscreenElement;
 	}
 
+	function updateSeriesDom(seriesData, targetUrl) {
+		const currentNavs = document.querySelectorAll('.theme-viewer-nav');
+		const newNavs = seriesData.doc.querySelectorAll('.theme-viewer-nav');
+		if (currentNavs.length > 0 && newNavs.length > 0) {
+			for (let i = 0; i < Math.min(currentNavs.length, newNavs.length); i++) {
+				currentNavs[i].innerHTML = newNavs[i].innerHTML;
+			}
+		}
+		const adapter = resolveSiteAdapter();
+		const container = adapter.getActionContainer();
+		if (container) {
+			injectViewerButtonDirect(container);
+		}
+		if (seriesData.doc.title) {
+			document.title = seriesData.doc.title;
+		}
+		history.pushState(null, '', targetUrl);
+	}
+
+	let isNavigatingSeries = false;
+
+	const navigateSeries = async (label) => {
+		if (isNavigatingSeries) return;
+		const button = getNavigationButton(label);
+		if (!button) {
+			playBoundaryBounce(label);
+			return;
+		}
+
+		const adapter = resolveSiteAdapter();
+		const active = isViewerActive();
+
+		if (active && ntkViewer && adapter.fetchSeriesUrls && button.href) {
+			isNavigatingSeries = true;
+			showLoading(button.href);
+			try {
+				const seriesData = await adapter.fetchSeriesUrls(button.href);
+				if (seriesData && seriesData.urls && seriesData.urls.length > 0) {
+					updateSeriesDom(seriesData, button.href);
+					lastPath = location.pathname;
+					lastExtractedPath = location.pathname;
+					lastExtractedUrls = seriesData.urls;
+
+					await ntkViewer.setOptions({
+						source: () => createQueueSource(seriesData.urls, 3),
+						...getSeriesOptions()
+					});
+
+					setTimeout(() => {
+						window.scrollTo({ top: 0, behavior: 'instant' });
+					}, 50);
+
+					isNavigatingSeries = false;
+					return;
+				}
+			} catch (err) {
+				console.warn('In-place series navigation error, falling back:', err);
+			} finally {
+				isNavigatingSeries = false;
+			}
+		}
+
+		showLoading();
+		button.click();
+	};
+
+	const isNavigateDisabled = (label) => !getNavigationButton(label);
+
+	function getSeriesOptions() {
+		return {
+			onPreviousSeries: () => navigateSeries('이전화'),
+			onNextSeries: () => navigateSeries('다음화'),
+			hasPreviousSeries: !isNavigateDisabled('이전화'),
+			hasNextSeries: !isNavigateDisabled('다음화')
+		};
+	}
 
 	let ntkViewer = null;
 	let activeLayoutObserver = null;
@@ -159,15 +293,18 @@ define('main', (require, exports, module) => {
 	function injectViewerButtonDirect(container) {
 		if (container.querySelector('.vw-top-viewer-trigger')) return;
 
+		const adapter = resolveSiteAdapter();
 		const wrap = document.createElement('div');
 		wrap.className = 'vw-viewer-wrap';
+		wrap.style.display = 'inline-block';
+		wrap.style.verticalAlign = 'middle';
 
 		const button = document.createElement('button');
 		button.type = 'button';
-		button.className = 'vw-icon vw-top-viewer-trigger';
 		button.title = '뷰어 모드';
 		button.setAttribute('aria-label', '뷰어 모드');
 		button.innerHTML = '📖';
+		adapter.decorateTriggerButton(button);
 
 		button.addEventListener('click', async (e) => {
 			e.preventDefault();
@@ -187,18 +324,17 @@ define('main', (require, exports, module) => {
 			return;
 		}
 
-		activeLayoutObserver = new MutationObserver(() => {
-			const container = document.querySelector('.vw-top-actions');
+		const tryInject = () => {
+			const adapter = resolveSiteAdapter();
+			const container = adapter.getActionContainer();
 			if (container) {
 				injectViewerButtonDirect(container);
 			}
-		});
-		activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
+		};
 
-		const initialContainer = document.querySelector('.vw-top-actions');
-		if (initialContainer) {
-			injectViewerButtonDirect(initialContainer);
-		}
+		activeLayoutObserver = new MutationObserver(tryInject);
+		activeLayoutObserver.observe(document.body, { childList: true, subtree: true });
+		tryInject();
 	}
 
 	async function hookNtk() {
@@ -289,14 +425,126 @@ define('main', (require, exports, module) => {
 		return viewer;
 	}
 
+	const modernAdapter = {
+		name: 'modern-nextjs',
+		isMatch: () => !!(document.querySelector('.vw-root, .vw-main, .vw-imgs, .c-ADXBy, .vw-top-actions') || document.querySelector('main.container')),
+		extractUrls: () => getNtkImageUrls(),
+		getNavigationButton: (label) => {
+			const button = document.querySelector(`.vw-act[aria-label='${label}']`);
+			return (button && !button.disabled) ? button : null;
+		},
+		getActionContainer: () => document.querySelector('.vw-top-actions'),
+		getBounceTarget: () => document.querySelector('.vw-imgs') || document.querySelector('main.container') || document.querySelector('main') || document.body,
+		isMaintenance: () => !!document.querySelector('.vw-empty'),
+		decorateTriggerButton: (button) => {
+			button.className = 'vw-icon vw-top-viewer-trigger';
+		}
+	};
+
+	const legacyAdapter = {
+		name: 'legacy-theme',
+		isMatch: () => !!(document.querySelector('.theme-viewer-wrap, #theme-viewer-data, .theme-viewer-nav, .theme-viewer-images')),
+		extractUrls: () => {
+			const imageElements = document.querySelectorAll('.theme-viewer-images img, [data-theme-viewer-images] img');
+			if (!imageElements.length) return [];
+			return Array.from(imageElements)
+				.map((el) => el.dataset.src || el.src)
+				.filter(Boolean);
+		},
+		getNavigationButton: (label) => {
+			const navButtons = Array.from(document.querySelectorAll('.theme-viewer-nav a, .theme-viewer-nav button'));
+			const target = navButtons.find((el) => el.innerText.trim() === label);
+			if (!target) return null;
+			const isDisabled = target.disabled || target.classList.contains('disabled') || target.hasAttribute('disabled');
+			if (isDisabled || target.tagName !== 'A') return null;
+			return target;
+		},
+		fetchSeriesUrls: async (targetUrl) => {
+			try {
+				const pageRes = await fetch(targetUrl);
+				if (!pageRes.ok) return null;
+				const html = await pageRes.text();
+				const doc = new DOMParser().parseFromString(html, 'text/html');
+
+				const staticImgs = Array.from(doc.querySelectorAll('.theme-viewer-images img, [data-theme-viewer-images] img'))
+					.map((el) => el.dataset.src || el.src)
+					.filter(Boolean);
+				if (staticImgs.length > 0) {
+					return { urls: staticImgs, doc };
+				}
+
+				const dataEl = doc.getElementById('theme-viewer-data');
+				if (!dataEl) return null;
+				const cfg = JSON.parse(dataEl.textContent || '{}');
+
+				const a = new Uint8Array(24);
+				crypto.getRandomValues(a);
+				const nonce = toB64Url(a);
+
+				const bodyObj = {
+					workId: cfg.sourceWorkId,
+					episodeId: cfg.episodeId,
+					token: cfg.token,
+					nonce: nonce,
+					proof: ''
+				};
+
+				const apiPath = cfg.imageApiPath || (targetUrl.includes('/manhwa/') ? '/api/manhwa-images' : '/api/webtoon-images');
+				const apiRes = await fetch(apiPath, {
+					method: 'POST',
+					headers: {
+						'content-type': 'application/json',
+						'x-images-client': 'viewer-v1'
+					},
+					body: JSON.stringify(bodyObj)
+				});
+
+				const apiData = await apiRes.json();
+				if (apiData && apiData.ok && Array.isArray(apiData.images)) {
+					const urls = apiData.images.map((img) => img.src).filter(Boolean);
+					if (urls.length > 0) {
+						return { urls, doc };
+					}
+				}
+			} catch (err) {
+				console.warn('Legacy in-place series fetch failed:', err);
+			}
+			return null;
+		},
+		getActionContainer: () => {
+			const nav = document.querySelector('.theme-viewer-nav');
+			if (nav) {
+				nav.style.position = 'relative';
+				nav.style.zIndex = '1050';
+			}
+			return nav;
+		},
+		getBounceTarget: () => document.querySelector('.theme-viewer-wrap, .theme-viewer-images') || document.body,
+		isMaintenance: () => false,
+		decorateTriggerButton: (button) => {
+			button.className = 'btn btn-blue btn-sm vw-top-viewer-trigger';
+			button.style.marginRight = '6px';
+			button.style.verticalAlign = 'middle';
+		}
+	};
+
+	const siteAdapters = [legacyAdapter, modernAdapter];
+	function resolveSiteAdapter() {
+		for (const adapter of siteAdapters) {
+			if (adapter.isMatch()) return adapter;
+		}
+		return modernAdapter;
+	}
+
 	async function getNtkComicSource() {
 		for (let i = 0; i < MAX_RETRY_COUNT; i++) {
-			const urls = getNtkImageUrls();
+			const adapter = resolveSiteAdapter();
+			const urls = adapter.extractUrls();
 			if (urls.length) {
-				return urls.map((url) => () => createImage(url));
+				return createQueueSource(urls, 3);
 			}
-			if (document.querySelector(".vw-empty")) {
-				throw new Error("Maintenance page detected.");
+			if (adapter.isMaintenance()) {
+				throw new Error('Maintenance page detected.');
 			}
 			await vim_comic_viewer.utils.timeout(RETRY_INTERVAL_MS);
 		}
@@ -601,6 +849,10 @@ async function updateCachedLibrary(latestCode) {
 }
 
 async function load() {
+	if (typeof GM === "undefined" || !GM?.info?.script?.resources) {
+		require(['main'], () => {}, console.error);
+		return;
+	}
 	const links = GM.info.script.resources.filter(x => x.name.startsWith('link:'));
 	await Promise.all(links.map(async ({ name, url }) => {
 		let script;
