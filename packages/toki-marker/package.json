@@ -1,6 +1,6 @@
 {
   "name": "@tamper-viewer/toki-marker",
-  "version": "261010222600",
+  "version": "261029233700",
   "private": true,
   "description": "Toki Marker userscript modular source",
   "type": "module",

@@ -74,7 +74,10 @@ export const TokiStore = {
               oldItem.nextEp !== newItem.nextEp ||
               oldItem.nextEpLink !== newItem.nextEpLink ||
               oldItem.url !== newItem.url ||
-              oldItem.firstEpLink !== newItem.firstEpLink
+              oldItem.firstEpLink !== newItem.firstEpLink ||
+              Boolean(oldItem.isMissing) !== Boolean(newItem.isMissing) ||
+              (oldItem.paidToFreeTransitionAt || 0) !== (newItem.paidToFreeTransitionAt || 0) ||
+              (oldItem.paidEps?.length || 0) !== (newItem.paidEps?.length || 0)
             ) {
               hasCoreChanges = true;
               break;

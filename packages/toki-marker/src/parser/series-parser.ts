@@ -1,8 +1,29 @@
 import type { Category } from '../config/constants';
 import type { BookmarkCollection, RuntimeBookmark } from '../types/bookmark';
 import { getNormalizedPath, getRelativeUrl } from './url-parser';
-import { formatDateTime, parseExactUpdatedAt, parseSiteDateToTimestamp } from './date-parser';
-import { extractShortEp, fetchAllEpisodeElementsAsync, findFallbackNextEp } from './episode-parser';
+import { parseExactUpdatedAt, parseSiteDateToTimestamp } from './date-parser';
+import {
+  extractEpisodeDateText,
+  extractEpisodeLabel,
+  extractFirstEpLink,
+  fetchAllEpisodeElementsAsync,
+  findFallbackNextEp,
+  hasFirstEpButton,
+  isPaidEpisodeElement
+} from './episode-parser';
+
+const RESERVED_CATEGORY_SLUGS = new Set([
+  'updates',
+  'new',
+  'ing',
+  'completed',
+  'adult',
+  'bl',
+  'rank',
+  'list',
+  'search',
+  'genre'
+]);
 
 export function extractAuthor(htmlString?: string, docTitle?: string): string {
   let rawTitle = docTitle || '';
@@ -26,6 +47,14 @@ export function getCleanTitle(title?: string): string {
     .split(/\s+/)
     .slice(0, 3)
     .join(' ');
+}
+
+export function normalizeTitleForComparison(title?: string): string {
+  if (!title) return '';
+  return title
+    .replace(/\[단독\]|\(완결\)|\[.*?\]|\(.*?\)/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, '')
+    .toLowerCase();
 }
 
 export function parseStatus(doc: Document): string {
@@ -69,87 +98,103 @@ export async function parseSeriesPage(
   m: Partial<RuntimeBookmark>,
   scanType: string = 'force'
 ): Promise<boolean> {
-  const allEps = await fetchAllEpisodeElementsAsync(doc);
-  const epList = allEps.filter((el) => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent?.includes('🔒'));
-  const paidEpsList = allEps.filter((el) => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent?.includes('🔒'));
+  const findEpIndex = (list: Element[]): number => {
+    let idx = -1;
+    if (m.lastReadEpLink) {
+      const targetPath = getNormalizedPath(m.lastReadEpLink);
+      idx = list.findIndex((el) => {
+        const href = el.getAttribute('href');
+        return Boolean(href && getNormalizedPath(href) === targetPath);
+      });
+    }
+    if (idx === -1 && m.lastReadEp) {
+      idx = list.findIndex((el) => extractEpisodeLabel(el, category) === m.lastReadEp);
+    }
+    return idx;
+  };
+
+  const canStopWithoutLastEp = hasFirstEpButton(doc) || Boolean(m.firstEpLink);
+  const allEps = await fetchAllEpisodeElementsAsync(doc, {
+    shouldStopPaging: (elements) => {
+      if (!canStopWithoutLastEp) return false;
+      if (!m.lastReadEpLink && !m.lastReadEp) return true;
+      return findEpIndex(elements) !== -1;
+    }
+  });
+
+  const epList = allEps.filter((el) => !isPaidEpisodeElement(el));
+  const paidEpsList = allEps.filter((el) => isPaidEpisodeElement(el));
   const genreEls = doc.querySelectorAll('.hero-v2-tags .hero-v2-tag, .nd-tags .nd-tag, .nd-genres .nd-genre');
 
   m.status = parseStatus(doc);
   m.lastScannedAt = Date.now();
   if (!m.genres && genreEls.length > 0) {
     m.genres = Array.from(genreEls)
-      .map((el) => (el as HTMLElement).innerText.trim().replace(/\s+/g, ''))
+      .map((el) => (el.textContent || '').trim().replace(/\s+/g, ''))
       .join(' ');
   } else if (!m.genres) {
-    const legacyGenreRow = Array.from(doc.querySelectorAll('.theme-detail-info-row')).find((r) => (r as HTMLElement).innerText.includes('장르'));
+    const legacyGenreRow = Array.from(doc.querySelectorAll('.theme-detail-info-row')).find((r) =>
+      (r.textContent || '').includes('장르')
+    );
     if (legacyGenreRow) {
       const val = legacyGenreRow.querySelector('.theme-detail-info-value');
-      if (val) m.genres = (val as HTMLElement).innerText.trim();
+      if (val) m.genres = (val.textContent || '').trim();
     }
   }
 
   if (!m.author) m.author = extractAuthor(text, doc.title);
 
-  const getEpNode = (el: Element): Element => {
-    if (category === 'novel') return el.querySelector('.ne-title') || el.querySelector('.ne-num') || el;
-    return el.querySelector('.ne-title, .ep-row-v2-title strong, .nd-ep-row strong, .ep-row-v2-link strong, .ne-num, .ep-row-v2-title, .item-subject') || el;
-  };
-
-  const fetchedPaidEps = paidEpsList.map((el) => extractShortEp(getEpNode(el).textContent));
-
-  const firstEpBtn = doc.querySelector('.cta-ghost, .nd-first-ep, .nd-actions .btn--primary, .theme-detail-actions button[onclick*="location.href"]');
-  if (firstEpBtn) {
-    const onclickAttr = firstEpBtn.getAttribute('onclick');
-    const onclickMatch = onclickAttr ? onclickAttr.match(/location\.href\s*=\s*['"]([^'"]+)['"]/) : null;
-    m.firstEpLink = onclickMatch ? onclickMatch[1] : firstEpBtn.getAttribute('href');
-  } else if (allEps.length > 0) {
-    m.firstEpLink = allEps[allEps.length - 1].getAttribute('href');
+  const fetchedPaidEps = paidEpsList.map((el) => extractEpisodeLabel(el, category));
+  const extractedFirstLink = extractFirstEpLink(doc, allEps);
+  if (extractedFirstLink) {
+    m.firstEpLink = extractedFirstLink;
   }
 
   let hasNewEp = false;
 
   if (epList.length > 0) {
-    const epNode = getEpNode(epList[0]);
-    const fetchedLatestEp = epNode ? extractShortEp(epNode.textContent) : '';
-    const latestDateEl = epList[0].querySelector('.ep-row-v2-date, .nd-ep-row-date, .ne-date, .wr-date') || epList[0].closest('.list-item')?.querySelector('.wr-date');
-    const fetchedDate = latestDateEl ? (latestDateEl as HTMLElement).innerText.trim() : '';
+    const fetchedLatestEp = extractEpisodeLabel(epList[0], category);
+    const fetchedDate = extractEpisodeDateText(epList[0]);
 
-    let newParsedDate = parseSiteDateToTimestamp(fetchedDate);
-    const exactTime = parseExactUpdatedAt(newParsedDate);
-    if (exactTime) newParsedDate = exactTime;
+    const baseDateTs = parseSiteDateToTimestamp(fetchedDate);
+    const exactTime = parseExactUpdatedAt(baseDateTs);
 
-    const isNewEp = fetchedLatestEp !== m.latestEp;
-    const isPaidToFree = isNewEp && m.paidEps && m.paidEps.includes(fetchedLatestEp);
+    const isNewEp = Boolean(fetchedLatestEp) && fetchedLatestEp !== m.latestEp;
+    const isPaidToFree = isNewEp && Boolean(m.paidEps && m.paidEps.includes(fetchedLatestEp));
 
     if (isPaidToFree) m.paidToFreeTransitionAt = Date.now();
     m.paidEps = fetchedPaidEps;
 
-    if (scanType === 'force' || isNewEp || !m.exactUpdatedAt) {
+    if (isNewEp) {
+      const now = Date.now();
       m.latestEp = fetchedLatestEp;
-      m.exactUpdatedAt = exactTime !== null ? exactTime : 0;
-      m.parsedUpdatedAt = newParsedDate;
-
-      if (isNewEp) hasNewEp = true;
+      m.latestUpdatedAt = now;
+      m.exactUpdatedAt = exactTime !== null ? exactTime : now;
+      m.parsedUpdatedAt = exactTime || baseDateTs || now;
+      hasNewEp = true;
+    } else if (scanType === 'force' || !m.exactUpdatedAt) {
+      m.latestEp = fetchedLatestEp;
+      if (!m.exactUpdatedAt && baseDateTs) {
+        m.exactUpdatedAt = exactTime !== null ? exactTime : baseDateTs;
+        m.parsedUpdatedAt = exactTime || baseDateTs;
+      } else if (scanType === 'force' && baseDateTs) {
+        const KST_OFFSET = 9 * 3600000;
+        const DAY_MS = 86400000;
+        const oldDay = Math.floor(((m.exactUpdatedAt || 0) + KST_OFFSET) / DAY_MS);
+        const newDay = Math.floor((baseDateTs + KST_OFFSET) / DAY_MS);
+        if (oldDay !== newDay) {
+          m.exactUpdatedAt = exactTime !== null ? exactTime : baseDateTs;
+          m.parsedUpdatedAt = exactTime || baseDateTs;
+        }
+      } else if (!m.parsedUpdatedAt && baseDateTs) {
+        m.parsedUpdatedAt = baseDateTs;
+      }
     }
 
     if (m.lastReadEpLink || m.lastReadEp) {
-      const findEpIndex = (list: Element[]): number => {
-        let idx = -1;
-        if (m.lastReadEpLink) {
-          idx = list.findIndex((el) => {
-            const href = el.getAttribute('href');
-            return href && getNormalizedPath(href) === getNormalizedPath(m.lastReadEpLink);
-          });
-        }
-        if (idx === -1 && m.lastReadEp) {
-          idx = list.findIndex((el) => extractShortEp(getEpNode(el).textContent) === m.lastReadEp);
-        }
-        return idx;
-      };
-
       const allEpsIdx = findEpIndex(allEps);
       if (allEpsIdx !== -1) {
-        m.lastReadEp = extractShortEp(getEpNode(allEps[allEpsIdx]).textContent);
+        m.lastReadEp = extractEpisodeLabel(allEps[allEpsIdx], category);
         m.lastReadEpLink = allEps[allEpsIdx].getAttribute('href');
       }
 
@@ -157,14 +202,19 @@ export async function parseSeriesPage(
 
       if (freeLastIdx > 0) {
         const nextEl = epList[freeLastIdx - 1];
-        m.nextEp = extractShortEp(getEpNode(nextEl).textContent);
+        m.nextEp = extractEpisodeLabel(nextEl, category);
         const href = nextEl.getAttribute('href');
-        m.nextEpLink = nextEl.classList.contains('is-disabled') || nextEl.getAttribute('aria-disabled') === 'true' ? '#disabled' : href;
+        m.nextEpLink =
+          nextEl.classList.contains('is-disabled') || nextEl.getAttribute('aria-disabled') === 'true'
+            ? '#disabled'
+            : href;
       } else if (freeLastIdx === 0) {
         m.nextEp = null;
         m.nextEpLink = null;
       } else if (freeLastIdx === -1 && m.lastReadEp) {
-        const fallback = findFallbackNextEp(allEps, epList, m.lastReadEp, (el) => extractShortEp(getEpNode(el).textContent));
+        const fallback = findFallbackNextEp(allEps, epList, m.lastReadEp, (el) =>
+          extractEpisodeLabel(el, category)
+        );
         m.nextEp = fallback.nextEp;
         m.nextEpLink = fallback.nextEpLink;
       }
@@ -208,20 +258,27 @@ export async function searchSeries(
   const res = await fetch(searchUrl);
   const text = await res.text();
   const doc = new DOMParser().parseFromString(text, 'text/html');
-  const cards = doc.querySelectorAll('a[href*="/' + category + '/"]');
+  const cards = doc.querySelectorAll(
+    `.search-results-grid a[href*="/${category}/"], main a[href*="/${category}/"], .list-wrap a[href*="/${category}/"], .serial-list a[href*="/${category}/"]`
+  );
 
   const found: any[] = [];
   const uniqueUrls = new Set<string>();
   cards.forEach((a) => {
     const url = a.getAttribute('href');
     if (!url || uniqueUrls.has(url)) return;
-    const segments = url.split('/').filter(Boolean);
-    if (segments.length > 2) return;
-    const titleEl = a.querySelector('.title, .post-title, strong, h3, .search-title, .subject') || a;
-    const titleText = titleEl.textContent?.trim();
+    const cleanPath = url.split('?')[0].split('#')[0];
+    const segments = cleanPath.split('/').filter(Boolean);
+    if (segments.length !== 2 || segments[0] !== category) return;
+    if (RESERVED_CATEGORY_SLUGS.has(segments[1].toLowerCase())) return;
+
+    const titleEl = a.querySelector('.title, .post-title, strong, h3, .search-title, .subject');
+    if (!titleEl && !a.classList.contains('card')) return;
+    const titleText = (titleEl || a).textContent?.trim();
     if (!titleText) return;
 
-    const imgNode = a.querySelector('img.search-thumb-img') || a.querySelector('img:not(.platform-icon)') || a.querySelector('img');
+    const imgNode =
+      a.querySelector('img.search-thumb-img') || a.querySelector('img:not(.platform-icon)') || a.querySelector('img');
     const thumb = imgNode ? imgNode.getAttribute('src') || imgNode.getAttribute('data-src') || '' : '';
 
     const kindBadge = a.querySelector('.kind-badge');
@@ -233,8 +290,8 @@ export async function searchSeries(
     const epEl = a.querySelector('.ep');
     const ep = epEl ? epEl.textContent?.trim() : '';
 
-    uniqueUrls.add(url);
-    found.push({ url, title: titleText, thumb, kind, genre, ep });
+    uniqueUrls.add(cleanPath);
+    found.push({ url: cleanPath, title: titleText, thumb, kind, genre, ep });
   });
 
   if (fetchDetails) {

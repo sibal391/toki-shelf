@@ -2,7 +2,7 @@
 // @name            토끼 마커
 // @name:ko         토끼 마커
 // @name:en         Toki Marker
-// @version         261010222600
+// @version         261029233700
 // @author          gemini
 // @description     비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko  비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
@@ -95,7 +95,12 @@
 				for (const workId in catData) {
 					const runtimeObj = catData[workId];
 					if (!runtimeObj) continue;
-					const extractId = (link) => link ? link.split("/").pop() : void 0;
+					const extractId = (link) => {
+						if (!link) return void 0;
+						if (link === "#disabled") return "#disabled";
+						const segments = link.split("?")[0].split("#")[0].split("/").filter(Boolean);
+						return segments.length >= 3 ? segments[segments.length - 1] : void 0;
+					};
 					const storedObj = {
 						title: runtimeObj.title,
 						author: runtimeObj.author || void 0,
@@ -262,7 +267,7 @@
 		if (dateStr.includes("시간 전")) return now - parseInt(dateStr, 10) * 3600 * 1e3;
 		if (dateStr.includes("일 전")) return now - parseInt(dateStr, 10) * 86400 * 1e3;
 		if (dateStr.includes("어제")) return now - 864e5;
-		const parts = dateStr.split(/[\.\-]/);
+		const parts = dateStr.split(/[\.\-]/).map((part) => part.trim()).filter(Boolean);
 		if (parts.length >= 2) {
 			let year, month, day;
 			if (parts.length === 3) {
@@ -298,10 +303,20 @@
 		}
 	}
 	var episode_parser_exports = __exportAll({
+		extractEpisodeDateText: () => extractEpisodeDateText,
+		extractEpisodeLabel: () => extractEpisodeLabel,
+		extractFirstEpLink: () => extractFirstEpLink,
 		extractShortEp: () => extractShortEp,
 		fetchAllEpisodeElementsAsync: () => fetchAllEpisodeElementsAsync,
-		findFallbackNextEp: () => findFallbackNextEp
+		findFallbackNextEp: () => findFallbackNextEp,
+		getEpisodeTitleElement: () => getEpisodeTitleElement,
+		hasFirstEpButton: () => hasFirstEpButton,
+		isPaidEpisodeElement: () => isPaidEpisodeElement
 	});
+	var EPISODE_LINK_SELECTOR = ".ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a, .serial-list .list-item a.item-subject, .list-wrap .list-item a.item-subject";
+	var PAGER_LINK_SELECTOR = ".pager-window--desktop a.pager-num, .serial-page a, .list-page a, ul.pagination a, .pagination a";
+	var EPISODE_DATE_SELECTOR = ".ep-row-v2-date, .nd-ep-row-date, .ne-date, .wr-date";
+	var FIRST_EP_BUTTON_SELECTOR = ".cta-ghost, .nd-first-ep, .nd-actions .btn--primary, .theme-detail-actions button[onclick*=\"location.href\"]";
 	function extractShortEp(text) {
 		if (!text) return "";
 		const prefixMatch = text.match(/(외전|특별편|단편|번외|시즌\s*\d+)(?:\s*(?:제\s*)?(\d+(?:[\.\-~]\d+)?)\s*(화|권)?)?/);
@@ -320,6 +335,35 @@
 		const fallbackText = text.split("-")[0].split("|")[0].trim();
 		return fallbackText.length > 20 ? fallbackText.substring(0, 20) + "..." : fallbackText;
 	}
+	function isPaidEpisodeElement(el) {
+		const row = el.closest("li, .novel-ep-row, .list-item");
+		return Boolean(el.querySelector(".ep-price-badge, .ne-price-badge") || row?.querySelector(".ep-price-badge, .ne-price-badge")) || Boolean(el.textContent?.includes("🔒"));
+	}
+	function getEpisodeTitleElement(el, category) {
+		if (category === "novel") return el.querySelector(".ne-title") || el.querySelector(".ne-num") || el;
+		return el.querySelector(".ne-title, .ep-row-v2-title strong, .nd-ep-row strong, .ep-row-v2-link strong, .ne-num, .ep-row-v2-title, .item-subject") || el;
+	}
+	function extractEpisodeLabel(el, category) {
+		return extractShortEp(getEpisodeTitleElement(el, category).textContent);
+	}
+	function extractEpisodeDateText(el) {
+		const dateEl = el.querySelector(EPISODE_DATE_SELECTOR) || el.closest("li, .novel-ep-row, .list-item")?.querySelector(EPISODE_DATE_SELECTOR);
+		return dateEl ? (dateEl.textContent || "").trim() : "";
+	}
+	function hasFirstEpButton(doc) {
+		return Boolean(doc.querySelector(FIRST_EP_BUTTON_SELECTOR));
+	}
+	function extractFirstEpLink(doc, allEps) {
+		const firstEpBtn = doc.querySelector(FIRST_EP_BUTTON_SELECTOR);
+		if (firstEpBtn) {
+			const onclickAttr = firstEpBtn.getAttribute("onclick");
+			const onclickMatch = onclickAttr ? onclickAttr.match(/location\.href\s*=\s*['"]([^'"]+)['"]/) : null;
+			const btnHref = onclickMatch ? onclickMatch[1] : firstEpBtn.getAttribute("href");
+			if (btnHref) return btnHref;
+		}
+		if (allEps.length > 0) return allEps[allEps.length - 1].getAttribute("href");
+		return null;
+	}
 	function findFallbackNextEp(allEps, epList, targetEpText, getNodeText) {
 		const epIdx = allEps.findIndex((el) => getNodeText(el) === targetEpText);
 		const epSet = new Set(epList);
@@ -334,46 +378,85 @@
 			nextEpLink
 		};
 	}
-	async function fetchAllEpisodeElementsAsync(doc) {
-		const selector = ".ep-list-v2 .ep-row-v2-link, .nd-ep-list .nd-ep-row-link, .ep-row-v2-link, .novel-eps li a, .serial-list .list-item a.item-subject, .list-wrap .list-item a.item-subject";
-		let allElements = Array.from(doc.querySelectorAll(selector));
-		const pagerLinks = Array.from(doc.querySelectorAll(".pager-window--desktop a.pager-num, .serial-page a, .list-page a, ul.pagination a, .pagination a")).map((a) => a.href).filter((href) => href !== window.location.href && !href.endsWith("#disabled") && !href.endsWith("#"));
-		const uniquePagerLinks = [...new Set(pagerLinks)];
-		for (const url of uniquePagerLinks) try {
-			const response = await fetch(url);
-			if (!response.ok) continue;
-			const htmlText = await response.text();
-			const pageDoc = new DOMParser().parseFromString(htmlText, "text/html");
-			const elements = Array.from(pageDoc.querySelectorAll(selector));
-			allElements = allElements.concat(elements);
-			await new Promise((resolve) => setTimeout(resolve, 300));
-		} catch (e) {
-			console.error("Failed to fetch pagination:", e);
+	function getEpisodeSequenceNumber(el) {
+		const row = el.closest("[data-episode-number], [data-ep]");
+		if (row) {
+			const rawSeq = row.getAttribute("data-episode-number") || row.getAttribute("data-ep");
+			if (rawSeq) {
+				const parsed = parseFloat(rawSeq);
+				if (!Number.isNaN(parsed)) return parsed;
+			}
 		}
+		const legacyNoEl = el.closest(".list-item")?.querySelector(".wr-num") || el.querySelector(".wr-num");
+		if (legacyNoEl) {
+			const parsed = parseInt(legacyNoEl.textContent?.trim() || "", 10);
+			if (!Number.isNaN(parsed)) return parsed;
+		}
+		return null;
+	}
+	function deduplicateAndSortEpisodes(elements) {
 		const seenHref = new Set();
-		return allElements.filter((el) => {
+		return elements.filter((el) => {
 			const href = el.getAttribute("href");
 			if (!href || seenHref.has(href)) return false;
 			seenHref.add(href);
 			return true;
 		}).sort((a, b) => {
-			const getNo = (el) => {
-				const noEl = el.querySelector(".ep-row-v2-no, .ne-num, .nd-ep-num, .wr-num") || el.closest(".list-item")?.querySelector(".wr-num");
-				if (noEl) return parseInt(noEl.textContent?.trim() || "0", 10) || 0;
-				const match = (el.querySelector(".ep-row-v2-title strong, .ne-title, .nd-ep-row strong, .item-subject")?.textContent || el.textContent || "").match(/(\d+)/);
-				return match ? parseInt(match[0], 10) : 0;
-			};
-			return getNo(b) - getNo(a);
+			const seqA = getEpisodeSequenceNumber(a);
+			const seqB = getEpisodeSequenceNumber(b);
+			if (seqA !== null && seqB !== null && seqA !== seqB) return seqB - seqA;
+			return 0;
 		});
+	}
+	function extractPagerUrls(doc) {
+		const rawLinks = Array.from(doc.querySelectorAll(PAGER_LINK_SELECTOR)).filter((a) => !a.classList.contains("is-active") && a.getAttribute("aria-current") !== "page").map((a) => a.getAttribute("href") || "").filter((href) => Boolean(href) && !href.endsWith("#disabled") && !href.endsWith("#") && !/[?&]epage=1(?:&|$)/.test(href)).map((href) => {
+			try {
+				return new URL(href, location.origin).href;
+			} catch {
+				return "";
+			}
+		}).filter((href) => Boolean(href) && href !== window.location.href);
+		return [...new Set(rawLinks)];
+	}
+	async function fetchAllEpisodeElementsAsync(doc, options) {
+		let accumulatedElements = deduplicateAndSortEpisodes(Array.from(doc.querySelectorAll(EPISODE_LINK_SELECTOR)));
+		if (options?.shouldStopPaging?.(accumulatedElements)) return accumulatedElements;
+		const pagerUrls = extractPagerUrls(doc);
+		for (const url of pagerUrls) try {
+			const response = await fetch(url);
+			if (!response.ok) continue;
+			const htmlText = await response.text();
+			const pageDoc = new DOMParser().parseFromString(htmlText, "text/html");
+			const pageElements = Array.from(pageDoc.querySelectorAll(EPISODE_LINK_SELECTOR));
+			accumulatedElements = deduplicateAndSortEpisodes(accumulatedElements.concat(pageElements));
+			if (options?.shouldStopPaging?.(accumulatedElements)) break;
+			await new Promise((resolve) => setTimeout(resolve, 300));
+		} catch (e) {
+			console.error("Failed to fetch pagination:", e);
+		}
+		return accumulatedElements;
 	}
 	var series_parser_exports = __exportAll({
 		ensureStructure: () => ensureStructure,
 		extractAuthor: () => extractAuthor,
 		getCleanTitle: () => getCleanTitle,
+		normalizeTitleForComparison: () => normalizeTitleForComparison,
 		parseSeriesPage: () => parseSeriesPage,
 		parseStatus: () => parseStatus,
 		searchSeries: () => searchSeries
 	});
+	var RESERVED_CATEGORY_SLUGS = new Set([
+		"updates",
+		"new",
+		"ing",
+		"completed",
+		"adult",
+		"bl",
+		"rank",
+		"list",
+		"search",
+		"genre"
+	]);
 	function extractAuthor(htmlString, docTitle) {
 		let rawTitle = docTitle || "";
 		if (htmlString) {
@@ -390,6 +473,10 @@
 	function getCleanTitle(title) {
 		if (!title) return "";
 		return title.replace(/\[단독\]|\(완결\)|\[.*?\]|\(.*?\)/g, "").trim().split(/\s+/).slice(0, 3).join(" ");
+	}
+	function normalizeTitleForComparison(title) {
+		if (!title) return "";
+		return title.replace(/\[단독\]|\(완결\)|\[.*?\]|\(.*?\)/g, "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
 	}
 	function parseStatus(doc) {
 		const statusEl = doc.querySelector(".hero-v2-badges .pill-status");
@@ -428,75 +515,87 @@
 		return result;
 	}
 	async function parseSeriesPage(doc, text, category, m, scanType = "force") {
-		const allEps = await fetchAllEpisodeElementsAsync(doc);
-		const epList = allEps.filter((el) => !el.querySelector(".ep-price-badge, .ne-price-badge") && !el.textContent?.includes("🔒"));
-		const paidEpsList = allEps.filter((el) => el.querySelector(".ep-price-badge, .ne-price-badge") || el.textContent?.includes("🔒"));
+		const findEpIndex = (list) => {
+			let idx = -1;
+			if (m.lastReadEpLink) {
+				const targetPath = getNormalizedPath(m.lastReadEpLink);
+				idx = list.findIndex((el) => {
+					const href = el.getAttribute("href");
+					return Boolean(href && getNormalizedPath(href) === targetPath);
+				});
+			}
+			if (idx === -1 && m.lastReadEp) idx = list.findIndex((el) => extractEpisodeLabel(el, category) === m.lastReadEp);
+			return idx;
+		};
+		const canStopWithoutLastEp = hasFirstEpButton(doc) || Boolean(m.firstEpLink);
+		const allEps = await fetchAllEpisodeElementsAsync(doc, { shouldStopPaging: (elements) => {
+			if (!canStopWithoutLastEp) return false;
+			if (!m.lastReadEpLink && !m.lastReadEp) return true;
+			return findEpIndex(elements) !== -1;
+		} });
+		const epList = allEps.filter((el) => !isPaidEpisodeElement(el));
+		const paidEpsList = allEps.filter((el) => isPaidEpisodeElement(el));
 		const genreEls = doc.querySelectorAll(".hero-v2-tags .hero-v2-tag, .nd-tags .nd-tag, .nd-genres .nd-genre");
 		m.status = parseStatus(doc);
 		m.lastScannedAt = Date.now();
-		if (!m.genres && genreEls.length > 0) m.genres = Array.from(genreEls).map((el) => el.innerText.trim().replace(/\s+/g, "")).join(" ");
+		if (!m.genres && genreEls.length > 0) m.genres = Array.from(genreEls).map((el) => (el.textContent || "").trim().replace(/\s+/g, "")).join(" ");
 		else if (!m.genres) {
-			const legacyGenreRow = Array.from(doc.querySelectorAll(".theme-detail-info-row")).find((r) => r.innerText.includes("장르"));
+			const legacyGenreRow = Array.from(doc.querySelectorAll(".theme-detail-info-row")).find((r) => (r.textContent || "").includes("장르"));
 			if (legacyGenreRow) {
 				const val = legacyGenreRow.querySelector(".theme-detail-info-value");
-				if (val) m.genres = val.innerText.trim();
+				if (val) m.genres = (val.textContent || "").trim();
 			}
 		}
 		if (!m.author) m.author = extractAuthor(text, doc.title);
-		const getEpNode = (el) => {
-			if (category === "novel") return el.querySelector(".ne-title") || el.querySelector(".ne-num") || el;
-			return el.querySelector(".ne-title, .ep-row-v2-title strong, .nd-ep-row strong, .ep-row-v2-link strong, .ne-num, .ep-row-v2-title, .item-subject") || el;
-		};
-		const fetchedPaidEps = paidEpsList.map((el) => extractShortEp(getEpNode(el).textContent));
-		const firstEpBtn = doc.querySelector(".cta-ghost, .nd-first-ep, .nd-actions .btn--primary, .theme-detail-actions button[onclick*=\"location.href\"]");
-		if (firstEpBtn) {
-			const onclickAttr = firstEpBtn.getAttribute("onclick");
-			const onclickMatch = onclickAttr ? onclickAttr.match(/location\.href\s*=\s*['"]([^'"]+)['"]/) : null;
-			m.firstEpLink = onclickMatch ? onclickMatch[1] : firstEpBtn.getAttribute("href");
-		} else if (allEps.length > 0) m.firstEpLink = allEps[allEps.length - 1].getAttribute("href");
+		const fetchedPaidEps = paidEpsList.map((el) => extractEpisodeLabel(el, category));
+		const extractedFirstLink = extractFirstEpLink(doc, allEps);
+		if (extractedFirstLink) m.firstEpLink = extractedFirstLink;
 		let hasNewEp = false;
 		if (epList.length > 0) {
-			const epNode = getEpNode(epList[0]);
-			const fetchedLatestEp = epNode ? extractShortEp(epNode.textContent) : "";
-			const latestDateEl = epList[0].querySelector(".ep-row-v2-date, .nd-ep-row-date, .ne-date, .wr-date") || epList[0].closest(".list-item")?.querySelector(".wr-date");
-			let newParsedDate = parseSiteDateToTimestamp(latestDateEl ? latestDateEl.innerText.trim() : "");
-			const exactTime = parseExactUpdatedAt(newParsedDate);
-			if (exactTime) newParsedDate = exactTime;
-			const isNewEp = fetchedLatestEp !== m.latestEp;
-			if (isNewEp && m.paidEps && m.paidEps.includes(fetchedLatestEp)) m.paidToFreeTransitionAt = Date.now();
+			const fetchedLatestEp = extractEpisodeLabel(epList[0], category);
+			const baseDateTs = parseSiteDateToTimestamp(extractEpisodeDateText(epList[0]));
+			const exactTime = parseExactUpdatedAt(baseDateTs);
+			const isNewEp = Boolean(fetchedLatestEp) && fetchedLatestEp !== m.latestEp;
+			if (isNewEp && Boolean(m.paidEps && m.paidEps.includes(fetchedLatestEp))) m.paidToFreeTransitionAt = Date.now();
 			m.paidEps = fetchedPaidEps;
-			if (scanType === "force" || isNewEp || !m.exactUpdatedAt) {
+			if (isNewEp) {
+				const now = Date.now();
 				m.latestEp = fetchedLatestEp;
-				m.exactUpdatedAt = exactTime !== null ? exactTime : 0;
-				m.parsedUpdatedAt = newParsedDate;
-				if (isNewEp) hasNewEp = true;
+				m.latestUpdatedAt = now;
+				m.exactUpdatedAt = exactTime !== null ? exactTime : now;
+				m.parsedUpdatedAt = exactTime || baseDateTs || now;
+				hasNewEp = true;
+			} else if (scanType === "force" || !m.exactUpdatedAt) {
+				m.latestEp = fetchedLatestEp;
+				if (!m.exactUpdatedAt && baseDateTs) {
+					m.exactUpdatedAt = exactTime !== null ? exactTime : baseDateTs;
+					m.parsedUpdatedAt = exactTime || baseDateTs;
+				} else if (scanType === "force" && baseDateTs) {
+					const KST_OFFSET = 324e5;
+					const DAY_MS = 864e5;
+					if (Math.floor(((m.exactUpdatedAt || 0) + KST_OFFSET) / DAY_MS) !== Math.floor((baseDateTs + KST_OFFSET) / DAY_MS)) {
+						m.exactUpdatedAt = exactTime !== null ? exactTime : baseDateTs;
+						m.parsedUpdatedAt = exactTime || baseDateTs;
+					}
+				} else if (!m.parsedUpdatedAt && baseDateTs) m.parsedUpdatedAt = baseDateTs;
 			}
 			if (m.lastReadEpLink || m.lastReadEp) {
-				const findEpIndex = (list) => {
-					let idx = -1;
-					if (m.lastReadEpLink) idx = list.findIndex((el) => {
-						const href = el.getAttribute("href");
-						return href && getNormalizedPath(href) === getNormalizedPath(m.lastReadEpLink);
-					});
-					if (idx === -1 && m.lastReadEp) idx = list.findIndex((el) => extractShortEp(getEpNode(el).textContent) === m.lastReadEp);
-					return idx;
-				};
 				const allEpsIdx = findEpIndex(allEps);
 				if (allEpsIdx !== -1) {
-					m.lastReadEp = extractShortEp(getEpNode(allEps[allEpsIdx]).textContent);
+					m.lastReadEp = extractEpisodeLabel(allEps[allEpsIdx], category);
 					m.lastReadEpLink = allEps[allEpsIdx].getAttribute("href");
 				}
 				const freeLastIdx = findEpIndex(epList);
 				if (freeLastIdx > 0) {
 					const nextEl = epList[freeLastIdx - 1];
-					m.nextEp = extractShortEp(getEpNode(nextEl).textContent);
+					m.nextEp = extractEpisodeLabel(nextEl, category);
 					const href = nextEl.getAttribute("href");
 					m.nextEpLink = nextEl.classList.contains("is-disabled") || nextEl.getAttribute("aria-disabled") === "true" ? "#disabled" : href;
 				} else if (freeLastIdx === 0) {
 					m.nextEp = null;
 					m.nextEpLink = null;
 				} else if (freeLastIdx === -1 && m.lastReadEp) {
-					const fallback = findFallbackNextEp(allEps, epList, m.lastReadEp, (el) => extractShortEp(getEpNode(el).textContent));
+					const fallback = findFallbackNextEp(allEps, epList, m.lastReadEp, (el) => extractEpisodeLabel(el, category));
 					m.nextEp = fallback.nextEp;
 					m.nextEpLink = fallback.nextEpLink;
 				}
@@ -525,14 +624,19 @@
 	async function searchSeries(query, category, matchType = "", fetchDetails = true) {
 		const searchUrl = `/search?q=${encodeURIComponent(query)}&kind=${category}${matchType ? "&match=" + matchType : ""}`;
 		const text = await (await fetch(searchUrl)).text();
-		const cards = new DOMParser().parseFromString(text, "text/html").querySelectorAll("a[href*=\"/" + category + "/\"]");
+		const cards = new DOMParser().parseFromString(text, "text/html").querySelectorAll(`.search-results-grid a[href*="/${category}/"], main a[href*="/${category}/"], .list-wrap a[href*="/${category}/"], .serial-list a[href*="/${category}/"]`);
 		const found = [];
 		const uniqueUrls = new Set();
 		cards.forEach((a) => {
 			const url = a.getAttribute("href");
 			if (!url || uniqueUrls.has(url)) return;
-			if (url.split("/").filter(Boolean).length > 2) return;
-			const titleText = (a.querySelector(".title, .post-title, strong, h3, .search-title, .subject") || a).textContent?.trim();
+			const cleanPath = url.split("?")[0].split("#")[0];
+			const segments = cleanPath.split("/").filter(Boolean);
+			if (segments.length !== 2 || segments[0] !== category) return;
+			if (RESERVED_CATEGORY_SLUGS.has(segments[1].toLowerCase())) return;
+			const titleEl = a.querySelector(".title, .post-title, strong, h3, .search-title, .subject");
+			if (!titleEl && !a.classList.contains("card")) return;
+			const titleText = (titleEl || a).textContent?.trim();
 			if (!titleText) return;
 			const imgNode = a.querySelector("img.search-thumb-img") || a.querySelector("img:not(.platform-icon)") || a.querySelector("img");
 			const thumb = imgNode ? imgNode.getAttribute("src") || imgNode.getAttribute("data-src") || "" : "";
@@ -542,9 +646,9 @@
 			const genre = genreEl ? genreEl.textContent?.trim() : "";
 			const epEl = a.querySelector(".ep");
 			const ep = epEl ? epEl.textContent?.trim() : "";
-			uniqueUrls.add(url);
+			uniqueUrls.add(cleanPath);
 			found.push({
-				url,
+				url: cleanPath,
 				title: titleText,
 				thumb,
 				kind,
@@ -653,7 +757,7 @@
 						}
 						const oldItem = oldCat[id];
 						const newItem = newCat[id];
-						if (oldItem.title !== newItem.title || oldItem.author !== newItem.author || oldItem.status !== newItem.status || oldItem.lastReadEp !== newItem.lastReadEp || oldItem.lastReadEpLink !== newItem.lastReadEpLink || oldItem.latestEp !== newItem.latestEp || oldItem.nextEp !== newItem.nextEp || oldItem.nextEpLink !== newItem.nextEpLink || oldItem.url !== newItem.url || oldItem.firstEpLink !== newItem.firstEpLink) {
+						if (oldItem.title !== newItem.title || oldItem.author !== newItem.author || oldItem.status !== newItem.status || oldItem.lastReadEp !== newItem.lastReadEp || oldItem.lastReadEpLink !== newItem.lastReadEpLink || oldItem.latestEp !== newItem.latestEp || oldItem.nextEp !== newItem.nextEp || oldItem.nextEpLink !== newItem.nextEpLink || oldItem.url !== newItem.url || oldItem.firstEpLink !== newItem.firstEpLink || Boolean(oldItem.isMissing) !== Boolean(newItem.isMissing) || (oldItem.paidToFreeTransitionAt || 0) !== (newItem.paidToFreeTransitionAt || 0) || (oldItem.paidEps?.length || 0) !== (newItem.paidEps?.length || 0)) {
 							hasCoreChanges = true;
 							break;
 						}
@@ -1194,6 +1298,19 @@
 		listeners.forEach((fn) => fn(msg));
 		if (broadcast && syncChannel) syncChannel.postMessage(msg);
 	}
+	function findUnambiguousRecoveryMatch(results, targetTitle) {
+		if (results.length === 0) return null;
+		if (results.length === 1) return results[0];
+		const trimmedTarget = targetTitle.trim();
+		const exactMatches = results.filter((r) => r.title?.trim() === trimmedTarget);
+		if (exactMatches.length === 1) return exactMatches[0];
+		const normalizedTarget = normalizeTitleForComparison(targetTitle);
+		if (normalizedTarget) {
+			const normalizedMatches = results.filter((r) => normalizeTitleForComparison(r.title) === normalizedTarget);
+			if (normalizedMatches.length === 1) return normalizedMatches[0];
+		}
+		return null;
+	}
 	var TokiScanner = {
 		syncChannel,
 		runBackgroundScan: async function(scanType = "auto") {
@@ -1281,6 +1398,12 @@
 				TokiStorage.setItem("toki_scan_total", String(totalKeys));
 				originalTotal = totalKeys;
 			}
+			let completedCount = Math.max(0, originalTotal - totalKeys);
+			dispatchSync({
+				type: "PROGRESS",
+				current: completedCount,
+				total: originalTotal
+			});
 			const processItem = async () => {
 				let q = [];
 				try {
@@ -1292,12 +1415,15 @@
 				const item = q.shift();
 				TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(q));
 				const m = TokiStore.getBookmarks()[item.category]?.[item.id];
-				if (!m) return;
-				dispatchSync({
-					type: "PROGRESS",
-					current: originalTotal - q.length,
-					total: originalTotal
-				});
+				if (!m) {
+					completedCount++;
+					dispatchSync({
+						type: "PROGRESS",
+						current: Math.min(completedCount, originalTotal),
+						total: originalTotal
+					});
+					return;
+				}
 				let autoMigrated = false;
 				try {
 					const res = await fetch(m.url, { cache: "no-store" });
@@ -1307,20 +1433,19 @@
 					const is404 = res.status === 404 || doc.title.includes("404:") || text.includes("작품을 찾을 수 없습니다") || !doc.querySelector(".hero-v2-title, .nd-title, .novel-title") && doc.title.includes("찾을 수 없");
 					if (text.includes("cf-browser-verification") || text.includes("Ray ID:") || doc.title.includes("Just a moment") || res.status === 403) throw new Error("Captcha or forbidden detected");
 					if (is404) {
-						const exactQuery = getCleanTitle(m.title).replace(/\s+/g, "_");
+						const cleanTitle = getCleanTitle(m.title);
 						try {
-							const results = await searchSeries(exactQuery, item.category, "exact", false);
-							if (results.length === 1) {
-								const r = results[0];
-								const newText = await (await fetch(r.url)).text();
+							const matched = findUnambiguousRecoveryMatch(await searchSeries(cleanTitle, item.category, "", false), m.title);
+							if (matched) {
+								const newText = await (await fetch(matched.url)).text();
 								const newDoc = new DOMParser().parseFromString(newText, "text/html");
-								const urlSegments = r.url.split("/").filter(Boolean);
+								const urlSegments = matched.url.split("/").filter(Boolean);
 								const newId = urlSegments[urlSegments.length - 1].split("?")[0];
 								const oldId = item.id;
 								const newM = {
 									...m,
 									id: newId,
-									url: r.url,
+									url: matched.url,
 									isMissing: false
 								};
 								const oldLatestEp = newM.latestEp;
@@ -1350,7 +1475,6 @@
 				} catch {
 					console.error("Scan failed for title:", m.title);
 				}
-				await new Promise((resolve) => setTimeout(resolve, 300));
 				if (!autoMigrated) {
 					const currentLatestMarks = TokiStore.getBookmarks();
 					if (currentLatestMarks[item.category]?.[item.id]) {
@@ -1367,6 +1491,13 @@
 						TokiStore.saveBookmarks(currentLatestMarks);
 					}
 				}
+				completedCount++;
+				dispatchSync({
+					type: "PROGRESS",
+					current: Math.min(completedCount, originalTotal),
+					total: originalTotal
+				});
+				await new Promise((resolve) => setTimeout(resolve, 300));
 			};
 			const enqueue = async () => {
 				while (true) {
@@ -1416,7 +1547,7 @@
 			if (match) {
 				const category = match[1];
 				const workId = match[2];
-				const fallbackTitle = document.title.split("|")[0].trim();
+				const fallbackTitle = (category === "novel" ? document.querySelector(".ne-h1")?.innerText.trim() : "") || document.title.split("|")[0].trim();
 				const shortEp = extractShortEp(fallbackTitle);
 				const processMarks = () => {
 					const marks = TokiStore.getBookmarks();
@@ -1433,44 +1564,40 @@
 				});
 				else processMarks();
 				fetch(`/${category}/${workId}`).then((res) => res.text()).then(async (text) => {
-					const allEps = await fetchAllEpisodeElementsAsync(new DOMParser().parseFromString(text, "text/html"));
-					const isPaid = (el) => el.querySelector(".ep-price-badge, .ne-price-badge") || el.textContent?.includes("🔒");
-					const epList = allEps.filter((el) => !isPaid(el));
-					const paidEpsList = allEps.filter(isPaid);
+					const doc = new DOMParser().parseFromString(text, "text/html");
 					const currentPath = location.pathname;
+					const normalizedCurrentPath = getNormalizedPath(currentPath);
+					const hasCurrentEp = (elements) => elements.some((el) => {
+						const href = el.getAttribute("href");
+						if (href && getNormalizedPath(href) === normalizedCurrentPath) return true;
+						return extractEpisodeLabel(el, category) === shortEp;
+					});
+					const allEps = await fetchAllEpisodeElementsAsync(doc, { shouldStopPaging: hasCurrentEp });
+					const epList = allEps.filter((el) => !isPaidEpisodeElement(el));
+					const paidEpsList = allEps.filter((el) => isPaidEpisodeElement(el));
 					let lastIdx = epList.findIndex((el) => {
 						const href = el.getAttribute("href");
-						return href && getNormalizedPath(href) === getNormalizedPath(currentPath);
+						return Boolean(href && getNormalizedPath(href) === normalizedCurrentPath);
 					});
-					const getEpNode = (el) => {
-						if (category === "novel") return el.querySelector(".ne-title") || el.querySelector(".ne-num") || el;
-						return el.querySelector(".ne-title, .ep-row-v2-title strong, .ep-row-v2-title, .ne-num") || el;
-					};
-					if (lastIdx === -1) lastIdx = epList.findIndex((el) => {
-						return extractShortEp(getEpNode(el).textContent) === shortEp;
-					});
+					if (lastIdx === -1) lastIdx = epList.findIndex((el) => extractEpisodeLabel(el, category) === shortEp);
 					const updatedMarks = TokiStore.getBookmarks();
 					if (updatedMarks[category] && updatedMarks[category][workId]) {
 						const m = updatedMarks[category][workId];
-						const fetchedPaidEps = paidEpsList.map((el) => extractShortEp(getEpNode(el).textContent));
-						const fetchedLatestFreeEp = epList.length > 0 ? extractShortEp(getEpNode(epList[0]).textContent) : "";
-						if (fetchedLatestFreeEp !== m.latestEp && m.paidEps && m.paidEps.includes(fetchedLatestFreeEp)) m.paidToFreeTransitionAt = Date.now();
+						const fetchedPaidEps = paidEpsList.map((el) => extractEpisodeLabel(el, category));
+						const fetchedLatestFreeEp = epList.length > 0 ? extractEpisodeLabel(epList[0], category) : "";
+						if (Boolean(fetchedLatestFreeEp) && fetchedLatestFreeEp !== m.latestEp && m.paidEps && m.paidEps.includes(fetchedLatestFreeEp)) m.paidToFreeTransitionAt = Date.now();
 						m.paidEps = fetchedPaidEps;
-						if (lastIdx !== -1) {
-							const currNode = getEpNode(epList[lastIdx]);
-							updatedMarks[category][workId].lastReadEp = extractShortEp(currNode.textContent);
-						}
+						if (lastIdx !== -1) updatedMarks[category][workId].lastReadEp = extractEpisodeLabel(epList[lastIdx], category);
 						if (lastIdx > 0) {
 							const nextEl = epList[lastIdx - 1];
-							const nextNode = getEpNode(nextEl);
-							updatedMarks[category][workId].nextEp = extractShortEp(nextNode.textContent);
+							updatedMarks[category][workId].nextEp = extractEpisodeLabel(nextEl, category);
 							const href = nextEl.getAttribute("href");
 							updatedMarks[category][workId].nextEpLink = nextEl.classList.contains("is-disabled") || nextEl.getAttribute("aria-disabled") === "true" ? "#disabled" : href;
 						} else if (lastIdx === 0) {
 							updatedMarks[category][workId].nextEp = null;
 							updatedMarks[category][workId].nextEpLink = null;
 						} else if (lastIdx === -1 && updatedMarks[category][workId].lastReadEp) {
-							const fallback = findFallbackNextEp(allEps, epList, updatedMarks[category][workId].lastReadEp, (el) => extractShortEp(getEpNode(el).textContent));
+							const fallback = findFallbackNextEp(allEps, epList, updatedMarks[category][workId].lastReadEp, (el) => extractEpisodeLabel(el, category));
 							updatedMarks[category][workId].nextEp = fallback.nextEp;
 							updatedMarks[category][workId].nextEpLink = fallback.nextEpLink;
 						}
@@ -1513,7 +1640,7 @@
 								const now = Date.now();
 								const _currentEpText = document.querySelector(".ne-h1")?.innerText.trim() || extractShortEp(document.title);
 								if (!_marks["novel"][workId]) {
-									const novelTitle = document.querySelector(".crumb strong")?.innerText.trim() || document.title.split("-")[0].trim();
+									const novelTitle = document.querySelector(`.crumb a[href^="/novel/${workId}"]`)?.innerText.trim() || document.querySelector(".crumb strong")?.innerText.trim() || document.title.split("-")[0].trim();
 									_marks["novel"][workId] = {
 										id: workId,
 										title: novelTitle,
@@ -1521,9 +1648,9 @@
 										genres: "",
 										url: `/novel/${workId}`,
 										thumb: "",
-										latestEp: _currentEpText,
-										firstEpLink: `/novel/${workId}`,
-										lastReadEp: _currentEpText,
+										latestEp: extractShortEp(_currentEpText),
+										firstEpLink: null,
+										lastReadEp: extractShortEp(_currentEpText),
 										lastReadEpLink: location.pathname,
 										lastReadAt: now,
 										nextEp: null,
@@ -1741,24 +1868,16 @@
 						if (val) genres = val.innerText.trim();
 					}
 				}
-				const allEpItems = await fetchAllEpisodeElementsAsync(document);
-				const epItems = allEpItems.filter((el) => !el.querySelector(".ep-price-badge, .ne-price-badge") && !el.textContent?.includes("🔒"));
-				const paidEpItems = allEpItems.filter((el) => el.querySelector(".ep-price-badge, .ne-price-badge") || el.textContent?.includes("🔒"));
+				const canStopOnPage1 = hasFirstEpButton(document);
+				const allEpItems = await fetchAllEpisodeElementsAsync(document, { shouldStopPaging: () => canStopOnPage1 });
+				const epItems = allEpItems.filter((el) => !isPaidEpisodeElement(el));
+				const paidEpItems = allEpItems.filter((el) => isPaidEpisodeElement(el));
 				const freeEpItem = epItems.length > 0 ? epItems[0] : null;
-				const getEpNode = (el) => el.querySelector(".ne-title, .ep-row-v2-title strong, .nd-ep-row strong, .ep-row-v2-link strong, .ne-num, .item-subject") || el;
-				const paidEps = paidEpItems.map((el) => extractShortEp(getEpNode(el).textContent));
-				const latestEpEl = freeEpItem ? getEpNode(freeEpItem) : document.querySelector(".theme-detail-meta-item.is-episode .theme-detail-meta-value");
-				const latestEp = latestEpEl ? extractShortEp(latestEpEl.textContent) : "";
-				const latestDateEl = freeEpItem ? freeEpItem.querySelector(".ep-row-v2-date, .nd-ep-row-date, .ne-date, .wr-date") || freeEpItem.closest(".list-item")?.querySelector(".wr-date") : null;
-				const latestDate = latestDateEl ? latestDateEl.innerText.trim() : "";
-				const firstEpBtn = document.querySelector(".cta-ghost, .nd-first-ep, .nd-actions .btn--primary, .theme-detail-actions button[onclick*=\"location.href\"]");
-				let firstEpLink = "";
-				if (firstEpBtn) {
-					const onclickAttr = firstEpBtn.getAttribute("onclick");
-					const onclickMatch = onclickAttr ? onclickAttr.match(/location\.href\s*=\s*['"]([^'"]+)['"]/) : null;
-					firstEpLink = onclickMatch ? onclickMatch[1] : firstEpBtn.getAttribute("href") || "";
-				}
-				if (!firstEpLink && allEpItems.length > 0) firstEpLink = allEpItems[allEpItems.length - 1].getAttribute("href") || "";
+				const paidEps = paidEpItems.map((el) => extractEpisodeLabel(el, category));
+				const legacyLatestEl = document.querySelector(".theme-detail-meta-item.is-episode .theme-detail-meta-value");
+				const latestEp = freeEpItem ? extractEpisodeLabel(freeEpItem, category) : legacyLatestEl ? extractShortEp(legacyLatestEl.textContent) : "";
+				const latestDate = freeEpItem ? extractEpisodeDateText(freeEpItem) : "";
+				const firstEpLink = extractFirstEpLink(document, allEpItems) || "";
 				let author = "";
 				const legacyAuthorRow = Array.from(document.querySelectorAll(".theme-detail-info-row")).find((r) => r.innerText.includes("작가"));
 				if (legacyAuthorRow) {
@@ -1874,9 +1993,7 @@
 			btnElement.style.opacity = "0.7";
 		}
 		try {
-			let results = [];
-			results = await searchSeries(cleanTitle.replace(/\s+/g, "_"), category, "exact", true);
-			if (results.length === 0) results = await searchSeries(cleanTitle, category, "", true);
+			let results = await searchSeries(cleanTitle, category, "", true);
 			if (results.length === 0) {
 				const tokens = cleanTitle.split(/\s+/);
 				while (tokens.length > 1 && results.length === 0) {
@@ -1964,7 +2081,7 @@
 		try {
 			const text = await (await fetch(newUrl)).text();
 			const doc = new DOMParser().parseFromString(text, "text/html");
-			const newIdMatch = newUrl.match(new RegExp(`/${category}/([0-9]+)`));
+			const newIdMatch = newUrl.match(new RegExp(`/${category}/([^/?#]+)`));
 			if (!newIdMatch) throw new Error("Invalid new URL format");
 			const newId = newIdMatch[1];
 			const newM = JSON.parse(JSON.stringify(oldM));
@@ -2320,9 +2437,10 @@
 			el.style.display = !visibleGenres.has(val) && !TokiStore.state.filters.genres.includes(val) ? "none" : "flex";
 		});
 	}
+	var unsubscribeScanListener = null;
 	async function renderFavoritesPage() {
 		if (location.pathname !== "/favorites") return;
-		if (TokiStore.state.isScanning) return;
+		if (TokiStore.state.isScanning && document.getElementById("my-local-bookmarks")) return;
 		if (!document.querySelector(".at-content, main.container, .content-wrapper, main")) return;
 		const emptyState = document.querySelector(".ep-empty");
 		if (emptyState && emptyState.style.display !== "none") emptyState.style.display = "none";
@@ -2846,11 +2964,22 @@
 		scanBtn.addEventListener("touchcancel", cancelPress);
 		scanBtn.addEventListener("click", executeClick);
 		scanBtn.addEventListener("contextmenu", (e) => e.preventDefault());
-		subscribeScan((msg) => {
-			const btn = document.getElementById("checkUpdatesBtn");
+		initScanSubscriber();
+	}
+	function resetScanButtonIdleState(btn) {
+		const textSpan = btn.querySelector(".btn-text");
+		if (textSpan) textSpan.textContent = "스캔";
+		else btn.innerText = "🔄 스캔";
+		btn.style.background = "#0984e3";
+		btn.disabled = false;
+	}
+	function initScanSubscriber() {
+		if (unsubscribeScanListener) return;
+		unsubscribeScanListener = subscribeScan((msg) => {
 			const showAutoNotice = TokiStorage.getItem("toki_auto_scan_notice") !== "false";
 			if (msg.type === "PROGRESS") {
 				TokiStore.state.isScanning = true;
+				const btn = document.getElementById("checkUpdatesBtn");
 				if (btn) {
 					if (TokiStore.state.btnTimeout) {
 						clearTimeout(TokiStore.state.btnTimeout);
@@ -2866,7 +2995,14 @@
 			} else if (msg.type === "DONE") {
 				TokiStore.state.isScanning = false;
 				const isAuto = msg.scanType === "auto";
-				if ((msg.count || 0) > 0 || (msg.recovered || 0) > 0) {
+				const hasUpdates = (msg.count || 0) > 0 || (msg.recovered || 0) > 0;
+				const isOnFavorites = location.pathname === "/favorites" && Boolean(document.getElementById("my-local-bookmarks"));
+				if (isOnFavorites && (hasUpdates || TokiStorage.getItem("toki_dirty_count") !== "0")) {
+					TokiStorage.setItem(DIRTY_KEY, "0");
+					renderFavoritesList();
+				} else if (isOnFavorites) TokiStorage.setItem(DIRTY_KEY, "0");
+				const btn = document.getElementById("checkUpdatesBtn");
+				if (hasUpdates) {
 					const parts = [];
 					if ((msg.count || 0) > 0) parts.push(`신규 ${msg.count}건`);
 					if ((msg.recovered || 0) > 0) parts.push(`자동 복구 ${msg.recovered}건`);
@@ -2878,31 +3014,33 @@
 					if (!isAuto || showAutoNotice) showToast(toastMsg, "success");
 					if (btn) {
 						if (TokiStore.state.btnTimeout) clearTimeout(TokiStore.state.btnTimeout);
+						btn.disabled = true;
 						btn.classList.remove("scanning");
 						const textSpan = btn.querySelector(".btn-text");
 						if (textSpan) textSpan.textContent = `완료! (${displayStr}) 🎉`;
 						else btn.innerText = `완료! (${displayStr}) 🎉`;
 						btn.style.background = "#00b894";
 						TokiStore.state.btnTimeout = setTimeout(() => {
-							renderFavoritesList();
-						}, 1500);
+							const currentBtn = document.getElementById("checkUpdatesBtn");
+							if (currentBtn) resetScanButtonIdleState(currentBtn);
+						}, 2e3);
 					}
 				} else {
 					if (msg.force) showToast("모든 북마크가 최신 상태입니다.");
 					else if (!isAuto) {
 						if (location.pathname !== "/favorites") showToast("백그라운드 북마크 스캔 완료 (최신상태 유지중)", "success");
 					}
-					if (btn) {
+					if (btn && (!isAuto || (msg.totalKeys || 0) > 0)) {
 						if (TokiStore.state.btnTimeout) clearTimeout(TokiStore.state.btnTimeout);
+						btn.disabled = true;
 						btn.classList.remove("scanning");
 						const textSpan = btn.querySelector(".btn-text");
 						if (textSpan) textSpan.textContent = "모두 최신입니다 ✨";
 						else btn.innerText = "모두 최신입니다 ✨";
 						btn.style.background = "#0984e3";
 						TokiStore.state.btnTimeout = setTimeout(() => {
-							if (textSpan) textSpan.textContent = "스캔";
-							else btn.innerText = "🔄 스캔";
-							btn.disabled = false;
+							const currentBtn = document.getElementById("checkUpdatesBtn");
+							if (currentBtn) resetScanButtonIdleState(currentBtn);
 						}, 3e3);
 					}
 				}
@@ -2949,9 +3087,15 @@
 	}
 	var TokiApp = { init: async function() {
 		exposeGlobals();
+		initScanSubscriber();
 		setupVisibilitySync();
 		setupPageObserver();
 		await routePage(true);
+		setTimeout(() => {
+			const scanBtn = document.getElementById("checkUpdatesBtn");
+			if (scanBtn && (scanBtn.classList.contains("pressing") || scanBtn.classList.contains("scanning"))) return;
+			TokiScanner.runBackgroundScan("auto");
+		}, 1500);
 	} };
 	function setupVisibilitySync() {
 		window.addEventListener("visibilitychange", () => {

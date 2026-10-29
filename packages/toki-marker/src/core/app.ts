@@ -7,7 +7,7 @@ import { TokiGist } from '../services/gist-sync';
 import { TokiScanner } from '../services/scanner';
 import { setupPageObserver } from './page-observer';
 import { routePage } from './router';
-import { renderFavoritesPage, renderFavoritesList } from '../ui/favorites/dashboard';
+import { initScanSubscriber, renderFavoritesPage, renderFavoritesList } from '../ui/favorites/dashboard';
 import { injectViewerUI } from '../ui/injection/viewer-button';
 import { injectManhwaButton } from '../ui/injection/detail-button';
 import { showRecoveryModal, performMigration } from '../ui/recovery/recovery-modal';
@@ -21,9 +21,17 @@ import { DIRTY_KEY, GIST_UNPUSHED_KEY } from '../config/storage-keys';
 export const TokiApp = {
   init: async function (): Promise<void> {
     exposeGlobals();
+    initScanSubscriber();
     setupVisibilitySync();
     setupPageObserver();
     await routePage(true);
+    setTimeout(() => {
+      const scanBtn = document.getElementById('checkUpdatesBtn');
+      if (scanBtn && (scanBtn.classList.contains('pressing') || scanBtn.classList.contains('scanning'))) {
+        return;
+      }
+      TokiScanner.runBackgroundScan('auto');
+    }, 1500);
   }
 };
 

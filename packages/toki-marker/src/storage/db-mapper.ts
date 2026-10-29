@@ -11,7 +11,12 @@ export const TokiDBMapper = {
         const runtimeObj = catData[workId];
         if (!runtimeObj) continue;
 
-        const extractId = (link: string | null): string | undefined => (link ? link.split('/').pop() : undefined);
+        const extractId = (link: string | null): string | undefined => {
+          if (!link) return undefined;
+          if (link === '#disabled') return '#disabled';
+          const segments = link.split('?')[0].split('#')[0].split('/').filter(Boolean);
+          return segments.length >= 3 ? segments[segments.length - 1] : undefined;
+        };
 
         const storedObj: Record<string, any> = {
           title: runtimeObj.title,

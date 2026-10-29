@@ -21,7 +21,7 @@ export default defineConfig({
           ko: '토끼 마커',
           en: 'Toki Marker'
         },
-        version: '261010222600',
+        version: '261029233700',
         description: {
           '': '비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.',
           ko: '비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.',

@@ -1,7 +1,15 @@
 import { TokiStore } from '../../services/store';
 import { TokiGist } from '../../services/gist-sync';
 import { extractAuthor, parseStatus } from '../../parser/series-parser';
-import { extractShortEp, fetchAllEpisodeElementsAsync } from '../../parser/episode-parser';
+import {
+  extractEpisodeDateText,
+  extractEpisodeLabel,
+  extractFirstEpLink,
+  extractShortEp,
+  fetchAllEpisodeElementsAsync,
+  hasFirstEpButton,
+  isPaidEpisodeElement
+} from '../../parser/episode-parser';
 import { parseExactUpdatedAt, parseSiteDateToTimestamp } from '../../parser/date-parser';
 import { showToast } from '../common/toast';
 import { showConfirm } from '../common/modal';
@@ -183,44 +191,24 @@ export function injectManhwaButton(): void {
         }
       }
 
-      const allEpItems = await fetchAllEpisodeElementsAsync(document);
-      const epItems = allEpItems.filter(
-        (el) => !el.querySelector('.ep-price-badge, .ne-price-badge') && !el.textContent?.includes('🔒')
-      );
-      const paidEpItems = allEpItems.filter(
-        (el) => el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent?.includes('🔒')
-      );
+      const canStopOnPage1 = hasFirstEpButton(document);
+      const allEpItems = await fetchAllEpisodeElementsAsync(document, {
+        shouldStopPaging: () => canStopOnPage1
+      });
+      const epItems = allEpItems.filter((el) => !isPaidEpisodeElement(el));
+      const paidEpItems = allEpItems.filter((el) => isPaidEpisodeElement(el));
 
       const freeEpItem = epItems.length > 0 ? epItems[0] : null;
-      const getEpNode = (el: Element) =>
-        el.querySelector(
-          '.ne-title, .ep-row-v2-title strong, .nd-ep-row strong, .ep-row-v2-link strong, .ne-num, .item-subject'
-        ) || el;
+      const paidEps = paidEpItems.map((el) => extractEpisodeLabel(el, category));
 
-      const paidEps = paidEpItems.map((el) => extractShortEp(getEpNode(el).textContent));
-
-      const latestEpEl = freeEpItem
-        ? getEpNode(freeEpItem)
-        : document.querySelector('.theme-detail-meta-item.is-episode .theme-detail-meta-value');
-      const latestEp = latestEpEl ? extractShortEp(latestEpEl.textContent) : '';
-      const latestDateEl = freeEpItem
-        ? freeEpItem.querySelector('.ep-row-v2-date, .nd-ep-row-date, .ne-date, .wr-date') ||
-          freeEpItem.closest('.list-item')?.querySelector('.wr-date')
-        : null;
-      const latestDate = latestDateEl ? (latestDateEl as HTMLElement).innerText.trim() : '';
-
-      const firstEpBtn = document.querySelector(
-        '.cta-ghost, .nd-first-ep, .nd-actions .btn--primary, .theme-detail-actions button[onclick*="location.href"]'
-      );
-      let firstEpLink = '';
-      if (firstEpBtn) {
-        const onclickAttr = firstEpBtn.getAttribute('onclick');
-        const onclickMatch = onclickAttr ? onclickAttr.match(/location\.href\s*=\s*['"]([^'"]+)['"]/) : null;
-        firstEpLink = onclickMatch ? onclickMatch[1] : firstEpBtn.getAttribute('href') || '';
-      }
-      if (!firstEpLink && allEpItems.length > 0) {
-        firstEpLink = allEpItems[allEpItems.length - 1].getAttribute('href') || '';
-      }
+      const legacyLatestEl = document.querySelector('.theme-detail-meta-item.is-episode .theme-detail-meta-value');
+      const latestEp = freeEpItem
+        ? extractEpisodeLabel(freeEpItem, category)
+        : legacyLatestEl
+          ? extractShortEp(legacyLatestEl.textContent)
+          : '';
+      const latestDate = freeEpItem ? extractEpisodeDateText(freeEpItem) : '';
+      const firstEpLink = extractFirstEpLink(document, allEpItems) || '';
 
       let author = '';
       const legacyAuthorRow = Array.from(document.querySelectorAll('.theme-detail-info-row')).find((r) =>

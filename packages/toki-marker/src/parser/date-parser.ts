@@ -40,7 +40,10 @@ export function parseSiteDateToTimestamp(dateStr: string | null | undefined): nu
   if (dateStr.includes('일 전')) return now - parseInt(dateStr, 10) * 86400 * 1000;
   if (dateStr.includes('어제')) return now - 86400 * 1000;
 
-  const parts = dateStr.split(/[\.\-]/);
+  const parts = dateStr
+    .split(/[\.\-]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
   if (parts.length >= 2) {
     let year: number, month: number, day: number;
     if (parts.length === 3) {

@@ -1,7 +1,13 @@
 import { TokiStore } from '../../services/store';
 import { TokiGist } from '../../services/gist-sync';
-import { extractAuthor, parseStatus } from '../../parser/series-parser';
-import { extractShortEp, fetchAllEpisodeElementsAsync, findFallbackNextEp } from '../../parser/episode-parser';
+import { extractAuthor } from '../../parser/series-parser';
+import {
+  extractEpisodeLabel,
+  extractShortEp,
+  fetchAllEpisodeElementsAsync,
+  findFallbackNextEp,
+  isPaidEpisodeElement
+} from '../../parser/episode-parser';
 import { getNormalizedPath } from '../../parser/url-parser';
 import { showToast } from '../common/toast';
 import { ID_VIEWER_UI, type Category } from '../../config/constants';
@@ -23,7 +29,8 @@ export async function injectViewerUI(): Promise<void> {
     if (match) {
       const category = match[1] as Category;
       const workId = match[2];
-      const fallbackTitle = document.title.split('|')[0].trim();
+      const novelHeading = category === 'novel' ? (document.querySelector('.ne-h1') as HTMLElement | null)?.innerText.trim() : '';
+      const fallbackTitle = novelHeading || document.title.split('|')[0].trim();
       const shortEp = extractShortEp(fallbackTitle);
 
       const processMarks = () => {
@@ -50,42 +57,38 @@ export async function injectViewerUI(): Promise<void> {
         .then((res) => res.text())
         .then(async (text) => {
           const doc = new DOMParser().parseFromString(text, 'text/html');
-          const allEps = await fetchAllEpisodeElementsAsync(doc);
-          const isPaid = (el: Element) =>
-            el.querySelector('.ep-price-badge, .ne-price-badge') || el.textContent?.includes('🔒');
-          const epList = allEps.filter((el) => !isPaid(el));
-          const paidEpsList = allEps.filter(isPaid);
-
           const currentPath = location.pathname;
+          const normalizedCurrentPath = getNormalizedPath(currentPath);
+
+          const hasCurrentEp = (elements: Element[]): boolean =>
+            elements.some((el) => {
+              const href = el.getAttribute('href');
+              if (href && getNormalizedPath(href) === normalizedCurrentPath) return true;
+              return extractEpisodeLabel(el, category) === shortEp;
+            });
+
+          const allEps = await fetchAllEpisodeElementsAsync(doc, {
+            shouldStopPaging: hasCurrentEp
+          });
+          const epList = allEps.filter((el) => !isPaidEpisodeElement(el));
+          const paidEpsList = allEps.filter((el) => isPaidEpisodeElement(el));
+
           let lastIdx = epList.findIndex((el) => {
             const href = el.getAttribute('href');
-            return href && getNormalizedPath(href) === getNormalizedPath(currentPath);
+            return Boolean(href && getNormalizedPath(href) === normalizedCurrentPath);
           });
 
-          const getEpNode = (el: Element): Element => {
-            if (category === 'novel') {
-              return el.querySelector('.ne-title') || el.querySelector('.ne-num') || el;
-            }
-            return (
-              el.querySelector('.ne-title, .ep-row-v2-title strong, .ep-row-v2-title, .ne-num') || el
-            );
-          };
-
           if (lastIdx === -1) {
-            lastIdx = epList.findIndex((el) => {
-              const titleNode = getEpNode(el);
-              return extractShortEp(titleNode.textContent) === shortEp;
-            });
+            lastIdx = epList.findIndex((el) => extractEpisodeLabel(el, category) === shortEp);
           }
 
           const updatedMarks = TokiStore.getBookmarks();
           if (updatedMarks[category] && updatedMarks[category][workId]) {
             const m = updatedMarks[category][workId];
-            const fetchedPaidEps = paidEpsList.map((el) => extractShortEp(getEpNode(el).textContent));
-            const fetchedLatestFreeEp =
-              epList.length > 0 ? extractShortEp(getEpNode(epList[0]).textContent) : '';
+            const fetchedPaidEps = paidEpsList.map((el) => extractEpisodeLabel(el, category));
+            const fetchedLatestFreeEp = epList.length > 0 ? extractEpisodeLabel(epList[0], category) : '';
 
-            const isNewEp = fetchedLatestFreeEp !== m.latestEp;
+            const isNewEp = Boolean(fetchedLatestFreeEp) && fetchedLatestFreeEp !== m.latestEp;
             const isPaidToFree = isNewEp && m.paidEps && m.paidEps.includes(fetchedLatestFreeEp);
 
             if (isPaidToFree) {
@@ -93,15 +96,12 @@ export async function injectViewerUI(): Promise<void> {
             }
             m.paidEps = fetchedPaidEps;
             if (lastIdx !== -1) {
-              const currNode = getEpNode(epList[lastIdx]);
-              updatedMarks[category][workId].lastReadEp = extractShortEp(currNode.textContent);
+              updatedMarks[category][workId].lastReadEp = extractEpisodeLabel(epList[lastIdx], category);
             }
 
             if (lastIdx > 0) {
               const nextEl = epList[lastIdx - 1];
-              const nextNode = getEpNode(nextEl);
-
-              updatedMarks[category][workId].nextEp = extractShortEp(nextNode.textContent);
+              updatedMarks[category][workId].nextEp = extractEpisodeLabel(nextEl, category);
               const href = nextEl.getAttribute('href');
               updatedMarks[category][workId].nextEpLink =
                 nextEl.classList.contains('is-disabled') || nextEl.getAttribute('aria-disabled') === 'true'
@@ -115,7 +115,7 @@ export async function injectViewerUI(): Promise<void> {
                 allEps,
                 epList,
                 updatedMarks[category][workId].lastReadEp!,
-                (el) => extractShortEp(getEpNode(el).textContent)
+                (el) => extractEpisodeLabel(el, category)
               );
               updatedMarks[category][workId].nextEp = fallback.nextEp;
               updatedMarks[category][workId].nextEpLink = fallback.nextEpLink;
@@ -173,6 +173,7 @@ export async function injectViewerUI(): Promise<void> {
 
               if (!_marks['novel'][workId]) {
                 const novelTitle =
+                  (document.querySelector(`.crumb a[href^="/novel/${workId}"]`) as HTMLElement)?.innerText.trim() ||
                   (document.querySelector('.crumb strong') as HTMLElement)?.innerText.trim() ||
                   document.title.split('-')[0].trim();
 
@@ -183,9 +184,9 @@ export async function injectViewerUI(): Promise<void> {
                   genres: '',
                   url: `/novel/${workId}`,
                   thumb: '',
-                  latestEp: _currentEpText,
-                  firstEpLink: `/novel/${workId}`,
-                  lastReadEp: _currentEpText,
+                  latestEp: extractShortEp(_currentEpText),
+                  firstEpLink: null,
+                  lastReadEp: extractShortEp(_currentEpText),
                   lastReadEpLink: location.pathname,
                   lastReadAt: now,
                   nextEp: null,

@@ -2,7 +2,7 @@ import { TokiStorage } from '../storage/gm-storage';
 import { TokiStore } from './store';
 import { TokiGist } from './gist-sync';
 import { getTTL } from '../parser/date-parser';
-import { getCleanTitle, parseSeriesPage, searchSeries } from '../parser/series-parser';
+import { getCleanTitle, normalizeTitleForComparison, parseSeriesPage, searchSeries } from '../parser/series-parser';
 import { showToast } from '../ui/common/toast';
 import { SCAN_QUEUE_KEY } from '../config/storage-keys';
 import { CATEGORIES, type Category } from '../config/constants';
@@ -40,6 +40,23 @@ export function dispatchSync(msg: ScanMessage, broadcast: boolean = true): void 
   if (broadcast && syncChannel) {
     syncChannel.postMessage(msg);
   }
+}
+
+function findUnambiguousRecoveryMatch(results: any[], targetTitle: string): any | null {
+  if (results.length === 0) return null;
+  if (results.length === 1) return results[0];
+
+  const trimmedTarget = targetTitle.trim();
+  const exactMatches = results.filter((r) => r.title?.trim() === trimmedTarget);
+  if (exactMatches.length === 1) return exactMatches[0];
+
+  const normalizedTarget = normalizeTitleForComparison(targetTitle);
+  if (normalizedTarget) {
+    const normalizedMatches = results.filter((r) => normalizeTitleForComparison(r.title) === normalizedTarget);
+    if (normalizedMatches.length === 1) return normalizedMatches[0];
+  }
+
+  return null;
 }
 
 export const TokiScanner = {
@@ -129,6 +146,9 @@ export const TokiScanner = {
       originalTotal = totalKeys;
     }
 
+    let completedCount = Math.max(0, originalTotal - totalKeys);
+    dispatchSync({ type: 'PROGRESS', current: completedCount, total: originalTotal });
+
     const processItem = async () => {
       let q: { id: string; category: Category }[] = [];
       try {
@@ -142,10 +162,11 @@ export const TokiScanner = {
 
       const latestMarks = TokiStore.getBookmarks();
       const m = latestMarks[item.category]?.[item.id];
-      if (!m) return;
-
-      const scannedIdx = originalTotal - q.length;
-      dispatchSync({ type: 'PROGRESS', current: scannedIdx, total: originalTotal });
+      if (!m) {
+        completedCount++;
+        dispatchSync({ type: 'PROGRESS', current: Math.min(completedCount, originalTotal), total: originalTotal });
+        return;
+      }
 
       let autoMigrated = false;
 
@@ -173,21 +194,20 @@ export const TokiScanner = {
 
         if (is404) {
           const cleanTitle = getCleanTitle(m.title);
-          const exactQuery = cleanTitle.replace(/\s+/g, '_');
 
           try {
-            const results = await searchSeries(exactQuery, item.category, 'exact', false);
-            if (results.length === 1) {
-              const r = results[0];
-              const newRes = await fetch(r.url);
+            const results = await searchSeries(cleanTitle, item.category, '', false);
+            const matched = findUnambiguousRecoveryMatch(results, m.title);
+            if (matched) {
+              const newRes = await fetch(matched.url);
               const newText = await newRes.text();
               const newDoc = new DOMParser().parseFromString(newText, 'text/html');
 
-              const urlSegments = r.url.split('/').filter(Boolean);
+              const urlSegments = matched.url.split('/').filter(Boolean);
               const newId = urlSegments[urlSegments.length - 1].split('?')[0];
               const oldId = item.id;
 
-              const newM: RuntimeBookmark = { ...m, id: newId, url: r.url, isMissing: false };
+              const newM: RuntimeBookmark = { ...m, id: newId, url: matched.url, isMissing: false };
               const oldLatestEp = newM.latestEp;
               await parseSeriesPage(newDoc, newText, item.category, newM, 'force');
               if (newM.latestEp !== oldLatestEp) {
@@ -223,8 +243,6 @@ export const TokiScanner = {
         console.error('Scan failed for title:', m.title);
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 300));
-
       if (!autoMigrated) {
         const currentLatestMarks = TokiStore.getBookmarks();
         if (currentLatestMarks[item.category]?.[item.id]) {
@@ -242,6 +260,11 @@ export const TokiScanner = {
           TokiStore.saveBookmarks(currentLatestMarks);
         }
       }
+
+      completedCount++;
+      dispatchSync({ type: 'PROGRESS', current: Math.min(completedCount, originalTotal), total: originalTotal });
+
+      await new Promise((resolve) => setTimeout(resolve, 300));
     };
 
     const enqueue = async () => {

@@ -25,13 +25,7 @@ export async function showRecoveryModal(
   }
 
   try {
-    let results: any[] = [];
-    const exactQuery = cleanTitle.replace(/\s+/g, '_');
-    results = await searchSeries(exactQuery, category, 'exact', true);
-
-    if (results.length === 0) {
-      results = await searchSeries(cleanTitle, category, '', true);
-    }
+    let results = await searchSeries(cleanTitle, category, '', true);
 
     if (results.length === 0) {
       const tokens = cleanTitle.split(/\s+/);
@@ -151,7 +145,7 @@ export async function performMigration(
     const text = await res.text();
     const doc = new DOMParser().parseFromString(text, 'text/html');
 
-    const newIdMatch = newUrl.match(new RegExp(`/${category}/([0-9]+)`));
+    const newIdMatch = newUrl.match(new RegExp(`/${category}/([^/?#]+)`));
     if (!newIdMatch) throw new Error('Invalid new URL format');
     const newId = newIdMatch[1];
 

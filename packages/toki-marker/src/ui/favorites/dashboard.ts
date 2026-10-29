@@ -20,9 +20,11 @@ import {
   SCAN_QUEUE_KEY
 } from '../../config/storage-keys';
 
+let unsubscribeScanListener: (() => void) | null = null;
+
 export async function renderFavoritesPage(): Promise<void> {
   if (location.pathname !== '/favorites') return;
-  if (TokiStore.state.isScanning) return;
+  if (TokiStore.state.isScanning && document.getElementById(ID_BOOKMARKS_WRAPPER)) return;
   const mainContainer = document.querySelector('.at-content, main.container, .content-wrapper, main');
   if (!mainContainer) return;
 
@@ -640,12 +642,26 @@ function setupScanButton(): void {
   scanBtn.addEventListener('click', executeClick);
   scanBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  subscribeScan((msg: ScanMessage) => {
-    const btn = document.getElementById('checkUpdatesBtn') as HTMLButtonElement | null;
+  initScanSubscriber();
+}
+
+function resetScanButtonIdleState(btn: HTMLButtonElement): void {
+  const textSpan = btn.querySelector('.btn-text');
+  if (textSpan) textSpan.textContent = '스캔';
+  else btn.innerText = '🔄 스캔';
+  btn.style.background = '#0984e3';
+  btn.disabled = false;
+}
+
+export function initScanSubscriber(): void {
+  if (unsubscribeScanListener) return;
+
+  unsubscribeScanListener = subscribeScan((msg: ScanMessage) => {
     const showAutoNotice = TokiStorage.getItem('toki_auto_scan_notice') !== 'false';
 
     if (msg.type === 'PROGRESS') {
       TokiStore.state.isScanning = true;
+      const btn = document.getElementById('checkUpdatesBtn') as HTMLButtonElement | null;
       if (btn) {
         if (TokiStore.state.btnTimeout) {
           clearTimeout(TokiStore.state.btnTimeout);
@@ -661,8 +677,19 @@ function setupScanButton(): void {
     } else if (msg.type === 'DONE') {
       TokiStore.state.isScanning = false;
       const isAuto = msg.scanType === 'auto';
+      const hasUpdates = (msg.count || 0) > 0 || (msg.recovered || 0) > 0;
+      const isOnFavorites = location.pathname === '/favorites' && Boolean(document.getElementById(ID_BOOKMARKS_WRAPPER));
 
-      if ((msg.count || 0) > 0 || (msg.recovered || 0) > 0) {
+      if (isOnFavorites && (hasUpdates || TokiStorage.getItem(DIRTY_KEY) !== '0')) {
+        TokiStorage.setItem(DIRTY_KEY, '0');
+        renderFavoritesList();
+      } else if (isOnFavorites) {
+        TokiStorage.setItem(DIRTY_KEY, '0');
+      }
+
+      const btn = document.getElementById('checkUpdatesBtn') as HTMLButtonElement | null;
+
+      if (hasUpdates) {
         const parts: string[] = [];
         if ((msg.count || 0) > 0) parts.push(`신규 ${msg.count}건`);
         if ((msg.recovered || 0) > 0) parts.push(`자동 복구 ${msg.recovered}건`);
@@ -682,14 +709,16 @@ function setupScanButton(): void {
         }
         if (btn) {
           if (TokiStore.state.btnTimeout) clearTimeout(TokiStore.state.btnTimeout);
+          btn.disabled = true;
           btn.classList.remove('scanning');
           const textSpan = btn.querySelector('.btn-text');
           if (textSpan) textSpan.textContent = `완료! (${displayStr}) 🎉`;
           else btn.innerText = `완료! (${displayStr}) 🎉`;
           btn.style.background = '#00b894';
           TokiStore.state.btnTimeout = setTimeout(() => {
-            renderFavoritesList();
-          }, 1500);
+            const currentBtn = document.getElementById('checkUpdatesBtn') as HTMLButtonElement | null;
+            if (currentBtn) resetScanButtonIdleState(currentBtn);
+          }, 2000);
         }
       } else {
         if (msg.force) {
@@ -700,17 +729,17 @@ function setupScanButton(): void {
           }
         }
 
-        if (btn) {
+        if (btn && (!isAuto || (msg.totalKeys || 0) > 0)) {
           if (TokiStore.state.btnTimeout) clearTimeout(TokiStore.state.btnTimeout);
+          btn.disabled = true;
           btn.classList.remove('scanning');
           const textSpan = btn.querySelector('.btn-text');
           if (textSpan) textSpan.textContent = '모두 최신입니다 ✨';
           else btn.innerText = '모두 최신입니다 ✨';
           btn.style.background = '#0984e3';
           TokiStore.state.btnTimeout = setTimeout(() => {
-            if (textSpan) textSpan.textContent = '스캔';
-            else btn.innerText = '🔄 스캔';
-            btn.disabled = false;
+            const currentBtn = document.getElementById('checkUpdatesBtn') as HTMLButtonElement | null;
+            if (currentBtn) resetScanButtonIdleState(currentBtn);
           }, 3000);
         }
       }
