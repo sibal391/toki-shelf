@@ -2,8 +2,7 @@ import { TokiStorage } from '../storage/gm-storage';
 import { TokiCrypt } from '../storage/crypto';
 import { TokiDBMapper } from '../storage/db-mapper';
 import { TokiStore } from './store';
-import { ensureStructure, getCleanTitle } from '../parser/series-parser';
-import { getEffectiveTime } from '../parser/date-parser';
+import { ensureStructure } from '../parser/series-parser';
 import { showToast } from '../ui/common/toast';
 import { showConfirm } from '../ui/common/modal';
 import {
@@ -18,9 +17,12 @@ import {
   GIST_RATE_LIMIT_KEY,
   REMOTE_AT_KEY,
   SYNC_AT_KEY,
-  DIRTY_KEY
+  DIRTY_KEY,
+  SECURITY_MODE_KEY,
+  CLOCK_OFFSET_KEY,
+  LAST_PUSH_TIME_KEY
 } from '../config/storage-keys';
-import type { BookmarkCollection, RuntimeBookmark } from '../types/bookmark';
+import type { BookmarkCollection } from '../types/bookmark';
 
 declare function GM_xmlhttpRequest(details: {
   method?: string;
@@ -49,14 +51,30 @@ export const TokiGist = {
 
   getToken: (): string => TokiCrypt.decrypt(TokiStorage.getItem(GIST_TOKEN_KEY)),
   getGistId: (): string | null => TokiStorage.getItem(GIST_ID_KEY),
-  getMode: (): boolean => TokiStorage.getItem(GIST_SYNC_MODE_KEY) === 'true',
+  isSecurityMode: (): boolean => TokiStorage.getItem(SECURITY_MODE_KEY) === 'true',
+  setSecurityMode: function (enabled: boolean): void {
+    TokiStorage.setItem(SECURITY_MODE_KEY, enabled ? 'true' : 'false');
+    if (enabled && pushDebounceTimer) {
+      clearTimeout(pushDebounceTimer);
+      pushDebounceTimer = null;
+    }
+  },
+  getRawSyncMode: (): boolean => TokiStorage.getItem(GIST_SYNC_MODE_KEY) === 'true',
+  getMode: function (): boolean {
+    if (this.isSecurityMode()) return false;
+    return TokiStorage.getItem(GIST_SYNC_MODE_KEY) === 'true';
+  },
 
-  setCredentials: (token: string, gistId?: string): void => {
+  setCredentials: function (token: string, gistId?: string): void {
+    const prevToken = this.getToken();
+    const isTokenChanged = token !== prevToken;
     TokiStorage.setItem(GIST_TOKEN_KEY, TokiCrypt.encrypt(token));
     if (gistId) TokiStorage.setItem(GIST_ID_KEY, gistId);
-    TokiStorage.removeItem(GIST_RATE_REMAINING_KEY);
-    TokiStorage.removeItem(GIST_RATE_RESET_KEY);
-    TokiStorage.removeItem(GIST_RATE_LIMIT_KEY);
+    if (isTokenChanged) {
+      TokiStorage.removeItem(GIST_RATE_REMAINING_KEY);
+      TokiStorage.removeItem(GIST_RATE_RESET_KEY);
+      TokiStorage.removeItem(GIST_RATE_LIMIT_KEY);
+    }
   },
 
   enable: (): void => TokiStorage.setItem(GIST_SYNC_MODE_KEY, 'true'),
@@ -71,16 +89,24 @@ export const TokiGist = {
     TokiStorage.removeItem(GIST_RATE_LIMIT_KEY);
   },
 
-  headers: function (): Record<string, string> {
-    return {
+  headers: function (opts?: { allowCache?: boolean; omitAuth?: boolean }): Record<string, string> {
+    if (opts?.omitAuth) {
+      return {
+        Accept: 'application/json, text/plain, */*'
+      };
+    }
+    const base: Record<string, string> = {
       Authorization: `Bearer ${this.getToken()}`,
       Accept: 'application/vnd.github.v3+json',
       'Content-Type': 'application/json',
-      'Cache-Control': 'no-cache, no-store, must-revalidate',
-      Pragma: 'no-cache',
-      Expires: '0',
       'X-GitHub-Api-Version': '2022-11-28'
     };
+    if (!opts?.allowCache) {
+      base['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+      base['Pragma'] = 'no-cache';
+      base['Expires'] = '0';
+    }
+    return base;
   },
 
   updateRateLimit: function (headersStr?: string): void {
@@ -99,7 +125,7 @@ export const TokiGist = {
     if (dateStr) {
       const serverTime = new Date(dateStr).getTime();
       if (!isNaN(serverTime)) {
-        TokiStorage.setItem('toki_clock_offset', (serverTime - Date.now()).toString());
+        TokiStorage.setItem(CLOCK_OFFSET_KEY, (serverTime - Date.now()).toString());
       }
     }
 
@@ -107,10 +133,16 @@ export const TokiGist = {
     const reset = headers['x-ratelimit-reset'];
     const limit = headers['x-ratelimit-limit'];
 
+    const currentLimit = parseInt(TokiStorage.getItem(GIST_RATE_LIMIT_KEY) || '0', 10);
+    let isUpgradedLimit = false;
+
     if (limit !== undefined) {
       const limitVal = parseInt(limit, 10);
-      if (this.getMode() && this.getToken() && limitVal <= 100) {
+      if (this.getToken() && limitVal <= 100) {
         return;
+      }
+      if (limitVal > currentLimit) {
+        isUpgradedLimit = true;
       }
       TokiStorage.setItem(GIST_RATE_LIMIT_KEY, limit);
     }
@@ -121,7 +153,11 @@ export const TokiGist = {
     if (reset !== undefined && remaining !== undefined) {
       const newReset = parseInt(reset, 10);
       const newRemaining = parseInt(remaining, 10);
-      if (newReset > currentReset || (newReset === currentReset && newRemaining <= currentRemaining)) {
+      if (
+        isUpgradedLimit ||
+        newReset > currentReset ||
+        (newReset === currentReset && newRemaining <= currentRemaining)
+      ) {
         TokiStorage.setItem(GIST_RATE_REMAINING_KEY, remaining);
         TokiStorage.setItem(GIST_RATE_RESET_KEY, reset);
       }
@@ -133,7 +169,7 @@ export const TokiGist = {
   },
 
   getNow: (): number => {
-    const offset = parseInt(TokiStorage.getItem('toki_clock_offset') || '0', 10);
+    const offset = parseInt(TokiStorage.getItem(CLOCK_OFFSET_KEY) || '0', 10);
     return Date.now() + offset;
   },
 
@@ -184,18 +220,30 @@ export const TokiGist = {
     }
   },
 
-  request: function <T = any>(opts: { method?: string; url: string; headers?: Record<string, string>; data?: any }): Promise<T> {
+  request: function <T = any>(opts: {
+    method?: string;
+    url: string;
+    headers?: Record<string, string>;
+    data?: any;
+    allowCache?: boolean;
+    omitAuth?: boolean;
+    skipRateLimit?: boolean;
+  }): Promise<T> {
     return new Promise((resolve, reject) => {
+      if (this.isSecurityMode()) {
+        return reject(new Error('보안 시설 모드가 활성화되어 외부 Gist 통신이 차단되었습니다.'));
+      }
       if (typeof GM_xmlhttpRequest === 'undefined') {
         return reject(new Error('GM_xmlhttpRequest is not available. Check script permissions.'));
       }
+      const baseHeaders = this.headers({ allowCache: opts.allowCache, omitAuth: opts.omitAuth });
       GM_xmlhttpRequest({
         method: opts.method || 'GET',
         url: opts.url,
-        headers: opts.headers ? Object.assign(this.headers(), opts.headers) : this.headers(),
+        headers: opts.headers ? Object.assign(baseHeaders, opts.headers) : baseHeaders,
         data: opts.data ? JSON.stringify(opts.data) : null,
         onload: (res) => {
-          if (res.responseHeaders) {
+          if (res.responseHeaders && !opts.skipRateLimit) {
             this.updateRateLimit(res.responseHeaders);
           }
           if (res.status >= 200 && res.status < 300) {
@@ -219,6 +267,21 @@ export const TokiGist = {
         }
       });
     });
+  },
+
+  fetchGistFileContent: async function (file: any): Promise<any> {
+    if (!file) return {};
+    if (file.truncated || !file.content) {
+      const rawUrl = file.raw_url ? `${file.raw_url}${file.raw_url.includes('?') ? '&' : '?'}cb=${Date.now()}` : '';
+      if (!rawUrl) return {};
+      const res = await this.request({
+        url: rawUrl,
+        omitAuth: true,
+        skipRateLimit: true
+      });
+      return typeof res === 'string' ? JSON.parse(res || '{}') : res || {};
+    }
+    return typeof file.content === 'string' ? JSON.parse(file.content || '{}') : file.content || {};
   },
 
   pull: async function (options = { forceOverwrite: false }): Promise<boolean | false> {
@@ -267,14 +330,10 @@ export const TokiGist = {
         const file = data.files['toki_bookmarks_sync.json'];
         if (!file) throw new Error('File not found in Gist');
 
-        let content = file.content;
-        if (file.truncated || !content) {
-          content = await this.request({ url: `${file.raw_url}?cb=${Date.now()}` });
-        }
-
         let remoteData: BookmarkCollection;
         try {
-          const parsedData = ensureStructure(JSON.parse(content || '{}'));
+          const rawObj = await this.fetchGistFileContent(file);
+          const parsedData = ensureStructure(rawObj);
           remoteData = TokiDBMapper.deserialize(parsedData);
         } catch (parseErr) {
           console.error('Broken Gist JSON data:', parseErr);
@@ -284,105 +343,13 @@ export const TokiGist = {
 
         const remoteUpdatedAt = data.updated_at;
         const localData = TokiStore.getBookmarks();
-        const localNovelCount = Object.keys(localData.novel || {}).length;
-        const localManhwaCount = Object.keys(localData.manhwa || {}).length;
-        const localWebtoonCount = Object.keys(localData.webtoon || {}).length;
-        const isLocalEmpty = localNovelCount + localManhwaCount + localWebtoonCount === 0;
-
-        const merged: BookmarkCollection = {
-          manhwa: { ...localData.manhwa },
-          webtoon: { ...localData.webtoon },
-          novel: { ...localData.novel }
-        };
-        let hasChanges = false;
         const lastSyncAt = parseInt(TokiStorage.getItem(SYNC_AT_KEY) || '0', 10);
-        const categories: (keyof BookmarkCollection)[] = ['manhwa', 'webtoon', 'novel'];
 
-        for (const cat of categories) {
-          const remoteCatData = remoteData[cat] || {};
-          const localCatData = localData[cat] || {};
-
-          for (const [key, remoteItem] of Object.entries(remoteCatData)) {
-            const localItem = localCatData[key];
-            if (!localItem) {
-              const remoteTime = getEffectiveTime(remoteItem);
-              if (!options.forceOverwrite && isLocalEmpty === false && lastSyncAt > 0 && remoteTime <= lastSyncAt) {
-                hasChanges = true;
-              } else {
-                merged[cat][key] = remoteItem;
-                hasChanges = true;
-              }
-            } else {
-              if (options.forceOverwrite) {
-                merged[cat][key] = remoteItem;
-                hasChanges = true;
-              } else {
-                const localReadTime = localItem.lastReadAt || 0;
-                const remoteReadTime = remoteItem.lastReadAt || 0;
-                const localUpdateTime = Math.max(
-                  localItem.exactUpdatedAt || 0,
-                  localItem.parsedUpdatedAt || 0,
-                  localItem.latestUpdatedAt || 0,
-                  localItem.addedAt || 0
-                );
-                const remoteUpdateTime = Math.max(
-                  remoteItem.exactUpdatedAt || 0,
-                  remoteItem.parsedUpdatedAt || 0,
-                  remoteItem.latestUpdatedAt || 0,
-                  remoteItem.addedAt || 0
-                );
-
-                let itemChanged = false;
-                const mergedItem = { ...localItem };
-
-                if (remoteReadTime > localReadTime) {
-                  mergedItem.lastReadEp = remoteItem.lastReadEp;
-                  mergedItem.lastReadEpLink = remoteItem.lastReadEpLink;
-                  mergedItem.lastReadAt = remoteItem.lastReadAt;
-                  mergedItem.nextEp = remoteItem.nextEp;
-                  mergedItem.nextEpLink = remoteItem.nextEpLink;
-                  itemChanged = true;
-                } else if (remoteReadTime === localReadTime && remoteUpdateTime > localUpdateTime) {
-                  if (remoteItem.nextEpLink && !localItem.nextEpLink) {
-                    mergedItem.nextEp = remoteItem.nextEp;
-                    mergedItem.nextEpLink = remoteItem.nextEpLink;
-                    itemChanged = true;
-                  }
-                }
-
-                if (remoteUpdateTime > localUpdateTime) {
-                  mergedItem.latestEp = remoteItem.latestEp;
-                  mergedItem.exactUpdatedAt = remoteItem.exactUpdatedAt;
-                  mergedItem.parsedUpdatedAt = remoteItem.parsedUpdatedAt;
-                  mergedItem.latestUpdatedAt = remoteItem.latestUpdatedAt;
-                  mergedItem.status = remoteItem.status || localItem.status;
-                  mergedItem.genres = remoteItem.genres || localItem.genres;
-                  mergedItem.author = remoteItem.author || localItem.author;
-                  mergedItem.thumb = remoteItem.thumb || localItem.thumb;
-                  itemChanged = true;
-                }
-
-                if (itemChanged) {
-                  merged[cat][key] = mergedItem;
-                  hasChanges = true;
-                }
-              }
-            }
-          }
-
-          if (!options.forceOverwrite && !isLocalEmpty) {
-            for (const key of Object.keys(localCatData)) {
-              if (!remoteCatData[key]) {
-                const localItem = localCatData[key];
-                const addedTime = localItem.addedAt || 0;
-                if (lastSyncAt > 0 && addedTime < lastSyncAt) {
-                  delete merged[cat][key];
-                  hasChanges = true;
-                }
-              }
-            }
-          }
-        }
+        const { merged, hasChanges } = TokiStore.mergeBookmarkCollections(localData, remoteData, {
+          forceOverwrite: options.forceOverwrite,
+          isGistPull: true,
+          lastSyncAt
+        });
 
         if (hasChanges || options.forceOverwrite) {
           TokiStore.saveBookmarks(merged, { silent: true });
@@ -423,7 +390,8 @@ export const TokiGist = {
 
       const data = await this.request({
         url: `https://api.github.com/gists/${this.getGistId()}`,
-        headers
+        headers,
+        allowCache: Boolean(headers['If-Modified-Since'])
       });
 
       const remoteUpdatedAt = data.updated_at;
@@ -488,11 +456,7 @@ export const TokiGist = {
                 const data = await this.request({ url: `https://api.github.com/gists/${this.getGistId()}` });
                 const file = data.files['toki_bookmarks_sync.json'];
                 if (file) {
-                  let content = file.content;
-                  if (file.truncated || !content) {
-                    content = await this.request({ url: `${file.raw_url}?cb=${Date.now()}` });
-                  }
-                  const parsed = JSON.parse(content || '{}');
+                  const parsed = await this.fetchGistFileContent(file);
                   remoteBookmarkCount = ['novel', 'manhwa', 'webtoon'].reduce(
                     (sum, cat) => sum + Object.keys(parsed[cat] || {}).length,
                     0
@@ -532,7 +496,7 @@ export const TokiGist = {
 
           TokiStorage.setItem(REMOTE_AT_KEY, data.updated_at);
           TokiStorage.setItem(DIRTY_KEY, '0');
-          TokiStorage.setItem('toki_last_push_time', Date.now().toString());
+          TokiStorage.setItem(LAST_PUSH_TIME_KEY, Date.now().toString());
           TokiStorage.setItem(SYNC_AT_KEY, Date.now().toString());
           TokiStorage.removeItem(GIST_UNPUSHED_KEY);
 
@@ -557,7 +521,7 @@ export const TokiGist = {
     };
 
     const now = Date.now();
-    const lastPush = parseInt(TokiStorage.getItem('toki_last_push_time') || '0', 10);
+    const lastPush = parseInt(TokiStorage.getItem(LAST_PUSH_TIME_KEY) || '0', 10);
     const MIN_PUSH_INTERVAL = 10000;
 
     if (force) {

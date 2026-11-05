@@ -2,7 +2,7 @@
 // @name            토끼 마커
 // @name:ko         토끼 마커
 // @name:en         Toki Marker
-// @version         261029233700
+// @version         261105225900
 // @author          gemini
 // @description     비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko  비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
@@ -45,7 +45,7 @@
 		if (!no_symbols) __defProp(target, Symbol.toStringTag, { value: "Module" });
 		return target;
 	};
-	_css(":root,[data-theme=light]{--toki-bg:#fff;--toki-bg-sub:#f8f9fa;--toki-bg-input:#fff;--toki-border:#e9ecef;--toki-border-light:#eee;--toki-border-dashed:#dcdde1;--toki-text:#2d3436;--toki-text-sub:#636e72;--toki-text-muted:#a4b0be;--toki-text-label:#b2bec3;--toki-card-shadow:0 1px 3px #0000000a;--toki-highlight-bg:#ffebeb;--toki-highlight-border:#fcc;--toki-empty-bg:#f8f9fa;--toki-delete-bg:#f1f2f6;--toki-clr-pin-bg:#f1f2f6;--toki-clr-pin-border:#dfe6e9;--toki-clr-pin-hover:#e2e6e9;--toki-clr-card-bg:#f1f5f9;--toki-clr-card-border:#cbd5e1;--toki-pin-bg:#ffebeb;--toki-pin-hover:#ffe3e3;--toki-genre-bg:#f8f9fa;--toki-genre-border:#e9ecef;--toki-genre-hover:#e2e6e9;--toki-filter-bg:#fff;--toki-filter-border:#dcdde1;--toki-filter-hover:#f1f2f6;--toki-dropdown-bg:white;--toki-dropdown-shadow:0 4px 12px #00000026;--toki-done-bg:#64748b;--toki-done-text:#fff;--toki-modal-bg:#fff;--toki-modal-cancel:#dfe6e9;--toki-missing-bg:#ff6b811a;--toki-missing-border:#ff4757}[data-theme=dark]{--toki-bg:#1e1e2e;--toki-bg-sub:#181825;--toki-bg-input:#11111b;--toki-border:#313244;--toki-border-light:#313244;--toki-border-dashed:#45475a;--toki-text:#cdd6f4;--toki-text-sub:#a6adc8;--toki-text-muted:#6c7086;--toki-text-label:#585b70;--toki-card-shadow:0 1px 3px #0000004d;--toki-highlight-bg:#3b1c2a;--toki-highlight-border:#5a3040;--toki-empty-bg:#181825;--toki-delete-bg:#313244;--toki-clr-pin-bg:#313244;--toki-clr-pin-border:#45475a;--toki-clr-pin-hover:#45475a;--toki-clr-card-bg:#1e293b;--toki-clr-card-border:#334155;--toki-pin-bg:#3b1c2a;--toki-pin-hover:#3a2030;--toki-genre-bg:#181825;--toki-genre-border:#313244;--toki-genre-hover:#45475a;--toki-filter-bg:#1e1e2e;--toki-filter-border:#45475a;--toki-filter-hover:#313244;--toki-dropdown-bg:#1e1e2e;--toki-dropdown-shadow:0 4px 12px #00000080;--toki-done-bg:#475569;--toki-done-text:#f8fafc;--toki-modal-bg:#1e1e2e;--toki-modal-cancel:#313244}@keyframes pulseUP{0%{transform:scale(1);box-shadow:0 0 #ff4757b3}70%{transform:scale(1.05);box-shadow:0 0 0 4px #ff475700}to{transform:scale(1);box-shadow:0 0 #ff475700}}@keyframes toastFadeIn{0%{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}@keyframes modalFadeIn{0%{opacity:0}to{opacity:1}}@keyframes modalSlideIn{0%{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}@keyframes alertPulse{0%{border-color:#ff475766;box-shadow:0 0 #ff475733}50%{border-color:#ff4757;box-shadow:0 0 0 4px #ff475700}to{border-color:#ff475766;box-shadow:0 0 #ff475700}}@keyframes spin{to{transform:rotate(360deg)}}.toki-up-badge{color:#fff;white-space:nowrap;background-color:#ff4757;border-radius:4px;flex-shrink:0;justify-content:center;align-items:center;height:18px;padding:0 5px;font-size:11px;font-weight:900;line-height:1;animation:2s infinite pulseUP;display:inline-flex}.toki-clr-badge{background-color:var(--toki-done-bg);color:var(--toki-done-text);white-space:nowrap;border-radius:4px;flex-shrink:0;justify-content:center;align-items:center;height:18px;padding:0 5px;font-size:11px;font-weight:900;line-height:1;display:inline-flex}.toki-missing-badge{color:#fff;white-space:nowrap;background-color:#ff4757;border-radius:4px;flex-shrink:0;justify-content:center;align-items:center;height:18px;margin-right:6px;padding:0 5px;font-size:11px;font-weight:900;line-height:1;display:inline-flex}.toki-card.is-missing{animation:2.5s infinite alertPulse;background:var(--toki-missing-bg)!important;border-color:var(--toki-missing-border)!important}.toki-card.is-clr{background:var(--toki-clr-card-bg)!important;border-color:var(--toki-clr-card-border)!important}.toki-recovery-modal{background:var(--toki-modal-bg);text-align:left;border-radius:12px;width:400px;max-width:90%;padding:24px;animation:.3s forwards modalSlideIn;box-shadow:0 10px 25px #0003}.toki-recovery-modal .toki-spinner{border:4px solid var(--toki-border);border-top-color:#ff4757;border-radius:50%;width:40px;height:40px;margin:20px auto;animation:1s linear infinite spin}.toki-recovery-item{border:1px solid var(--toki-border);cursor:pointer;background:var(--toki-bg-sub);border-radius:8px;gap:12px;margin-bottom:8px;padding:12px;transition:all .2s;display:flex}@media (hover:hover){.toki-recovery-item:hover{background:#ff47570d;border-color:#ff4757;transform:translateY(-2px)}}.toki-control-bar{background:var(--toki-bg-sub);border:1px solid var(--toki-border);box-shadow:var(--toki-card-shadow);border-radius:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin:15px 0 25px;padding:12px 16px;display:flex}.toki-card{background:var(--toki-bg);border:1px solid var(--toki-border-light);box-shadow:var(--toki-card-shadow);border-radius:8px;flex-direction:column;gap:12px;margin-bottom:12px;padding:12px;display:flex}.toki-card-top{color:inherit;align-items:center;text-decoration:none;display:flex}.toki-thumb{background:var(--toki-delete-bg);border-radius:6px;flex-shrink:0;width:80px;height:100px;overflow:hidden}.toki-thumb img{object-fit:cover;width:100%;height:100%}.toki-info{flex-direction:column;justify-content:center;width:100%;padding-left:15px;display:flex}.toki-title{color:var(--toki-text);word-break:keep-all;align-items:center;gap:6px;margin-bottom:4px;font-size:16px;font-weight:800;line-height:1.4;display:flex}.toki-title .title-text{flex:1}.toki-genre{color:var(--toki-text-muted);margin-bottom:4px;font-size:11.5px;font-weight:500}.toki-author{color:var(--toki-text-sub);margin-bottom:4px;font-size:12px;font-weight:600}.toki-meta-box{flex-direction:column;gap:4px;display:flex}.toki-meta-row{color:var(--toki-text-sub);align-items:center;font-size:13px;display:flex}.toki-date-sub{color:var(--toki-text-muted);margin-left:6px;font-size:11px}.toki-actions{gap:8px;width:100%;display:flex}.toki-btn{text-align:center;cursor:pointer;border:none;border-radius:6px;justify-content:center;align-items:center;padding:10px 0;font-size:13px;font-weight:700;text-decoration:none;transition:filter .2s;display:flex}@media (hover:hover){.toki-btn:hover{filter:brightness(.95);color:#fff}}#toki-toast-container{z-index:10000001;flex-direction:column-reverse;align-items:center;gap:10px;display:flex;position:fixed;bottom:20px;left:50%;transform:translate(-50%)}.toki-toast{color:#fff;pointer-events:none;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);white-space:nowrap;text-align:center;background:#2d3436f2;border:1px solid #ffffff1a;border-radius:50px;width:max-content;min-width:160px;padding:12px 24px;font-size:14px;font-weight:700;transition:opacity .2s,transform .2s;animation:.3s ease-out toastFadeIn;box-shadow:0 4px 15px #0003}.toki-toast.success{background:#00b894f2}.toki-toast.error{background:#ff4757f2}.toki-toast.hiding{opacity:0;transform:translateY(10px)}.toki-modal-backdrop{z-index:10000000;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);background:#00000080;justify-content:center;align-items:center;width:100%;height:100%;animation:.2s modalFadeIn;display:flex;position:fixed;top:0;left:0}.toki-modal{background:var(--toki-modal-bg);text-align:center;border-radius:12px;width:320px;max-width:90%;padding:24px;animation:.3s forwards modalSlideIn;box-shadow:0 10px 25px #0003}.toki-modal-title{color:var(--toki-text);margin-bottom:10px;font-size:18px;font-weight:800}.toki-modal-desc{color:var(--toki-text-sub);margin-bottom:20px;font-size:14px;line-height:1.5}.toki-modal-btns{justify-content:center;gap:10px;display:flex}.toki-modal-btn{cursor:pointer;border:none;border-radius:8px;flex:1;padding:10px;font-size:14px;font-weight:700}.toki-modal-btn.cancel{color:#2d3436;background:#dfe6e9}@media (hover:hover){.toki-modal-btn.cancel:hover{background:#b2bec3}}.toki-modal-btn.confirm{color:#fff;background:#ff4757}.toki-modal-btn.primary{color:#fff;background:#0984e3}.toki-filter-bar{flex-wrap:wrap;align-items:center;gap:8px;display:flex}.toki-filter-btn{cursor:pointer;border:1px solid var(--toki-filter-border);background:var(--toki-filter-bg);color:var(--toki-text-sub);-webkit-user-select:none;user-select:none;border-radius:20px;align-items:center;gap:6px;padding:6px 12px;font-size:13px;font-weight:700;transition:all .2s;display:flex}@media (hover:hover){.toki-filter-btn:hover{background:var(--toki-filter-hover)}}.toki-filter-btn.active{color:#fff;background:#0984e3;border-color:#0984e3}.toki-filter-btn.reset{color:#fff;background:#ff7675;border-color:#ff7675}@media (hover:hover){.toki-filter-btn.reset:hover{background:#d63031}}.toki-dropdown{position:relative}.toki-dropdown-menu{background:var(--toki-dropdown-bg);border:1px solid var(--toki-filter-border);box-shadow:var(--toki-dropdown-shadow);z-index:100;border-radius:8px;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;width:600px;max-width:90vw;max-height:400px;margin-top:5px;padding:12px;display:none;position:absolute;top:100%;left:0;overflow-y:auto}.toki-dropdown-menu.show{display:grid}.toki-genre-item{cursor:pointer;background:var(--toki-genre-bg);border:1px solid var(--toki-genre-border);color:var(--toki-text-sub);border-radius:6px;justify-content:center;align-items:center;gap:4px;padding:6px 8px;font-size:12px;font-weight:700;transition:all .15s;display:flex}@media (hover:hover){.toki-genre-item:hover{background:var(--toki-genre-hover)}}.toki-genre-item.active{color:#fff;background:#0984e3;border-color:#0984e3}.toki-genre-item.active .chk{display:inline-block}.toki-genre-item .chk{margin-right:2px;display:none}.toki-mode-btn{cursor:pointer;color:#fff;-webkit-user-select:none;user-select:none;background:#2d3436;border:1px solid #2d3436;border-radius:20px;align-items:center;gap:6px;padding:6px 12px;font-size:13px;font-weight:900;transition:all .2s;display:flex}@media (hover:hover){.toki-mode-btn:hover{background:#636e72;border-color:#636e72}}.toki-mode-btn.or-mode{background:#00b894;border-color:#00b894}@media (hover:hover){.toki-mode-btn.or-mode:hover{background:#55efc4;border-color:#55efc4}}.toki-pin-toggle{color:#ff4757;cursor:pointer;background:var(--toki-pin-bg);border:1px solid var(--toki-highlight-border);-webkit-user-select:none;user-select:none;border-radius:6px;align-items:center;gap:4px;padding:6px 10px;font-size:13px;font-weight:800;transition:all .2s;display:flex}@media (hover:hover){.toki-pin-toggle:hover{background:var(--toki-pin-hover)}}.toki-pin-toggle input{cursor:pointer;margin:0}.toki-pin-toggle.clr-pin{color:var(--toki-text-sub);background:var(--toki-clr-pin-bg);border-color:var(--toki-clr-pin-border)}@media (hover:hover){.toki-pin-toggle.clr-pin:hover{background:var(--toki-clr-pin-hover)}}.toki-pin-toggle:has(input:checked){background:#ff47570d;border-color:#ff4757}.toki-pin-toggle.clr-pin:has(input:checked){background:#00b8940d;border-color:#00b894}.toki-sync-modal-bg{z-index:2000001;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:#0009;justify-content:center;align-items:center;width:100%;height:100%;animation:.2s modalFadeIn;display:flex;position:fixed;top:0;left:0}.toki-sync-modal-box{background:var(--toki-modal-bg);border-radius:16px;width:380px;max-width:90%;padding:28px;animation:.3s forwards modalSlideIn;position:relative;box-shadow:0 15px 35px #0000004d}.toki-sync-title{color:var(--toki-text);justify-content:space-between;align-items:center;margin-bottom:12px;font-size:20px;font-weight:900;display:flex}.toki-sync-title .status-toggle{color:#636e72;cursor:pointer;-webkit-user-select:none;user-select:none;background:#dfe6e9;border:1px solid #b2bec3;border-radius:20px;padding:4px 12px;font-size:11px;transition:all .2s}@media (hover:hover){.toki-sync-title .status-toggle:hover{background:#b2bec3}}.toki-sync-title .status-toggle.on{color:#fff;background:#00b894;border-color:#00b894}@media (hover:hover){.toki-sync-title .status-toggle.on:hover{background:#00a383}}.toki-sync-desc{color:var(--toki-text-sub);text-align:left;margin-bottom:20px;font-size:13.5px;line-height:1.6}.toki-sync-input{border:1px solid var(--toki-filter-border);background:var(--toki-bg-input);width:100%;color:var(--toki-text);box-sizing:border-box;border-radius:8px;margin-bottom:20px;padding:12px;font-family:monospace;font-size:13px}.toki-sync-btns{grid-template-columns:repeat(3,1fr);gap:10px;display:grid}.toki-sync-btn{cursor:pointer;background:var(--toki-bg-sub);color:var(--toki-text-sub);border:none;border:1px solid var(--toki-border);border-radius:8px;padding:12px 5px;font-size:13px;font-weight:700;transition:all .2s}.toki-sync-btn.primary{color:#fff;background:#0984e3;border-color:#0984e3}.toki-sync-btn.success{color:#fff;background:#00b894;border-color:#00b894}.toki-sync-btn.cancel{color:#2d3436;background:#f1f2f6;border:1px solid #dfe6e9}@media (hover:hover){.toki-sync-btn:hover{opacity:.9;transform:translateY(-1px)}}.toki-sync-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}.toki-stats-grid{grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:15px;padding:0 5px;display:grid}.toki-stat-item{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:10px;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:10px 5px;display:flex}.toki-stat-item .label{color:var(--toki-text-muted);font-size:11px;font-weight:800}.toki-stat-item .value{color:var(--toki-text);font-size:15px;font-weight:900}.toki-pc .toki-card{border-radius:8px;transition:all .2s}@media (hover:hover){.toki-pc .toki-card:hover{border-color:#0984e3;transform:translateY(-2px);box-shadow:0 4px 12px #0000001a}}.toki-pc .toki-actions{gap:10px;width:100%;margin-top:5px;display:flex}.toki-pc .toki-btn-main,.toki-pc .toki-btn-sub{flex:1}.toki-pc .toki-btn-del{flex:0 0 85px;background:var(--toki-delete-bg)!important;color:var(--toki-text-sub)!important}.toki-pc .btn-import,.toki-pc .btn-export{color:#fff!important;background:#2d3436!important}.toki-pc .toki-title .title-text{flex:none}.toki-pc #sortSelect{border-color:var(--toki-filter-border);height:32px;font-size:13px;transition:border-color .2s}.toki-pc #sortSelect:focus{border-color:#0984e3}.toki-mobile .toki-category-tabs{border-radius:10px;gap:6px;margin-bottom:12px;padding:4px}.toki-mobile .toki-tab-btn{border-radius:8px;gap:4px;padding:10px 4px;font-size:13px}.toki-mobile .tab-badge.has-up{padding:1px 4px;font-size:9.5px}.toki-mobile .toki-stats-grid{grid-template-columns:repeat(4,1fr)}.toki-mobile .toki-stat-item.total{flex-direction:row;grid-column:span 4;justify-content:space-between;padding:12px 20px}.toki-mobile .toki-control-bar{border-radius:12px;flex-direction:column;align-items:stretch;gap:12px;margin:10px 0;padding:14px}.toki-mobile .toki-filter-bar{grid-template-columns:repeat(4,1fr);gap:8px;display:grid}.toki-mobile .toki-filter-btn,.toki-mobile .toki-mode-btn,.toki-mobile .toki-dropdown{justify-content:center;width:100%;padding:10px 0;font-size:12px}.toki-mobile #btnFilterReset,.toki-mobile #btnFilterMode{grid-column:span 1}.toki-mobile .toki-dropdown{grid-column:span 2}.toki-mobile .state-toggle{grid-column:span 1}.toki-mobile #sortDirBtn .toki-icon-blue{font-weight:900;color:#0984e3!important}.toki-mobile .toki-sort-row{border-top:1px dashed var(--toki-border);flex-direction:column;gap:10px;padding-top:5px;display:flex}.toki-mobile .toki-sort-main{align-items:center;gap:8px;display:flex}.toki-mobile #sortSelect{border:1px solid var(--toki-filter-border);background:var(--toki-bg-input);height:44px;color:var(--toki-text);border-radius:6px;flex:1;font-weight:700}.toki-mobile #sortDirBtn{width:100px;height:44px;margin-right:0!important}.toki-mobile .toki-pin-group{grid-template-columns:1fr 1fr;gap:8px;display:grid}.toki-mobile .toki-pin-toggle{box-sizing:border-box;border-width:2px;justify-content:center;height:48px;padding:12px;font-size:12px}.toki-mobile .toki-pin-toggle input{width:18px;height:18px}.toki-mobile .toki-sync-group{flex-direction:column;gap:8px;display:flex}.toki-mobile .toki-action-row{grid-template-columns:1fr 1fr;gap:8px;display:grid}.toki-mobile .toki-action-row button{color:#fff;cursor:pointer;border:none;border-radius:8px;height:48px;font-size:13px;font-weight:800}.toki-mobile .btn-import,.toki-mobile .btn-export{background:#2d3436!important}.toki-mobile #syncSettingsBtn{background:#4b6584!important}.toki-mobile #checkUpdatesBtn{box-shadow:0 2px 5px #0984e34d}.toki-mobile .toki-sync-group button{width:100%;margin:0}.toki-mobile button,.toki-mobile .toki-btn,.toki-mobile .toki-pin-toggle,.toki-mobile select{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .2s cubic-bezier(.25,1,.5,1),opacity .2s}@media (hover:none){.toki-mobile button:active,.toki-mobile .toki-btn:active,.toki-mobile .toki-pin-toggle:active{opacity:.7;transition:transform 50ms,opacity 50ms;transform:scale(.95)}.toki-scan-btn:active{opacity:1;transform:none}}.toki-scan-btn{will-change:transform;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .4s cubic-bezier(.25,1,.5,1),background-color .4s;background-color:#0984e3!important}.toki-scan-btn.pressing{transform:scale(.95);background-color:#0652dd!important}.toki-scan-btn .scan-icon{transition:transform 1s linear;display:inline-block}.toki-scan-btn.pressing .scan-icon{transform:rotate(360deg)}.toki-scan-btn.scanning .scan-icon{animation:1s linear infinite toki-spin}@keyframes toki-spin{to{transform:rotate(360deg)}}.toki-scan-btn .btn-text{transition:opacity .2s;display:inline-block}.toki-scan-btn.fade-out .btn-text{opacity:0}.toki-mobile .toki-card{border-radius:12px;padding:12px}.toki-mobile .toki-thumb{width:75px;height:100px}.toki-mobile .toki-title{font-size:16px;line-height:1.4}.toki-mobile .toki-actions{margin-top:12px;align-items:stretch!important;gap:8px!important;display:flex!important}.toki-mobile .toki-actions .toki-btn{border-radius:10px!important;justify-content:center!important;align-items:center!important;height:52px!important;margin:0!important;padding:14px 0!important;font-size:12px!important;display:flex!important}.toki-mobile .toki-actions .toki-btn-main,.toki-mobile .toki-actions .toki-btn-sub{flex:1!important}.toki-mobile .toki-actions .toki-btn-del{font-weight:700;background:var(--toki-delete-bg)!important;border:1px solid var(--toki-border)!important;color:var(--toki-text-sub)!important;flex:0 0 75px!important}.toki-mobile .toki-dropdown-menu{z-index:2000000;border-radius:24px;grid-template-columns:repeat(2,1fr);gap:12px;width:90%;max-width:420px;max-height:85vh;padding:24px;position:fixed;top:50%;left:50%;overflow-y:auto;transform:translate(-50%,-50%);box-shadow:0 0 0 9999px #000000bf,0 25px 50px #00000080}.toki-mobile .toki-genre-item{border-radius:10px;padding:14px 8px;font-size:14px}.toki-mobile-close{cursor:pointer;color:#fff!important;text-align:center!important;background:#2d3436!important;border-radius:12px!important;grid-column:1/-1!important;margin-top:15px!important;padding:16px!important;font-size:15px!important;font-weight:800!important;box-shadow:0 4px 10px #0003!important}.toki-sort-item{cursor:pointer;color:var(--toki-text-sub);border-radius:6px;padding:10px 15px;font-size:13px;font-weight:700;transition:all .2s}@media (hover:hover){.toki-sort-item:hover{background:var(--toki-bg-sub);color:#0984e3}}.toki-sort-item.active{color:#fff;background:#0984e3}.toki-icon-blue{display:none}.toki-search-wrap{background:var(--toki-bg-input);border:1px solid var(--toki-filter-border);border-radius:6px;align-items:center;height:34px;padding:0 10px;transition:border-color .2s,box-shadow .2s;display:flex;position:relative}.toki-search-wrap:focus-within{border-color:#0984e3;box-shadow:0 0 0 3px #0984e326}.toki-search-icon{color:var(--toki-text-muted);-webkit-user-select:none;user-select:none;margin-right:8px;font-size:13px}#toki-search-input{color:var(--toki-text);background:0 0;border:none;outline:none;width:180px;height:100%;padding:0;font-size:13px;font-weight:600}#toki-search-input::placeholder{color:var(--toki-text-muted);font-weight:500}.toki-search-clear{color:var(--toki-text-muted);cursor:pointer;background:0 0;border:none;justify-content:center;align-items:center;margin-left:6px;padding:0 4px;font-size:12px;font-weight:700;transition:color .2s;display:flex}@media (hover:hover){.toki-search-clear:hover{color:#ff4757}}.toki-mobile .toki-search-wrap{box-sizing:border-box;border-radius:8px;width:100%;height:44px;margin-bottom:8px}.toki-mobile #toki-search-input{width:100%;font-size:14px}.toki-mobile .toki-search-icon{font-size:15px}.toki-mobile .toki-search-clear{padding:0 8px;font-size:14px}.my-local-fav-heart{z-index:10!important;background:#0006!important;border-radius:50%!important;justify-content:center!important;align-items:center!important;width:38px!important;height:38px!important;padding:0!important;transition:background-color .2s,transform .2s!important;display:flex!important}@media (hover:hover){.my-local-fav-heart:hover{background:#0009!important;transform:scale(1.1)!important}}.my-local-fav-heart svg{transition:transform .2s,fill .2s,stroke .2s!important}.my-local-fav-heart:active svg{transform:scale(.8)!important}.toki-category-tabs{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:12px;gap:12px;margin-bottom:20px;padding:6px;display:flex}.toki-tab-btn{color:var(--toki-text-sub);cursor:pointer;background:0 0;border:none;border-radius:9px;flex:1;justify-content:center;align-items:center;gap:8px;padding:12px 16px;font-size:14.5px;font-weight:800;transition:all .25s cubic-bezier(.4,0,.2,1);display:flex}@media (hover:hover){.toki-tab-btn:hover{background:var(--toki-bg);color:var(--toki-text);transform:translateY(-1px)}}.toki-tab-btn.active{background:#0984e31f;border:1px solid #0984e366;box-shadow:0 4px 12px #0984e333;color:#0984e3!important}.tab-badge{background:var(--toki-border);color:var(--toki-text-muted);border-radius:10px;padding:2px 6px;font-size:10px;font-weight:900;display:none}.tab-badge.has-up{background:#ff4757;border-radius:10px;justify-content:center;align-items:center;font-size:10.5px;animation:2s infinite pulseUP;display:inline-flex;box-shadow:0 2px 6px #ff475766;color:#fff!important}");
+	_css(":root,[data-theme=light]{--toki-bg:#fff;--toki-bg-sub:#f8f9fa;--toki-bg-input:#fff;--toki-border:#e9ecef;--toki-border-light:#eee;--toki-border-dashed:#dcdde1;--toki-text:#2d3436;--toki-text-sub:#636e72;--toki-text-muted:#a4b0be;--toki-text-label:#b2bec3;--toki-card-shadow:0 1px 3px #0000000a;--toki-highlight-bg:#ffebeb;--toki-highlight-border:#fcc;--toki-empty-bg:#f8f9fa;--toki-delete-bg:#f1f2f6;--toki-clr-pin-bg:#f1f2f6;--toki-clr-pin-border:#dfe6e9;--toki-clr-pin-hover:#e2e6e9;--toki-clr-card-bg:#f1f5f9;--toki-clr-card-border:#cbd5e1;--toki-pin-bg:#ffebeb;--toki-pin-hover:#ffe3e3;--toki-genre-bg:#f8f9fa;--toki-genre-border:#e9ecef;--toki-genre-hover:#e2e6e9;--toki-filter-bg:#fff;--toki-filter-border:#dcdde1;--toki-filter-hover:#f1f2f6;--toki-dropdown-bg:white;--toki-dropdown-shadow:0 4px 12px #00000026;--toki-done-bg:#64748b;--toki-done-text:#fff;--toki-modal-bg:#fff;--toki-modal-cancel:#dfe6e9;--toki-missing-bg:#ff6b811a;--toki-missing-border:#ff4757}[data-theme=dark]{--toki-bg:#1e1e2e;--toki-bg-sub:#181825;--toki-bg-input:#11111b;--toki-border:#313244;--toki-border-light:#313244;--toki-border-dashed:#45475a;--toki-text:#cdd6f4;--toki-text-sub:#a6adc8;--toki-text-muted:#6c7086;--toki-text-label:#585b70;--toki-card-shadow:0 1px 3px #0000004d;--toki-highlight-bg:#3b1c2a;--toki-highlight-border:#5a3040;--toki-empty-bg:#181825;--toki-delete-bg:#313244;--toki-clr-pin-bg:#313244;--toki-clr-pin-border:#45475a;--toki-clr-pin-hover:#45475a;--toki-clr-card-bg:#1e293b;--toki-clr-card-border:#334155;--toki-pin-bg:#3b1c2a;--toki-pin-hover:#3a2030;--toki-genre-bg:#181825;--toki-genre-border:#313244;--toki-genre-hover:#45475a;--toki-filter-bg:#1e1e2e;--toki-filter-border:#45475a;--toki-filter-hover:#313244;--toki-dropdown-bg:#1e1e2e;--toki-dropdown-shadow:0 4px 12px #00000080;--toki-done-bg:#475569;--toki-done-text:#f8fafc;--toki-modal-bg:#1e1e2e;--toki-modal-cancel:#313244}@keyframes pulseUP{0%{transform:scale(1);box-shadow:0 0 #ff4757b3}70%{transform:scale(1.05);box-shadow:0 0 0 4px #ff475700}to{transform:scale(1);box-shadow:0 0 #ff475700}}@keyframes toastFadeIn{0%{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}@keyframes modalFadeIn{0%{opacity:0}to{opacity:1}}@keyframes modalSlideIn{0%{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}@keyframes alertPulse{0%{border-color:#ff475766;box-shadow:0 0 #ff475733}50%{border-color:#ff4757;box-shadow:0 0 0 4px #ff475700}to{border-color:#ff475766;box-shadow:0 0 #ff475700}}@keyframes spin{to{transform:rotate(360deg)}}.toki-up-badge{color:#fff;white-space:nowrap;background-color:#ff4757;border-radius:4px;flex-shrink:0;justify-content:center;align-items:center;height:18px;padding:0 5px;font-size:11px;font-weight:900;line-height:1;animation:2s infinite pulseUP;display:inline-flex}.toki-clr-badge{background-color:var(--toki-done-bg);color:var(--toki-done-text);white-space:nowrap;border-radius:4px;flex-shrink:0;justify-content:center;align-items:center;height:18px;padding:0 5px;font-size:11px;font-weight:900;line-height:1;display:inline-flex}.toki-missing-badge{color:#fff;white-space:nowrap;background-color:#ff4757;border-radius:4px;flex-shrink:0;justify-content:center;align-items:center;height:18px;margin-right:6px;padding:0 5px;font-size:11px;font-weight:900;line-height:1;display:inline-flex}.toki-card.is-missing{animation:2.5s infinite alertPulse;background:var(--toki-missing-bg)!important;border-color:var(--toki-missing-border)!important}.toki-card.is-clr{background:var(--toki-clr-card-bg)!important;border-color:var(--toki-clr-card-border)!important}.toki-recovery-modal{background:var(--toki-modal-bg);text-align:left;border-radius:12px;width:400px;max-width:90%;padding:24px;animation:.3s forwards modalSlideIn;box-shadow:0 10px 25px #0003}.toki-recovery-modal .toki-spinner{border:4px solid var(--toki-border);border-top-color:#ff4757;border-radius:50%;width:40px;height:40px;margin:20px auto;animation:1s linear infinite spin}.toki-recovery-item{border:1px solid var(--toki-border);cursor:pointer;background:var(--toki-bg-sub);border-radius:8px;gap:12px;margin-bottom:8px;padding:12px;transition:all .2s;display:flex}@media (hover:hover){.toki-recovery-item:hover{background:#ff47570d;border-color:#ff4757;transform:translateY(-2px)}}.toki-control-bar{background:var(--toki-bg-sub);border:1px solid var(--toki-border);box-shadow:var(--toki-card-shadow);border-radius:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin:15px 0 25px;padding:12px 16px;display:flex}.toki-card{background:var(--toki-bg);border:1px solid var(--toki-border-light);box-shadow:var(--toki-card-shadow);border-radius:8px;flex-direction:column;gap:12px;margin-bottom:12px;padding:12px;display:flex}.toki-card-top{color:inherit;align-items:center;text-decoration:none;display:flex}.toki-thumb{background:var(--toki-delete-bg);border-radius:6px;flex-shrink:0;width:80px;height:100px;overflow:hidden}.toki-thumb img{object-fit:cover;width:100%;height:100%}.toki-info{flex-direction:column;justify-content:center;width:100%;padding-left:15px;display:flex}.toki-title{color:var(--toki-text);word-break:keep-all;align-items:center;gap:6px;margin-bottom:4px;font-size:16px;font-weight:800;line-height:1.4;display:flex}.toki-title .title-text{flex:1}.toki-genre{color:var(--toki-text-muted);margin-bottom:4px;font-size:11.5px;font-weight:500}.toki-author{color:var(--toki-text-sub);margin-bottom:4px;font-size:12px;font-weight:600}.toki-meta-box{flex-direction:column;gap:4px;display:flex}.toki-meta-row{color:var(--toki-text-sub);align-items:center;font-size:13px;display:flex}.toki-date-sub{color:var(--toki-text-muted);margin-left:6px;font-size:11px}.toki-actions{gap:8px;width:100%;display:flex}.toki-btn{text-align:center;cursor:pointer;border:none;border-radius:6px;justify-content:center;align-items:center;padding:10px 0;font-size:13px;font-weight:700;text-decoration:none;transition:filter .2s;display:flex}@media (hover:hover){.toki-btn:hover{filter:brightness(.95);color:#fff}}#toki-toast-container{z-index:10000001;flex-direction:column-reverse;align-items:center;gap:10px;display:flex;position:fixed;bottom:20px;left:50%;transform:translate(-50%)}.toki-toast{color:#fff;pointer-events:none;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);white-space:nowrap;text-align:center;background:#2d3436f2;border:1px solid #ffffff1a;border-radius:50px;width:max-content;min-width:160px;padding:12px 24px;font-size:14px;font-weight:700;transition:opacity .2s,transform .2s;animation:.3s ease-out toastFadeIn;box-shadow:0 4px 15px #0003}.toki-toast.success{background:#00b894f2}.toki-toast.error{background:#ff4757f2}.toki-toast.hiding{opacity:0;transform:translateY(10px)}.toki-modal-backdrop{z-index:10000000;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);background:#00000080;justify-content:center;align-items:center;width:100%;height:100%;animation:.2s modalFadeIn;display:flex;position:fixed;top:0;left:0}.toki-modal{background:var(--toki-modal-bg);text-align:center;border-radius:12px;width:320px;max-width:90%;padding:24px;animation:.3s forwards modalSlideIn;box-shadow:0 10px 25px #0003}.toki-modal-title{color:var(--toki-text);margin-bottom:10px;font-size:18px;font-weight:800}.toki-modal-desc{color:var(--toki-text-sub);margin-bottom:20px;font-size:14px;line-height:1.5}.toki-modal-btns{justify-content:center;gap:10px;display:flex}.toki-modal-btn{cursor:pointer;border:none;border-radius:8px;flex:1;padding:10px;font-size:14px;font-weight:700}.toki-modal-btn.cancel{color:#2d3436;background:#dfe6e9}@media (hover:hover){.toki-modal-btn.cancel:hover{background:#b2bec3}}.toki-modal-btn.confirm{color:#fff;background:#ff4757}.toki-modal-btn.primary{color:#fff;background:#0984e3}.toki-filter-bar{flex-wrap:wrap;align-items:center;gap:8px;display:flex}.toki-filter-btn{cursor:pointer;border:1px solid var(--toki-filter-border);background:var(--toki-filter-bg);color:var(--toki-text-sub);-webkit-user-select:none;user-select:none;border-radius:20px;align-items:center;gap:6px;padding:6px 12px;font-size:13px;font-weight:700;transition:all .2s;display:flex}@media (hover:hover){.toki-filter-btn:hover{background:var(--toki-filter-hover)}}.toki-filter-btn.active{color:#fff;background:#0984e3;border-color:#0984e3}.toki-filter-btn.reset{color:#fff;background:#ff7675;border-color:#ff7675}@media (hover:hover){.toki-filter-btn.reset:hover{background:#d63031}}.toki-dropdown{position:relative}.toki-dropdown-menu{background:var(--toki-dropdown-bg);border:1px solid var(--toki-filter-border);box-shadow:var(--toki-dropdown-shadow);z-index:100;border-radius:8px;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;width:600px;max-width:90vw;max-height:400px;margin-top:5px;padding:12px;display:none;position:absolute;top:100%;left:0;overflow-y:auto}.toki-dropdown-menu.show{display:grid}.toki-genre-item{cursor:pointer;background:var(--toki-genre-bg);border:1px solid var(--toki-genre-border);color:var(--toki-text-sub);border-radius:6px;justify-content:center;align-items:center;gap:4px;padding:6px 8px;font-size:12px;font-weight:700;transition:all .15s;display:flex}@media (hover:hover){.toki-genre-item:hover{background:var(--toki-genre-hover)}}.toki-genre-item.active{color:#fff;background:#0984e3;border-color:#0984e3}.toki-genre-item.active .chk{display:inline-block}.toki-genre-item .chk{margin-right:2px;display:none}.toki-mode-btn{cursor:pointer;color:#fff;-webkit-user-select:none;user-select:none;background:#2d3436;border:1px solid #2d3436;border-radius:20px;align-items:center;gap:6px;padding:6px 12px;font-size:13px;font-weight:900;transition:all .2s;display:flex}@media (hover:hover){.toki-mode-btn:hover{background:#636e72;border-color:#636e72}}.toki-mode-btn.or-mode{background:#00b894;border-color:#00b894}@media (hover:hover){.toki-mode-btn.or-mode:hover{background:#55efc4;border-color:#55efc4}}.toki-pin-toggle{color:#ff4757;cursor:pointer;background:var(--toki-pin-bg);border:1px solid var(--toki-highlight-border);-webkit-user-select:none;user-select:none;border-radius:6px;align-items:center;gap:4px;padding:6px 10px;font-size:13px;font-weight:800;transition:all .2s;display:flex}@media (hover:hover){.toki-pin-toggle:hover{background:var(--toki-pin-hover)}}.toki-pin-toggle input{cursor:pointer;margin:0}.toki-pin-toggle.clr-pin{color:var(--toki-text-sub);background:var(--toki-clr-pin-bg);border-color:var(--toki-clr-pin-border)}@media (hover:hover){.toki-pin-toggle.clr-pin:hover{background:var(--toki-clr-pin-hover)}}.toki-pin-toggle:has(input:checked){background:#ff47570d;border-color:#ff4757}.toki-pin-toggle.clr-pin:has(input:checked){background:#00b8940d;border-color:#00b894}.toki-sync-modal-bg{z-index:2000001;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:#0009;justify-content:center;align-items:center;width:100%;height:100%;animation:.2s modalFadeIn;display:flex;position:fixed;top:0;left:0}.toki-sync-modal-box{background:var(--toki-modal-bg);border-radius:16px;width:380px;max-width:90%;padding:28px;animation:.3s forwards modalSlideIn;position:relative;box-shadow:0 15px 35px #0000004d}.toki-unified-sync-modal{text-align:left;box-sizing:border-box;width:500px;max-width:94%;max-height:92vh;padding:22px;overflow-y:auto}.toki-sync-title{color:var(--toki-text);flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:19px;font-weight:900;display:flex}.status-toggle{color:#636e72;cursor:pointer;-webkit-user-select:none;user-select:none;white-space:nowrap;background:#dfe6e9;border:1px solid #b2bec3;border-radius:20px;padding:4px 12px;font-size:11px;font-weight:800;transition:all .2s}@media (hover:hover){.status-toggle:hover{color:#2d3436;background:#b2bec3}}.status-toggle.on{color:#fff;background:#00b894;border-color:#00b894}@media (hover:hover){.status-toggle.on:hover{background:#00a383}}.toki-sync-section{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:12px;margin-bottom:12px;padding:14px;transition:opacity .2s}.toki-sync-section-header{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;display:flex}.toki-sync-section-title{color:var(--toki-text);font-size:13.5px;font-weight:900}.toki-sync-section-sub{color:var(--toki-text-sub);font-size:11px;font-weight:600}.toki-sync-desc{color:var(--toki-text-sub);text-align:left;margin-bottom:20px;font-size:13.5px;line-height:1.6}.toki-sync-input{border:1px solid var(--toki-filter-border);background:var(--toki-bg-input);width:100%;color:var(--toki-text);box-sizing:border-box;border-radius:8px;margin-bottom:20px;padding:12px;font-family:monospace;font-size:13px}.toki-sync-btns{grid-template-columns:repeat(3,1fr);gap:10px;display:grid}.toki-sync-btn{cursor:pointer;background:var(--toki-bg);color:var(--toki-text);border:none;border:1px solid var(--toki-filter-border);border-radius:8px;padding:12px 5px;font-size:12.5px;font-weight:800;transition:all .2s}.toki-sync-btn.primary{color:#fff;background:#0984e3;border-color:#0984e3}.toki-sync-btn.success{color:#fff;background:#00b894;border-color:#00b894}.toki-sync-btn.cancel{background:var(--toki-modal-cancel);color:var(--toki-text);border:1px solid var(--toki-border)}@media (hover:hover){.toki-sync-btn:hover{opacity:.92;transform:translateY(-1px)}}.toki-sync-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}.toki-sec-banner{background:var(--toki-bg-sub);border:1px solid var(--toki-border);text-align:left;border-radius:10px;margin-bottom:16px;padding:12px;transition:all .2s}.toki-sec-banner.active{background:#e67e2214;border-color:#e67e22}.toki-sec-badge{color:#e67e22;background:#e67e2226;border:1px solid #e67e2266;border-radius:20px;padding:4px 10px;font-size:11px;font-weight:800}.toki-transfer-field{margin-bottom:12px}.toki-transfer-label{color:var(--toki-text);margin-bottom:6px;font-size:12.5px;font-weight:800;display:block}.toki-transfer-hint{color:var(--toki-text-sub);font-size:11.5px;line-height:1.4}.toki-transfer-textarea{border:1px solid var(--toki-filter-border);background:var(--toki-bg-input);width:100%;height:110px;color:var(--toki-text);resize:vertical;box-sizing:border-box;word-break:break-all;border-radius:8px;margin-bottom:8px;padding:10px;font-family:monospace;font-size:12px}.toki-transfer-textarea:focus{border-color:#0984e3;outline:none}.toki-transfer-stats{color:#00b894;background:#00b89414;border:1px solid #00b8944d;border-radius:6px;margin-bottom:10px;padding:8px 10px;font-size:12px;line-height:1.4}.toki-transfer-btn-row{gap:8px;margin-top:4px;display:flex}.toki-transfer-check{color:var(--toki-text-sub);cursor:pointer;-webkit-user-select:none;user-select:none;align-items:center;gap:6px;margin:4px 0 10px;font-size:12px;font-weight:700;display:flex}.toki-mini-btn{border:1px solid var(--toki-filter-border);background:var(--toki-bg);color:var(--toki-text);cursor:pointer;border-radius:6px;padding:4px 10px;font-size:11.5px;font-weight:800}@media (hover:hover){.toki-mini-btn:hover{color:#0984e3;border-color:#0984e3}}.toki-stats-grid{grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:15px;padding:0 5px;display:grid}.toki-stat-item{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:10px;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:10px 5px;display:flex}.toki-stat-item .label{color:var(--toki-text-muted);font-size:11px;font-weight:800}.toki-stat-item .value{color:var(--toki-text);font-size:15px;font-weight:900}.toki-pc .toki-card{border-radius:8px;transition:all .2s}@media (hover:hover){.toki-pc .toki-card:hover{border-color:#0984e3;transform:translateY(-2px);box-shadow:0 4px 12px #0000001a}}.toki-pc .toki-actions{gap:10px;width:100%;margin-top:5px;display:flex}.toki-pc .toki-btn-main,.toki-pc .toki-btn-sub{flex:1}.toki-pc .toki-btn-del{flex:0 0 85px;background:var(--toki-delete-bg)!important;color:var(--toki-text-sub)!important}.toki-pc .btn-import,.toki-pc .btn-export{color:#fff!important;background:#2d3436!important}.toki-pc .toki-title .title-text{flex:none}.toki-pc #sortSelect{border-color:var(--toki-filter-border);height:32px;font-size:13px;transition:border-color .2s}.toki-pc #sortSelect:focus{border-color:#0984e3}.toki-mobile .toki-category-tabs{border-radius:10px;gap:6px;margin-bottom:12px;padding:4px}.toki-mobile .toki-tab-btn{border-radius:8px;gap:4px;padding:10px 4px;font-size:13px}.toki-mobile .tab-badge.has-up{padding:1px 4px;font-size:9.5px}.toki-mobile .toki-stats-grid{grid-template-columns:repeat(4,1fr)}.toki-mobile .toki-stat-item.total{flex-direction:row;grid-column:span 4;justify-content:space-between;padding:12px 20px}.toki-mobile .toki-control-bar{border-radius:12px;flex-direction:column;align-items:stretch;gap:12px;margin:10px 0;padding:14px}.toki-mobile .toki-filter-bar{grid-template-columns:repeat(4,1fr);gap:8px;display:grid}.toki-mobile .toki-filter-btn,.toki-mobile .toki-mode-btn,.toki-mobile .toki-dropdown{justify-content:center;width:100%;padding:10px 0;font-size:12px}.toki-mobile #btnFilterReset,.toki-mobile #btnFilterMode{grid-column:span 1}.toki-mobile .toki-dropdown{grid-column:span 2}.toki-mobile .state-toggle{grid-column:span 1}.toki-mobile #sortDirBtn .toki-icon-blue{font-weight:900;color:#0984e3!important}.toki-mobile .toki-sort-row{border-top:1px dashed var(--toki-border);flex-direction:column;gap:10px;padding-top:5px;display:flex}.toki-mobile .toki-sort-main{align-items:center;gap:8px;display:flex}.toki-mobile #sortSelect{border:1px solid var(--toki-filter-border);background:var(--toki-bg-input);height:44px;color:var(--toki-text);border-radius:6px;flex:1;font-weight:700}.toki-mobile #sortDirBtn{width:100px;height:44px;margin-right:0!important}.toki-mobile .toki-pin-group{grid-template-columns:1fr 1fr;gap:8px;display:grid}.toki-mobile .toki-pin-toggle{box-sizing:border-box;border-width:2px;justify-content:center;height:48px;padding:12px;font-size:12px}.toki-mobile .toki-pin-toggle input{width:18px;height:18px}.toki-mobile .toki-sync-group{flex-direction:column;gap:8px;display:flex}.toki-mobile .toki-action-row{grid-template-columns:1fr 1fr;gap:8px;display:grid}.toki-mobile .toki-action-row button{color:#fff;cursor:pointer;border:none;border-radius:8px;height:48px;font-size:13px;font-weight:800}.toki-mobile .btn-import,.toki-mobile .btn-export{background:#2d3436!important}.toki-mobile #syncSettingsBtn{background:#4b6584!important}.toki-mobile #checkUpdatesBtn{box-shadow:0 2px 5px #0984e34d}.toki-mobile .toki-sync-group button{width:100%;margin:0}.toki-mobile button,.toki-mobile .toki-btn,.toki-mobile .toki-pin-toggle,.toki-mobile select{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .2s cubic-bezier(.25,1,.5,1),opacity .2s}@media (hover:none){.toki-mobile button:active,.toki-mobile .toki-btn:active,.toki-mobile .toki-pin-toggle:active{opacity:.7;transition:transform 50ms,opacity 50ms;transform:scale(.95)}.toki-scan-btn:active{opacity:1;transform:none}}.toki-scan-btn{will-change:transform;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .4s cubic-bezier(.25,1,.5,1),background-color .4s;background-color:#0984e3!important}.toki-scan-btn.pressing{transform:scale(.95);background-color:#0652dd!important}.toki-scan-btn .scan-icon{transition:transform 1s linear;display:inline-block}.toki-scan-btn.pressing .scan-icon{transform:rotate(360deg)}.toki-scan-btn.scanning .scan-icon{animation:1s linear infinite toki-spin}@keyframes toki-spin{to{transform:rotate(360deg)}}.toki-scan-btn .btn-text{transition:opacity .2s;display:inline-block}.toki-scan-btn.fade-out .btn-text{opacity:0}.toki-mobile .toki-card{border-radius:12px;padding:12px}.toki-mobile .toki-thumb{width:75px;height:100px}.toki-mobile .toki-title{font-size:16px;line-height:1.4}.toki-mobile .toki-actions{margin-top:12px;align-items:stretch!important;gap:8px!important;display:flex!important}.toki-mobile .toki-actions .toki-btn{border-radius:10px!important;justify-content:center!important;align-items:center!important;height:52px!important;margin:0!important;padding:14px 0!important;font-size:12px!important;display:flex!important}.toki-mobile .toki-actions .toki-btn-main,.toki-mobile .toki-actions .toki-btn-sub{flex:1!important}.toki-mobile .toki-actions .toki-btn-del{font-weight:700;background:var(--toki-delete-bg)!important;border:1px solid var(--toki-border)!important;color:var(--toki-text-sub)!important;flex:0 0 75px!important}.toki-mobile .toki-dropdown-menu{z-index:2000000;border-radius:24px;grid-template-columns:repeat(2,1fr);gap:12px;width:90%;max-width:420px;max-height:85vh;padding:24px;position:fixed;top:50%;left:50%;overflow-y:auto;transform:translate(-50%,-50%);box-shadow:0 0 0 9999px #000000bf,0 25px 50px #00000080}.toki-mobile .toki-genre-item{border-radius:10px;padding:14px 8px;font-size:14px}.toki-mobile-close{cursor:pointer;color:#fff!important;text-align:center!important;background:#2d3436!important;border-radius:12px!important;grid-column:1/-1!important;margin-top:15px!important;padding:16px!important;font-size:15px!important;font-weight:800!important;box-shadow:0 4px 10px #0003!important}.toki-sort-item{cursor:pointer;color:var(--toki-text-sub);border-radius:6px;padding:10px 15px;font-size:13px;font-weight:700;transition:all .2s}@media (hover:hover){.toki-sort-item:hover{background:var(--toki-bg-sub);color:#0984e3}}.toki-sort-item.active{color:#fff;background:#0984e3}.toki-icon-blue{display:none}.toki-search-wrap{background:var(--toki-bg-input);border:1px solid var(--toki-filter-border);border-radius:6px;align-items:center;height:34px;padding:0 10px;transition:border-color .2s,box-shadow .2s;display:flex;position:relative}.toki-search-wrap:focus-within{border-color:#0984e3;box-shadow:0 0 0 3px #0984e326}.toki-search-icon{color:var(--toki-text-muted);-webkit-user-select:none;user-select:none;margin-right:8px;font-size:13px}#toki-search-input{color:var(--toki-text);background:0 0;border:none;outline:none;width:180px;height:100%;padding:0;font-size:13px;font-weight:600}#toki-search-input::placeholder{color:var(--toki-text-muted);font-weight:500}.toki-search-clear{color:var(--toki-text-muted);cursor:pointer;background:0 0;border:none;justify-content:center;align-items:center;margin-left:6px;padding:0 4px;font-size:12px;font-weight:700;transition:color .2s;display:flex}@media (hover:hover){.toki-search-clear:hover{color:#ff4757}}.toki-mobile .toki-search-wrap{box-sizing:border-box;border-radius:8px;width:100%;height:44px;margin-bottom:8px}.toki-mobile #toki-search-input{width:100%;font-size:14px}.toki-mobile .toki-search-icon{font-size:15px}.toki-mobile .toki-search-clear{padding:0 8px;font-size:14px}.my-local-fav-heart{z-index:10!important;background:#0006!important;border-radius:50%!important;justify-content:center!important;align-items:center!important;width:38px!important;height:38px!important;padding:0!important;transition:background-color .2s,transform .2s!important;display:flex!important}@media (hover:hover){.my-local-fav-heart:hover{background:#0009!important;transform:scale(1.1)!important}}.my-local-fav-heart svg{transition:transform .2s,fill .2s,stroke .2s!important}.my-local-fav-heart:active svg{transform:scale(.8)!important}.toki-category-tabs{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:12px;gap:12px;margin-bottom:20px;padding:6px;display:flex}.toki-tab-btn{color:var(--toki-text-sub);cursor:pointer;background:0 0;border:none;border-radius:9px;flex:1;justify-content:center;align-items:center;gap:8px;padding:12px 16px;font-size:14.5px;font-weight:800;transition:all .25s cubic-bezier(.4,0,.2,1);display:flex}@media (hover:hover){.toki-tab-btn:hover{background:var(--toki-bg);color:var(--toki-text);transform:translateY(-1px)}}.toki-tab-btn.active{background:#0984e31f;border:1px solid #0984e366;box-shadow:0 4px 12px #0984e333;color:#0984e3!important}.tab-badge{background:var(--toki-border);color:var(--toki-text-muted);border-radius:10px;padding:2px 6px;font-size:10px;font-weight:900;display:none}.tab-badge.has-up{background:#ff4757;border-radius:10px;justify-content:center;align-items:center;font-size:10.5px;animation:2s infinite pulseUP;display:inline-flex;box-shadow:0 2px 6px #ff475766;color:#fff!important}");
 	var _unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
 	var TokiStorage = {
 		getItem: (key, defaultValue = null) => {
@@ -691,6 +691,14 @@
 	var GIST_RATE_RESET_KEY = "toki_rate_limit_reset";
 	var GIST_RATE_LIMIT_KEY = "toki_rate_limit_limit";
 	var FAV_LAST_TAB_KEY = "toki_fav_last_tab";
+	var FAV_LAST_VIEWED_KEY = "toki_fav_last_viewed";
+	var CLOCK_OFFSET_KEY = "toki_clock_offset";
+	var LAST_PUSH_TIME_KEY = "toki_last_push_time";
+	var AUTO_SCAN_NOTICE_KEY = "toki_auto_scan_notice";
+	var SECURITY_MODE_KEY = "toki_security_mode";
+	var TEXT_BRIDGE_AT_KEY = "toki_last_text_bridge_at";
+	var DELETED_BOOKMARKS_KEY = "toki_deleted_bookmarks";
+	var MUTATED_BOOKMARKS_KEY = "toki_mutated_bookmarks";
 	var TokiPreferences = {
 		getSortPref: () => TokiStorage.getItem("toki_sort_pref") || "siteUpdateDesc",
 		setSortPref: (pref) => TokiStorage.setItem(PREF_KEY, pref),
@@ -706,6 +714,17 @@
 		},
 		setLastTab: (tab) => TokiStorage.setItem(FAV_LAST_TAB_KEY, tab)
 	};
+	var TOMBSTONE_RETENTION_MS = 7776e6;
+	function ensureCategoryMap(raw) {
+		return {
+			manhwa: raw && typeof raw.manhwa === "object" ? { ...raw.manhwa } : {},
+			webtoon: raw && typeof raw.webtoon === "object" ? { ...raw.webtoon } : {},
+			novel: raw && typeof raw.novel === "object" ? { ...raw.novel } : {}
+		};
+	}
+	function hasItemChanged(oldItem, newItem) {
+		return oldItem.title !== newItem.title || oldItem.author !== newItem.author || oldItem.status !== newItem.status || oldItem.lastReadEp !== newItem.lastReadEp || oldItem.lastReadEpLink !== newItem.lastReadEpLink || (oldItem.lastReadAt || 0) !== (newItem.lastReadAt || 0) || oldItem.latestEp !== newItem.latestEp || oldItem.nextEp !== newItem.nextEp || oldItem.nextEpLink !== newItem.nextEpLink || oldItem.url !== newItem.url || oldItem.firstEpLink !== newItem.firstEpLink || oldItem.genres !== newItem.genres || oldItem.thumb !== newItem.thumb || Boolean(oldItem.isMissing) !== Boolean(newItem.isMissing) || (oldItem.paidToFreeTransitionAt || 0) !== (newItem.paidToFreeTransitionAt || 0) || (oldItem.paidEps?.length || 0) !== (newItem.paidEps?.length || 0);
+	}
 	var TokiStore = {
 		state: {
 			filters: {
@@ -734,11 +753,45 @@
 				};
 			}
 		},
+		getDeletedBookmarks: () => {
+			try {
+				const raw = TokiStorage.getItem(DELETED_BOOKMARKS_KEY);
+				return ensureCategoryMap(raw ? JSON.parse(raw) : null);
+			} catch {
+				return {
+					manhwa: {},
+					webtoon: {},
+					novel: {}
+				};
+			}
+		},
+		getMutatedBookmarks: () => {
+			try {
+				const raw = TokiStorage.getItem(MUTATED_BOOKMARKS_KEY);
+				return ensureCategoryMap(raw ? JSON.parse(raw) : null);
+			} catch {
+				return {
+					manhwa: {},
+					webtoon: {},
+					novel: {}
+				};
+			}
+		},
+		saveBookmarkMetadata: (deletedMap, mutatedMap) => {
+			const cutoff = Date.now() - TOMBSTONE_RETENTION_MS;
+			for (const cat of CATEGORIES) for (const [id, ts] of Object.entries(deletedMap[cat] || {})) if (!ts || ts < cutoff) delete deletedMap[cat][id];
+			TokiStorage.setItem(DELETED_BOOKMARKS_KEY, JSON.stringify(deletedMap));
+			TokiStorage.setItem(MUTATED_BOOKMARKS_KEY, JSON.stringify(mutatedMap));
+		},
 		saveBookmarks: (data, opts) => {
 			const newStructured = ensureStructure(data);
 			const oldRaw = TokiStorage.getItem(STORAGE_KEY);
 			let hasCoreChanges = false;
-			if (oldRaw && !(opts && opts.silent)) try {
+			const now = Date.now();
+			const deletedMap = TokiStore.getDeletedBookmarks();
+			const mutatedMap = TokiStore.getMutatedBookmarks();
+			let metaChanged = false;
+			if (oldRaw) try {
 				const parsedOld = JSON.parse(oldRaw);
 				const oldStructured = ensureStructure(TokiDBMapper.deserialize(parsedOld));
 				for (const cat of CATEGORIES) {
@@ -746,29 +799,48 @@
 					const newCat = newStructured[cat] || {};
 					const oldKeys = Object.keys(oldCat);
 					const newKeys = Object.keys(newCat);
-					if (oldKeys.length !== newKeys.length) {
-						hasCoreChanges = true;
-						break;
+					if (oldKeys.length !== newKeys.length) hasCoreChanges = true;
+					if (!opts?.silent) {
+						for (const id of oldKeys) if (!newCat[id]) {
+							deletedMap[cat][id] = now;
+							delete mutatedMap[cat][id];
+							metaChanged = true;
+							hasCoreChanges = true;
+						}
 					}
 					for (const id of newKeys) {
 						if (!oldCat[id]) {
 							hasCoreChanges = true;
-							break;
+							if (!opts?.silent) {
+								mutatedMap[cat][id] = now;
+								delete deletedMap[cat][id];
+								metaChanged = true;
+							}
+							continue;
 						}
-						const oldItem = oldCat[id];
-						const newItem = newCat[id];
-						if (oldItem.title !== newItem.title || oldItem.author !== newItem.author || oldItem.status !== newItem.status || oldItem.lastReadEp !== newItem.lastReadEp || oldItem.lastReadEpLink !== newItem.lastReadEpLink || oldItem.latestEp !== newItem.latestEp || oldItem.nextEp !== newItem.nextEp || oldItem.nextEpLink !== newItem.nextEpLink || oldItem.url !== newItem.url || oldItem.firstEpLink !== newItem.firstEpLink || Boolean(oldItem.isMissing) !== Boolean(newItem.isMissing) || (oldItem.paidToFreeTransitionAt || 0) !== (newItem.paidToFreeTransitionAt || 0) || (oldItem.paidEps?.length || 0) !== (newItem.paidEps?.length || 0)) {
+						if (hasItemChanged(oldCat[id], newCat[id])) {
 							hasCoreChanges = true;
-							break;
+							if (!opts?.silent) {
+								mutatedMap[cat][id] = now;
+								delete deletedMap[cat][id];
+								metaChanged = true;
+							}
 						}
 					}
-					if (hasCoreChanges) break;
 				}
 			} catch (diffErr) {
 				console.error("Diff calculation failed:", diffErr);
 				hasCoreChanges = true;
 			}
-			else if (!oldRaw) hasCoreChanges = true;
+			else {
+				hasCoreChanges = true;
+				if (!opts?.silent) for (const cat of CATEGORIES) for (const id of Object.keys(newStructured[cat] || {})) {
+					mutatedMap[cat][id] = now;
+					delete deletedMap[cat][id];
+					metaChanged = true;
+				}
+			}
+			if (metaChanged) TokiStore.saveBookmarkMetadata(deletedMap, mutatedMap);
 			const serialized = TokiDBMapper.serialize(newStructured);
 			TokiStorage.setItem(STORAGE_KEY, JSON.stringify(serialized));
 			if (hasCoreChanges && !(opts && opts.silent)) {
@@ -777,6 +849,160 @@
 				TokiStorage.setItem(GIST_UNPUSHED_KEY, "true");
 				if (opts?.isFallbackMode) TokiStorage.setItem(GIST_OFFLINE_DIRTY_KEY, "true");
 			}
+		},
+		mergeBookmarkCollections: (localData, remoteData, options = {}) => {
+			const localDeleted = TokiStore.getDeletedBookmarks();
+			const localMutated = TokiStore.getMutatedBookmarks();
+			const remoteDeleted = options.incomingDeleted || {};
+			const remoteMutated = options.incomingMutated || {};
+			const lastSyncAt = options.lastSyncAt || 0;
+			const isLocalEmpty = Object.keys(localData.novel || {}).length + Object.keys(localData.manhwa || {}).length + Object.keys(localData.webtoon || {}).length === 0;
+			const merged = {
+				manhwa: { ...localData.manhwa },
+				webtoon: { ...localData.webtoon },
+				novel: { ...localData.novel }
+			};
+			let hasChanges = false;
+			let deletedAppliedCount = 0;
+			for (const cat of CATEGORIES) {
+				const remoteCatData = remoteData[cat] || {};
+				const localCatData = localData[cat] || {};
+				for (const [key, remoteItem] of Object.entries(remoteCatData)) {
+					const localItem = localCatData[key];
+					const lDelTs = localDeleted[cat]?.[key] || 0;
+					const rMutTs = remoteMutated[cat]?.[key] || 0;
+					const remoteActivityTime = Math.max(getEffectiveTime(remoteItem), rMutTs);
+					if (!localItem) {
+						if (!options.forceOverwrite && lDelTs > remoteActivityTime) {
+							hasChanges = true;
+							continue;
+						}
+						if (options.isGistPull && !options.forceOverwrite && !isLocalEmpty && lastSyncAt > 0 && remoteActivityTime <= lastSyncAt) hasChanges = true;
+						else {
+							merged[cat][key] = { ...remoteItem };
+							delete localDeleted[cat][key];
+							if (rMutTs > (localMutated[cat][key] || 0)) localMutated[cat][key] = rMutTs;
+							hasChanges = true;
+						}
+					} else if (options.forceOverwrite) {
+						merged[cat][key] = { ...remoteItem };
+						delete localDeleted[cat][key];
+						hasChanges = true;
+					} else {
+						const localReadTime = localItem.lastReadAt || 0;
+						const remoteReadTime = remoteItem.lastReadAt || 0;
+						const lMutTs = localMutated[cat]?.[key] || 0;
+						const localUpdateTime = Math.max(localItem.exactUpdatedAt || 0, localItem.parsedUpdatedAt || 0, localItem.latestUpdatedAt || 0, localItem.addedAt || 0);
+						const remoteUpdateTime = Math.max(remoteItem.exactUpdatedAt || 0, remoteItem.parsedUpdatedAt || 0, remoteItem.latestUpdatedAt || 0, remoteItem.addedAt || 0);
+						let itemChanged = false;
+						const mergedItem = { ...localItem };
+						const isRemoteExplicitReset = !remoteItem.lastReadEp && Boolean(localItem.lastReadEp) && rMutTs > localReadTime && rMutTs > lMutTs;
+						const isLocalExplicitReset = !localItem.lastReadEp && Boolean(remoteItem.lastReadEp) && lMutTs > remoteReadTime && lMutTs > rMutTs;
+						if (isRemoteExplicitReset) {
+							mergedItem.lastReadEp = null;
+							mergedItem.lastReadEpLink = null;
+							mergedItem.lastReadAt = null;
+							mergedItem.nextEp = null;
+							mergedItem.nextEpLink = null;
+							itemChanged = true;
+						} else if (!isLocalExplicitReset && remoteReadTime > localReadTime) {
+							mergedItem.lastReadEp = remoteItem.lastReadEp;
+							mergedItem.lastReadEpLink = remoteItem.lastReadEpLink;
+							mergedItem.lastReadAt = remoteItem.lastReadAt;
+							mergedItem.nextEp = remoteItem.nextEp;
+							mergedItem.nextEpLink = remoteItem.nextEpLink;
+							itemChanged = true;
+						} else if (!isLocalExplicitReset && remoteReadTime === localReadTime && remoteUpdateTime > localUpdateTime) {
+							if (remoteItem.nextEpLink && !localItem.nextEpLink) {
+								mergedItem.nextEp = remoteItem.nextEp;
+								mergedItem.nextEpLink = remoteItem.nextEpLink;
+								itemChanged = true;
+							}
+						}
+						if (remoteUpdateTime > localUpdateTime) {
+							mergedItem.latestEp = remoteItem.latestEp;
+							mergedItem.exactUpdatedAt = remoteItem.exactUpdatedAt;
+							mergedItem.parsedUpdatedAt = remoteItem.parsedUpdatedAt;
+							mergedItem.latestUpdatedAt = remoteItem.latestUpdatedAt;
+							mergedItem.status = remoteItem.status || localItem.status;
+							mergedItem.genres = remoteItem.genres || localItem.genres;
+							mergedItem.author = remoteItem.author || localItem.author;
+							mergedItem.thumb = remoteItem.thumb || localItem.thumb;
+							mergedItem.url = remoteItem.url || localItem.url;
+							mergedItem.firstEpLink = remoteItem.firstEpLink || localItem.firstEpLink;
+							if (remoteItem.paidEps && remoteItem.paidEps.length > 0) mergedItem.paidEps = remoteItem.paidEps;
+							if ((remoteItem.paidToFreeTransitionAt || 0) > (localItem.paidToFreeTransitionAt || 0)) mergedItem.paidToFreeTransitionAt = remoteItem.paidToFreeTransitionAt;
+							itemChanged = true;
+						} else {
+							if (!mergedItem.genres && remoteItem.genres) {
+								mergedItem.genres = remoteItem.genres;
+								itemChanged = true;
+							}
+							if (!mergedItem.author && remoteItem.author) {
+								mergedItem.author = remoteItem.author;
+								itemChanged = true;
+							}
+							if (!mergedItem.thumb && remoteItem.thumb) {
+								mergedItem.thumb = remoteItem.thumb;
+								itemChanged = true;
+							}
+							if (!mergedItem.firstEpLink && remoteItem.firstEpLink) {
+								mergedItem.firstEpLink = remoteItem.firstEpLink;
+								itemChanged = true;
+							}
+						}
+						if (mergedItem.latestEp && mergedItem.lastReadEp && mergedItem.latestEp === mergedItem.lastReadEp) {
+							if (mergedItem.nextEp !== null || mergedItem.nextEpLink !== null) {
+								mergedItem.nextEp = null;
+								mergedItem.nextEpLink = null;
+								itemChanged = true;
+							}
+						}
+						const minAddedAt = Math.min(localItem.addedAt || Infinity, remoteItem.addedAt || Infinity);
+						if (minAddedAt !== Infinity && minAddedAt !== mergedItem.addedAt) {
+							mergedItem.addedAt = minAddedAt;
+							itemChanged = true;
+						}
+						if (itemChanged) {
+							merged[cat][key] = mergedItem;
+							hasChanges = true;
+						}
+						if (rMutTs > lMutTs) localMutated[cat][key] = rMutTs;
+					}
+				}
+				const rCatDeleted = remoteDeleted[cat] || {};
+				for (const [delKey, rDelTs] of Object.entries(rCatDeleted)) {
+					if (!rDelTs) continue;
+					const localItem = merged[cat][delKey];
+					if (localItem) {
+						const lMutTs = localMutated[cat]?.[delKey] || 0;
+						if (rDelTs > Math.max(localItem.lastReadAt || 0, localItem.addedAt || 0, lMutTs)) {
+							delete merged[cat][delKey];
+							localDeleted[cat][delKey] = Math.max(localDeleted[cat]?.[delKey] || 0, rDelTs);
+							delete localMutated[cat][delKey];
+							deletedAppliedCount++;
+							hasChanges = true;
+						}
+					} else localDeleted[cat][delKey] = Math.max(localDeleted[cat]?.[delKey] || 0, rDelTs);
+				}
+				if (options.isGistPull && !options.forceOverwrite && !isLocalEmpty) {
+					for (const key of Object.keys(localCatData)) if (!remoteCatData[key] && merged[cat][key]) {
+						const addedTime = localCatData[key].addedAt || 0;
+						const lMutTs = localMutated[cat]?.[key] || 0;
+						if (lastSyncAt > 0 && addedTime < lastSyncAt && lMutTs < lastSyncAt) {
+							delete merged[cat][key];
+							deletedAppliedCount++;
+							hasChanges = true;
+						}
+					}
+				}
+			}
+			TokiStore.saveBookmarkMetadata(localDeleted, localMutated);
+			return {
+				merged,
+				hasChanges,
+				deletedAppliedCount
+			};
 		}
 	};
 	var TokiCrypt = {
@@ -890,13 +1116,28 @@
 		},
 		getToken: () => TokiCrypt.decrypt(TokiStorage.getItem(GIST_TOKEN_KEY)),
 		getGistId: () => TokiStorage.getItem(GIST_ID_KEY),
-		getMode: () => TokiStorage.getItem(GIST_SYNC_MODE_KEY) === "true",
-		setCredentials: (token, gistId) => {
+		isSecurityMode: () => TokiStorage.getItem(SECURITY_MODE_KEY) === "true",
+		setSecurityMode: function(enabled) {
+			TokiStorage.setItem(SECURITY_MODE_KEY, enabled ? "true" : "false");
+			if (enabled && pushDebounceTimer) {
+				clearTimeout(pushDebounceTimer);
+				pushDebounceTimer = null;
+			}
+		},
+		getRawSyncMode: () => TokiStorage.getItem(GIST_SYNC_MODE_KEY) === "true",
+		getMode: function() {
+			if (this.isSecurityMode()) return false;
+			return TokiStorage.getItem(GIST_SYNC_MODE_KEY) === "true";
+		},
+		setCredentials: function(token, gistId) {
+			const isTokenChanged = token !== this.getToken();
 			TokiStorage.setItem(GIST_TOKEN_KEY, TokiCrypt.encrypt(token));
 			if (gistId) TokiStorage.setItem(GIST_ID_KEY, gistId);
-			TokiStorage.removeItem(GIST_RATE_REMAINING_KEY);
-			TokiStorage.removeItem(GIST_RATE_RESET_KEY);
-			TokiStorage.removeItem(GIST_RATE_LIMIT_KEY);
+			if (isTokenChanged) {
+				TokiStorage.removeItem(GIST_RATE_REMAINING_KEY);
+				TokiStorage.removeItem(GIST_RATE_RESET_KEY);
+				TokiStorage.removeItem(GIST_RATE_LIMIT_KEY);
+			}
 		},
 		enable: () => TokiStorage.setItem(GIST_SYNC_MODE_KEY, "true"),
 		disable: () => {
@@ -909,16 +1150,20 @@
 			TokiStorage.removeItem(GIST_RATE_RESET_KEY);
 			TokiStorage.removeItem(GIST_RATE_LIMIT_KEY);
 		},
-		headers: function() {
-			return {
+		headers: function(opts) {
+			if (opts?.omitAuth) return { Accept: "application/json, text/plain, */*" };
+			const base = {
 				Authorization: `Bearer ${this.getToken()}`,
 				Accept: "application/vnd.github.v3+json",
 				"Content-Type": "application/json",
-				"Cache-Control": "no-cache, no-store, must-revalidate",
-				Pragma: "no-cache",
-				Expires: "0",
 				"X-GitHub-Api-Version": "2022-11-28"
 			};
+			if (!opts?.allowCache) {
+				base["Cache-Control"] = "no-cache, no-store, must-revalidate";
+				base["Pragma"] = "no-cache";
+				base["Expires"] = "0";
+			}
+			return base;
 		},
 		updateRateLimit: function(headersStr) {
 			if (!headersStr) return;
@@ -934,21 +1179,24 @@
 			const dateStr = headers["date"];
 			if (dateStr) {
 				const serverTime = new Date(dateStr).getTime();
-				if (!isNaN(serverTime)) TokiStorage.setItem("toki_clock_offset", (serverTime - Date.now()).toString());
+				if (!isNaN(serverTime)) TokiStorage.setItem(CLOCK_OFFSET_KEY, (serverTime - Date.now()).toString());
 			}
 			const remaining = headers["x-ratelimit-remaining"];
 			const reset = headers["x-ratelimit-reset"];
 			const limit = headers["x-ratelimit-limit"];
+			const currentLimit = parseInt(TokiStorage.getItem("toki_rate_limit_limit") || "0", 10);
+			let isUpgradedLimit = false;
 			if (limit !== void 0) {
 				const limitVal = parseInt(limit, 10);
-				if (this.getMode() && this.getToken() && limitVal <= 100) return;
+				if (this.getToken() && limitVal <= 100) return;
+				if (limitVal > currentLimit) isUpgradedLimit = true;
 				TokiStorage.setItem(GIST_RATE_LIMIT_KEY, limit);
 			}
 			const currentReset = parseInt(TokiStorage.getItem("toki_rate_limit_reset") || "0", 10);
 			const currentRemaining = parseInt(TokiStorage.getItem("toki_rate_limit_remaining") || "5000", 10);
 			if (reset !== void 0 && remaining !== void 0) {
 				const newReset = parseInt(reset, 10);
-				if (newReset > currentReset || newReset === currentReset && parseInt(remaining, 10) <= currentRemaining) {
+				if (isUpgradedLimit || newReset > currentReset || newReset === currentReset && parseInt(remaining, 10) <= currentRemaining) {
 					TokiStorage.setItem(GIST_RATE_REMAINING_KEY, remaining);
 					TokiStorage.setItem(GIST_RATE_RESET_KEY, reset);
 				}
@@ -995,14 +1243,19 @@
 		},
 		request: function(opts) {
 			return new Promise((resolve, reject) => {
+				if (this.isSecurityMode()) return reject(new Error("보안 시설 모드가 활성화되어 외부 Gist 통신이 차단되었습니다."));
 				if (typeof GM_xmlhttpRequest === "undefined") return reject(new Error("GM_xmlhttpRequest is not available. Check script permissions."));
+				const baseHeaders = this.headers({
+					allowCache: opts.allowCache,
+					omitAuth: opts.omitAuth
+				});
 				GM_xmlhttpRequest({
 					method: opts.method || "GET",
 					url: opts.url,
-					headers: opts.headers ? Object.assign(this.headers(), opts.headers) : this.headers(),
+					headers: opts.headers ? Object.assign(baseHeaders, opts.headers) : baseHeaders,
 					data: opts.data ? JSON.stringify(opts.data) : null,
 					onload: (res) => {
-						if (res.responseHeaders) this.updateRateLimit(res.responseHeaders);
+						if (res.responseHeaders && !opts.skipRateLimit) this.updateRateLimit(res.responseHeaders);
 						if (res.status >= 200 && res.status < 300) try {
 							resolve(JSON.parse(res.responseText));
 						} catch {
@@ -1024,6 +1277,20 @@
 					}
 				});
 			});
+		},
+		fetchGistFileContent: async function(file) {
+			if (!file) return {};
+			if (file.truncated || !file.content) {
+				const rawUrl = file.raw_url ? `${file.raw_url}${file.raw_url.includes("?") ? "&" : "?"}cb=${Date.now()}` : "";
+				if (!rawUrl) return {};
+				const res = await this.request({
+					url: rawUrl,
+					omitAuth: true,
+					skipRateLimit: true
+				});
+				return typeof res === "string" ? JSON.parse(res || "{}") : res || {};
+			}
+			return typeof file.content === "string" ? JSON.parse(file.content || "{}") : file.content || {};
 		},
 		pull: async function(options = { forceOverwrite: false }) {
 			return await this._executeLocked("PULL", async () => {
@@ -1062,11 +1329,9 @@
 					const data = await this.request({ url: `https://api.github.com/gists/${gistId}` });
 					const file = data.files["toki_bookmarks_sync.json"];
 					if (!file) throw new Error("File not found in Gist");
-					let content = file.content;
-					if (file.truncated || !content) content = await this.request({ url: `${file.raw_url}?cb=${Date.now()}` });
 					let remoteData;
 					try {
-						const parsedData = ensureStructure(JSON.parse(content || "{}"));
+						const parsedData = ensureStructure(await this.fetchGistFileContent(file));
 						remoteData = TokiDBMapper.deserialize(parsedData);
 					} catch (parseErr) {
 						console.error("Broken Gist JSON data:", parseErr);
@@ -1075,84 +1340,12 @@
 					}
 					const remoteUpdatedAt = data.updated_at;
 					const localData = TokiStore.getBookmarks();
-					const localNovelCount = Object.keys(localData.novel || {}).length;
-					const localManhwaCount = Object.keys(localData.manhwa || {}).length;
-					const localWebtoonCount = Object.keys(localData.webtoon || {}).length;
-					const isLocalEmpty = localNovelCount + localManhwaCount + localWebtoonCount === 0;
-					const merged = {
-						manhwa: { ...localData.manhwa },
-						webtoon: { ...localData.webtoon },
-						novel: { ...localData.novel }
-					};
-					let hasChanges = false;
 					const lastSyncAt = parseInt(TokiStorage.getItem("toki_last_sync_at") || "0", 10);
-					for (const cat of [
-						"manhwa",
-						"webtoon",
-						"novel"
-					]) {
-						const remoteCatData = remoteData[cat] || {};
-						const localCatData = localData[cat] || {};
-						for (const [key, remoteItem] of Object.entries(remoteCatData)) {
-							const localItem = localCatData[key];
-							if (!localItem) {
-								const remoteTime = getEffectiveTime(remoteItem);
-								if (!options.forceOverwrite && isLocalEmpty === false && lastSyncAt > 0 && remoteTime <= lastSyncAt) hasChanges = true;
-								else {
-									merged[cat][key] = remoteItem;
-									hasChanges = true;
-								}
-							} else if (options.forceOverwrite) {
-								merged[cat][key] = remoteItem;
-								hasChanges = true;
-							} else {
-								const localReadTime = localItem.lastReadAt || 0;
-								const remoteReadTime = remoteItem.lastReadAt || 0;
-								const localUpdateTime = Math.max(localItem.exactUpdatedAt || 0, localItem.parsedUpdatedAt || 0, localItem.latestUpdatedAt || 0, localItem.addedAt || 0);
-								const remoteUpdateTime = Math.max(remoteItem.exactUpdatedAt || 0, remoteItem.parsedUpdatedAt || 0, remoteItem.latestUpdatedAt || 0, remoteItem.addedAt || 0);
-								let itemChanged = false;
-								const mergedItem = { ...localItem };
-								if (remoteReadTime > localReadTime) {
-									mergedItem.lastReadEp = remoteItem.lastReadEp;
-									mergedItem.lastReadEpLink = remoteItem.lastReadEpLink;
-									mergedItem.lastReadAt = remoteItem.lastReadAt;
-									mergedItem.nextEp = remoteItem.nextEp;
-									mergedItem.nextEpLink = remoteItem.nextEpLink;
-									itemChanged = true;
-								} else if (remoteReadTime === localReadTime && remoteUpdateTime > localUpdateTime) {
-									if (remoteItem.nextEpLink && !localItem.nextEpLink) {
-										mergedItem.nextEp = remoteItem.nextEp;
-										mergedItem.nextEpLink = remoteItem.nextEpLink;
-										itemChanged = true;
-									}
-								}
-								if (remoteUpdateTime > localUpdateTime) {
-									mergedItem.latestEp = remoteItem.latestEp;
-									mergedItem.exactUpdatedAt = remoteItem.exactUpdatedAt;
-									mergedItem.parsedUpdatedAt = remoteItem.parsedUpdatedAt;
-									mergedItem.latestUpdatedAt = remoteItem.latestUpdatedAt;
-									mergedItem.status = remoteItem.status || localItem.status;
-									mergedItem.genres = remoteItem.genres || localItem.genres;
-									mergedItem.author = remoteItem.author || localItem.author;
-									mergedItem.thumb = remoteItem.thumb || localItem.thumb;
-									itemChanged = true;
-								}
-								if (itemChanged) {
-									merged[cat][key] = mergedItem;
-									hasChanges = true;
-								}
-							}
-						}
-						if (!options.forceOverwrite && !isLocalEmpty) {
-							for (const key of Object.keys(localCatData)) if (!remoteCatData[key]) {
-								const addedTime = localCatData[key].addedAt || 0;
-								if (lastSyncAt > 0 && addedTime < lastSyncAt) {
-									delete merged[cat][key];
-									hasChanges = true;
-								}
-							}
-						}
-					}
+					const { merged, hasChanges } = TokiStore.mergeBookmarkCollections(localData, remoteData, {
+						forceOverwrite: options.forceOverwrite,
+						isGistPull: true,
+						lastSyncAt
+					});
 					if (hasChanges || options.forceOverwrite) TokiStore.saveBookmarks(merged, { silent: true });
 					TokiStorage.setItem(REMOTE_AT_KEY, remoteUpdatedAt);
 					if (TokiStorage.getItem("toki_unpushed_changes") !== "true") TokiStorage.setItem(SYNC_AT_KEY, Date.now().toString());
@@ -1178,7 +1371,8 @@
 				}
 				return (await this.request({
 					url: `https://api.github.com/gists/${this.getGistId()}`,
-					headers
+					headers,
+					allowCache: Boolean(headers["If-Modified-Since"])
 				})).updated_at !== lastRemoteAt;
 			} catch (e) {
 				if (e.status === 304) return false;
@@ -1223,9 +1417,7 @@
 							if (localBookmarkCount === 0) try {
 								const file = (await this.request({ url: `https://api.github.com/gists/${this.getGistId()}` })).files["toki_bookmarks_sync.json"];
 								if (file) {
-									let content = file.content;
-									if (file.truncated || !content) content = await this.request({ url: `${file.raw_url}?cb=${Date.now()}` });
-									const parsed = JSON.parse(content || "{}");
+									const parsed = await this.fetchGistFileContent(file);
 									remoteBookmarkCount = [
 										"novel",
 										"manhwa",
@@ -1257,7 +1449,7 @@
 						});
 						TokiStorage.setItem(REMOTE_AT_KEY, data.updated_at);
 						TokiStorage.setItem(DIRTY_KEY, "0");
-						TokiStorage.setItem("toki_last_push_time", Date.now().toString());
+						TokiStorage.setItem(LAST_PUSH_TIME_KEY, Date.now().toString());
 						TokiStorage.setItem(SYNC_AT_KEY, Date.now().toString());
 						TokiStorage.removeItem(GIST_UNPUSHED_KEY);
 						if (isManual) showToast("✅ 업로드 완료!", "success");
@@ -1921,66 +2113,6 @@
 		if (localBtn) localBtn.onclick = toggleBookmark;
 		if (thumbBtn) thumbBtn.onclick = toggleBookmark;
 	}
-	function exportData() {
-		const data = TokiStorage.getItem("toki_bookmarks") || "{}";
-		const blob = new Blob([data], { type: "application/json" });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement("a");
-		a.href = url;
-		const pad = (n) => n.toString().padStart(2, "0");
-		const now = new Date();
-		a.download = `toki_bookmarks_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.json`;
-		document.body.appendChild(a);
-		a.click();
-		document.body.removeChild(a);
-		URL.revokeObjectURL(url);
-		showToast("데이터가 백업되었습니다.", "success");
-	}
-	function importData(onSuccess) {
-		const input = document.createElement("input");
-		input.type = "file";
-		input.accept = ".json";
-		input.onchange = (e) => {
-			const file = e.target.files?.[0];
-			if (!file) return;
-			const reader = new FileReader();
-			reader.onload = async (event) => {
-				try {
-					const text = event.target?.result;
-					const parsed = JSON.parse(text);
-					if (typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid JSON");
-					const sanitizedData = ensureStructure(parsed);
-					const runtimeData = TokiDBMapper.deserialize(sanitizedData);
-					const now = Date.now();
-					for (const cat of CATEGORIES) for (const key of Object.keys(runtimeData[cat])) {
-						const item = runtimeData[cat][key];
-						if (!item.addedAt) item.addedAt = now;
-						if (!item.latestUpdatedAt) item.latestUpdatedAt = now;
-					}
-					const action = await showImportDialog();
-					if (!action) return;
-					if (action === "overwrite") {
-						TokiStore.saveBookmarks(runtimeData);
-						showToast("데이터 덮어쓰기 완료", "success");
-					} else if (action === "merge") {
-						const local = TokiStore.getBookmarks();
-						const merged = {
-							manhwa: Object.assign({}, local.manhwa, runtimeData.manhwa),
-							webtoon: Object.assign({}, local.webtoon, runtimeData.webtoon),
-							novel: Object.assign({}, local.novel, runtimeData.novel)
-						};
-						TokiStore.saveBookmarks(merged);
-						showToast("데이터 병합 완료", "success");
-					}
-					if (onSuccess) onSuccess();
-				} catch {
-					showToast("올바르지 않은 파일입니다.", "error");
-				}
-			};
-			reader.readAsText(file);
-		};
-		input.click();
-	}
 	async function showRecoveryModal(id, category, btnElement, onMigrated) {
 		const marks = TokiStore.getBookmarks();
 		const m = marks[category] && marks[category][id];
@@ -2104,54 +2236,421 @@
 			if (resultsContainer) resultsContainer.innerHTML = `<div style="text-align:center; color:#ff4757; padding: 20px;">승계 처리 중 오류가 발생했습니다.</div>`;
 		}
 	}
+	function uint8ToBase64(bytes) {
+		const CHUNK_SIZE = 32768;
+		const chunks = [];
+		for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
+			const slice = bytes.subarray(i, i + CHUNK_SIZE);
+			chunks.push(String.fromCharCode.apply(null, Array.from(slice)));
+		}
+		return btoa(chunks.join(""));
+	}
+	function base64ToUint8(base64) {
+		const clean = base64.replace(/\s+/g, "");
+		const binary = atob(clean);
+		const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+		for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+		return bytes;
+	}
+	async function compressToSyncCode(jsonString) {
+		const rawBytes = new TextEncoder().encode(jsonString);
+		if (typeof CompressionStream !== "undefined") try {
+			const cs = new CompressionStream("deflate-raw");
+			const writer = cs.writable.getWriter();
+			writer.write(rawBytes);
+			writer.close();
+			const compressedBuf = await new Response(cs.readable).arrayBuffer();
+			return "TM1:" + uint8ToBase64(new Uint8Array(compressedBuf));
+		} catch (err) {
+			console.warn("[Backup] CompressionStream failed, falling back to TM0:", err);
+		}
+		return "TM0:" + uint8ToBase64(rawBytes);
+	}
+	async function decompressFromSyncCode(rawInput) {
+		const trimmed = (rawInput || "").trim();
+		if (!trimmed) throw new Error("입력된 동기화 코드가 비어 있습니다.");
+		if (trimmed.startsWith("{")) return trimmed;
+		const compact = trimmed.replace(/\s+/g, "");
+		if (compact.startsWith("TM1:")) {
+			if (typeof DecompressionStream === "undefined") throw new Error("현재 브라우저에서 DecompressionStream을 지원하지 않습니다.");
+			const compressedBytes = base64ToUint8(compact.slice(4));
+			const ds = new DecompressionStream("deflate-raw");
+			const writer = ds.writable.getWriter();
+			writer.write(compressedBytes);
+			writer.close();
+			const decompressedBuf = await new Response(ds.readable).arrayBuffer();
+			return new TextDecoder().decode(decompressedBuf);
+		}
+		if (compact.startsWith("TM0:")) {
+			const bytes = base64ToUint8(compact.slice(4));
+			return new TextDecoder().decode(bytes);
+		}
+		throw new Error("인식할 수 없는 코드 형식입니다. (TM1:, TM0: 또는 JSON 형식이어야 합니다)");
+	}
+	function getLastSyncAnchorTimestamp() {
+		const lastGistSync = parseInt(TokiStorage.getItem("toki_last_sync_at") || "0", 10) || 0;
+		const lastTextBridge = parseInt(TokiStorage.getItem("toki_last_text_bridge_at") || "0", 10) || 0;
+		return Math.max(lastGistSync, lastTextBridge);
+	}
+	function resolveScopeSinceTimestamp(scope) {
+		const now = Date.now();
+		switch (scope) {
+			case "delta_12h": return {
+				isDelta: true,
+				sinceTimestamp: now - 432e5
+			};
+			case "delta_24h": return {
+				isDelta: true,
+				sinceTimestamp: now - 864e5
+			};
+			case "delta_7d": return {
+				isDelta: true,
+				sinceTimestamp: now - 6048e5
+			};
+			case "delta_auto": {
+				const anchor = getLastSyncAnchorTimestamp();
+				if (anchor > 0) return {
+					isDelta: true,
+					sinceTimestamp: anchor
+				};
+				return {
+					isDelta: false,
+					sinceTimestamp: 0
+				};
+			}
+			default: return {
+				isDelta: false,
+				sinceTimestamp: 0
+			};
+		}
+	}
+	function buildSyncPayload(scope = "delta_auto") {
+		const bookmarks = TokiStore.getBookmarks();
+		const deletedMap = TokiStore.getDeletedBookmarks();
+		const mutatedMap = TokiStore.getMutatedBookmarks();
+		const { isDelta, sinceTimestamp } = resolveScopeSinceTimestamp(scope);
+		const filteredBookmarks = {
+			manhwa: {},
+			webtoon: {},
+			novel: {}
+		};
+		const filteredDeleted = {};
+		const filteredMutated = {};
+		let workCount = 0;
+		let deletedCount = 0;
+		for (const cat of CATEGORIES) {
+			const catMarks = bookmarks[cat] || {};
+			const catMutated = mutatedMap[cat] || {};
+			const catDeleted = deletedMap[cat] || {};
+			for (const [id, item] of Object.entries(catMarks)) {
+				const mutTs = catMutated[id] || 0;
+				const itemLastActive = Math.max(getEffectiveTime(item), item.lastScannedAt || 0, mutTs);
+				if (!isDelta || itemLastActive >= sinceTimestamp) {
+					filteredBookmarks[cat][id] = item;
+					workCount++;
+					if (mutTs > 0) {
+						if (!filteredMutated[cat]) filteredMutated[cat] = {};
+						filteredMutated[cat][id] = mutTs;
+					}
+				}
+			}
+			for (const [delId, delTs] of Object.entries(catDeleted)) {
+				if (!delTs) continue;
+				if (!isDelta || delTs >= sinceTimestamp) {
+					if (!filteredDeleted[cat]) filteredDeleted[cat] = {};
+					filteredDeleted[cat][delId] = delTs;
+					deletedCount++;
+				}
+			}
+		}
+		const prefs = {
+			sort: TokiPreferences.getSortPref(),
+			pinUp: TokiPreferences.getPinUp(),
+			pinClr: TokiPreferences.getPinClr(),
+			sortAsc: TokiPreferences.getSortAsc(),
+			lastTab: TokiPreferences.getLastTab()
+		};
+		return {
+			_meta: {
+				app: "toki-marker",
+				version: 2,
+				scope,
+				isDelta,
+				sinceTimestamp,
+				exportedAt: Date.now(),
+				workCount,
+				deletedCount
+			},
+			bookmarks: TokiDBMapper.serialize(filteredBookmarks),
+			deleted: deletedCount > 0 ? filteredDeleted : void 0,
+			mutated: Object.keys(filteredMutated).length > 0 ? filteredMutated : void 0,
+			prefs
+		};
+	}
+	async function exportSyncText(scope = "delta_auto") {
+		const payload = buildSyncPayload(scope);
+		const rawJson = JSON.stringify(payload);
+		const code = await compressToSyncCode(rawJson);
+		TokiStorage.setItem(TEXT_BRIDGE_AT_KEY, Date.now().toString());
+		const rawLength = rawJson.length;
+		const compressedLength = code.length;
+		const compressionRatio = rawLength > 0 ? Math.max(0, Math.round((1 - compressedLength / rawLength) * 100)) : 0;
+		return {
+			code,
+			scope,
+			isDelta: payload._meta.isDelta,
+			sinceTimestamp: payload._meta.sinceTimestamp,
+			workCount: payload._meta.workCount,
+			deletedCount: payload._meta.deletedCount,
+			rawLength,
+			compressedLength,
+			compressionRatio
+		};
+	}
+	function applyImportedPreferences(prefs) {
+		if (!prefs || typeof prefs !== "object") return false;
+		let updated = false;
+		if (typeof prefs.sort === "string" && prefs.sort) {
+			TokiPreferences.setSortPref(prefs.sort);
+			updated = true;
+		}
+		if (typeof prefs.pinUp === "boolean") {
+			TokiPreferences.setPinUp(prefs.pinUp);
+			updated = true;
+		}
+		if (typeof prefs.pinClr === "boolean") {
+			TokiPreferences.setPinClr(prefs.pinClr);
+			updated = true;
+		}
+		if (typeof prefs.sortAsc === "boolean") {
+			TokiPreferences.setSortAsc(prefs.sortAsc);
+			updated = true;
+		}
+		if (typeof prefs.lastTab === "string" && prefs.lastTab) {
+			TokiPreferences.setLastTab(prefs.lastTab);
+			TokiStore.state.activeTab = prefs.lastTab;
+			updated = true;
+		}
+		return updated;
+	}
+	async function importSyncText(rawText, mode = "smart_merge") {
+		const jsonStr = await decompressFromSyncCode(rawText);
+		const parsed = JSON.parse(jsonStr);
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("올바르지 않은 북마크 데이터 구조입니다.");
+		const isEnvelope = Boolean(parsed._meta && parsed.bookmarks && typeof parsed.bookmarks === "object");
+		const isDelta = isEnvelope ? Boolean(parsed._meta.isDelta) : false;
+		const rawBookmarks = isEnvelope ? parsed.bookmarks : parsed;
+		const incomingDeleted = isEnvelope && parsed.deleted ? parsed.deleted : {};
+		const incomingMutated = isEnvelope && parsed.mutated ? parsed.mutated : {};
+		const sanitizedData = ensureStructure(rawBookmarks);
+		const runtimeData = TokiDBMapper.deserialize(sanitizedData);
+		const now = Date.now();
+		let importedWorkCount = 0;
+		for (const cat of CATEGORIES) for (const key of Object.keys(runtimeData[cat] || {})) {
+			const item = runtimeData[cat][key];
+			if (!item.addedAt) item.addedAt = now;
+			if (!item.latestUpdatedAt) item.latestUpdatedAt = now;
+			importedWorkCount++;
+		}
+		const localData = TokiStore.getBookmarks();
+		let finalBookmarks;
+		let deletedAppliedCount = 0;
+		if (mode === "overwrite") {
+			if (isDelta) {
+				const { merged, deletedAppliedCount: delCount } = TokiStore.mergeBookmarkCollections(localData, runtimeData, {
+					forceOverwrite: true,
+					incomingDeleted,
+					incomingMutated
+				});
+				finalBookmarks = merged;
+				deletedAppliedCount = delCount;
+			} else finalBookmarks = runtimeData;
+		} else {
+			const { merged, deletedAppliedCount: delCount } = TokiStore.mergeBookmarkCollections(localData, runtimeData, {
+				forceOverwrite: false,
+				incomingDeleted,
+				incomingMutated
+			});
+			finalBookmarks = merged;
+			deletedAppliedCount = delCount;
+		}
+		TokiStore.saveBookmarks(finalBookmarks);
+		const prefsUpdated = isEnvelope ? applyImportedPreferences(parsed.prefs) : false;
+		TokiStorage.setItem(TEXT_BRIDGE_AT_KEY, Date.now().toString());
+		TokiStorage.setItem(DIRTY_KEY, "1");
+		const totalWorkCount = CATEGORIES.reduce((sum, cat) => sum + Object.keys(finalBookmarks[cat] || {}).length, 0);
+		return {
+			mode,
+			isDelta,
+			importedWorkCount,
+			deletedAppliedCount,
+			totalWorkCount,
+			prefsUpdated
+		};
+	}
+	function exportData() {
+		const data = TokiStorage.getItem("toki_bookmarks") || "{}";
+		const blob = new Blob([data], { type: "application/json" });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement("a");
+		a.href = url;
+		const pad = (n) => n.toString().padStart(2, "0");
+		const now = new Date();
+		a.download = `toki_bookmarks_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.json`;
+		document.body.appendChild(a);
+		a.click();
+		document.body.removeChild(a);
+		URL.revokeObjectURL(url);
+		TokiStorage.setItem(TEXT_BRIDGE_AT_KEY, Date.now().toString());
+		showToast("💾 JSON 파일로 백업되었습니다.", "success");
+	}
+	function importData(onSuccess) {
+		const input = document.createElement("input");
+		input.type = "file";
+		input.accept = ".json,.txt";
+		input.onchange = (e) => {
+			const file = e.target.files?.[0];
+			if (!file) return;
+			const reader = new FileReader();
+			reader.onload = async (event) => {
+				try {
+					const text = event.target?.result || "";
+					const action = await showImportDialog();
+					if (!action) return;
+					const mode = action === "overwrite" ? "overwrite" : "smart_merge";
+					const result = await importSyncText(text, mode);
+					if (TokiGist.getMode() && !TokiGist.isSecurityMode()) TokiGist.push(true);
+					showToast(mode === "overwrite" ? `✅ 덮어쓰기 완료 (총 ${result.totalWorkCount}개 작품)` : `✅ 스마트 병합 완료 (반영 ${result.importedWorkCount}건 / 총 ${result.totalWorkCount}개 작품)`, "success");
+					if (onSuccess) onSuccess();
+				} catch (err) {
+					console.error("[Backup] File import failed:", err);
+					showToast(`❌ 올바르지 않은 백업 파일입니다: ${err?.message || "파싱 오류"}`, "error");
+				}
+			};
+			reader.readAsText(file);
+		};
+		input.click();
+	}
 	function showGistSettingsModal(onListRefresh) {
 		const oldModal = document.querySelector(".toki-sync-modal-bg");
 		if (oldModal) oldModal.remove();
+		const isSecMode = TokiGist.isSecurityMode();
 		const isSync = TokiGist.getMode();
+		const anchorTs = getLastSyncAnchorTimestamp();
+		const anchorText = anchorTs > 0 ? formatDateTime(anchorTs) : "기록 없음 (전체 내보내기로 자동 전환)";
 		const bg = document.createElement("div");
 		bg.className = "toki-sync-modal-bg";
 		bg.innerHTML = `
-    <div class="toki-sync-modal-box">
-      <div class="toki-sync-title">
-        ☁️ 웹 동기화
-        <span class="status-toggle ${isSync ? "on" : ""}" id="toki-sync-toggle" title="클릭하여 연결 상태 전환">
-          ${isSync ? "연결됨" : "미연결"}
-        </span>
+    <div class="toki-sync-modal-box toki-unified-sync-modal">
+      <div class="toki-sync-title" style="margin-bottom:8px;">
+        <span>☁️ 동기화 및 백업 센터</span>
+        <label class="toki-pin-toggle ${isSecMode ? "sec-active" : ""}" style="padding:5px 10px; border-radius:20px; font-size:12px; margin:0; flex-shrink:0; border-color:${isSecMode ? "#e67e22" : "var(--toki-border)"}; background:${isSecMode ? "rgba(230, 126, 34, 0.14)" : "var(--toki-bg-sub)"}; color:${isSecMode ? "#e67e22" : "var(--toki-text-sub)"};">
+          <input type="checkbox" id="toki-sec-mode-toggle" ${isSecMode ? "checked" : ""}> 🔒 보안 시설 모드
+        </label>
       </div>
-      <div class="toki-sync-desc">
-        GitHub Gist를 활용해 기기간 북마크를 공유합니다.
-      </div>
-      <details style="margin-bottom:15px; font-size:12px; line-height:1.6; cursor:pointer;">
-        <summary style="font-weight:bold; margin-bottom:4px; color:var(--toki-text-sub);">📖 토큰 발급 방법 (Classic)</summary>
-        <ol style="padding-left:18px; margin:8px 0; color:var(--toki-text-sub); font-size:11px;">
-          <li>GitHub Settings → Developer settings</li>
-          <li>Personal access tokens → Tokens (classic)</li>
-          <li>Generate new token → <b>gist</b> 권한 체크 ✅</li>
-        </ol>
-      </details>
-      <input type="password" id="toki-sync-token" class="toki-sync-input" placeholder="GitHub Access Token (classic)" value="${TokiGist.getToken() || ""}">
-      
-      <div id="toki-sync-rate-status" style="margin-bottom:15px; padding:12px; background:var(--toki-bg-sub); border:1px solid var(--toki-border); border-radius:8px; font-size:12px; display:none; box-sizing:border-box; transition: all 0.3s ease;">
-        <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-weight:bold; color:var(--toki-text-sub); white-space:nowrap; gap:8px;">
-          <span style="flex-shrink:0;">요청 제한 잔여:</span>
-          <span id="toki-rate-remaining-val" style="white-space:nowrap; text-align:right;">-</span>
-        </div>
-        <div style="display:flex; justify-content:space-between; font-weight:bold; color:var(--toki-text-sub); white-space:nowrap; gap:8px;">
-          <span style="flex-shrink:0;">제한 리셋 대기:</span>
-          <span id="toki-rate-reset-val" style="white-space:nowrap; text-align:right;">-</span>
+      <div class="toki-sec-banner ${isSecMode ? "active" : ""}" id="toki-sec-banner" style="margin-bottom:14px; padding:9px 12px;">
+        <div style="font-size:11.5px; color:${isSecMode ? "#d35400" : "var(--toki-text-sub)"}; font-weight:${isSecMode ? "700" : "500"}; line-height:1.45;">
+          ${isSecMode ? "🔒 <b>보안 시설 모드 작동 중</b> — 반도체 FAB 등 DLP 감시 환경을 위해 외부 Gist API 통신을 0패킷으로 완벽 차단합니다. 아래 압축 텍스트 브릿지를 사용하세요." : "💡 파일 업로드가 제한된 보안 PC(FAB 등)에서는 우측 상단 <b>🔒 보안 시설 모드</b>를 켜고 아래 압축 텍스트 코드로 안전하게 동기화하세요."}
         </div>
       </div>
 
-      <div style="margin-bottom:20px; display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:bold; color:var(--toki-text-sub);">
-        <span>🔔 자동 스캔 알림 받기</span>
-        <label class="toki-pin-toggle" style="padding:4px 8px; border-radius:6px; font-size:12px; margin:0;">
-          <input type="checkbox" id="toki-auto-notice-toggle" ${TokiStorage.getItem("toki_auto_scan_notice") !== "false" ? "checked" : ""}> 활성화
+      <!-- Section 1: No-File Compressed Text Bridge & File Backup -->
+      <div class="toki-sync-section">
+        <div class="toki-sync-section-header">
+          <span class="toki-sync-section-title">📋 무파일 압축 텍스트 브릿지 & 파일 백업</span>
+          <span class="toki-sync-section-sub">기준: ${anchorText}</span>
+        </div>
+
+        <div class="toki-transfer-field" style="margin-bottom:8px;">
+          <div style="display:flex; gap:8px; align-items:center;">
+            <select id="toki-export-scope" class="toki-sync-input" style="margin-bottom:0; padding:8px 10px; font-family:inherit; font-weight:700; font-size:12.5px; flex:1;">
+              <option value="delta_auto" selected>⚡ 변경분만 (마지막 동기화 이후 · 권장)</option>
+              <option value="delta_12h">🕒 최근 12시간 이내 변경분</option>
+              <option value="delta_24h">📅 최근 24시간 이내 변경분</option>
+              <option value="delta_7d">🗓️ 최근 7일 이내 변경분</option>
+              <option value="full">📦 전체 북마크 데이터 (Full)</option>
+            </select>
+            <button type="button" class="toki-sync-btn primary" id="toki-btn-gen-code" style="padding:8px 12px; white-space:nowrap; flex-shrink:0;">
+              📋 코드 생성·복사
+            </button>
+            <button type="button" class="toki-sync-btn" id="toki-btn-export-file" style="padding:8px 10px; white-space:nowrap; flex-shrink:0;" title="JSON 파일로 기기에 저장">
+              💾 파일 저장
+            </button>
+          </div>
+          <div id="toki-export-preview" class="toki-transfer-hint" style="margin-top:5px;"></div>
+        </div>
+
+        <div id="toki-export-stats" class="toki-transfer-stats" style="display:none;"></div>
+
+        <div class="toki-transfer-field" style="margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <label class="toki-transfer-label" style="margin:0; font-size:12px;">압축 코드 (\`TM1:...\`) 또는 JSON 입출력창</label>
+            <button type="button" class="toki-mini-btn" id="toki-btn-paste-clip">📋 클립보드 붙여넣기</button>
+          </div>
+          <textarea id="toki-sync-textarea" class="toki-transfer-textarea" style="height:84px; margin-bottom:0;" placeholder="위 [📋 코드 생성·복사]를 누르면 압축 코드가 생성됩니다.&#10;다른 기기에서 가져올 때는 여기에 TM1:... 코드나 JSON을 붙여넣고 아래 복원 버튼을 누르세요."></textarea>
+        </div>
+
+        ${isSync && !isSecMode ? `
+        <label class="toki-transfer-check" style="margin:4px 0 8px 0;">
+          <input type="checkbox" id="toki-import-autopush" checked>
+          <span>코드 복원 후 연결된 GitHub Gist에도 즉시 푸시</span>
         </label>
+        ` : ""}
+
+        <div class="toki-transfer-btn-row">
+          <button type="button" class="toki-sync-btn success" id="toki-btn-import-merge" style="flex:1.4; padding:9px 8px;">
+            ✨ 스마트 병합 복원 (권장)
+          </button>
+          <button type="button" class="toki-sync-btn" id="toki-btn-import-overwrite" style="flex:0.8; padding:9px 6px;">
+            ⚠️ 덮어쓰기
+          </button>
+          <button type="button" class="toki-sync-btn" id="toki-btn-import-file" style="flex:0.8; padding:9px 6px;" title="백업 파일(.json/.txt)에서 불러오기">
+            📂 파일 열기
+          </button>
+        </div>
       </div>
-      <div class="toki-sync-btns">
-        <button class="toki-sync-btn cancel" id="toki-sync-close">닫기</button>
-        <button class="toki-sync-btn primary" id="toki-sync-pull" ${!isSync ? "disabled" : ""}>지금 풀</button>
-        <button class="toki-sync-btn success" id="toki-sync-push" ${!isSync ? "disabled" : ""}>지금 푸시</button>
+
+      <!-- Section 2: GitHub Gist Auto Web Sync -->
+      <div class="toki-sync-section" id="toki-gist-controls-wrap" style="margin-bottom:14px; ${isSecMode ? "opacity:0.45; pointer-events:none;" : ""}">
+        <div class="toki-sync-section-header" style="margin-bottom:8px;">
+          <span class="toki-sync-section-title">☁️ GitHub Gist 자동 웹 동기화</span>
+          <span class="status-toggle ${isSync ? "on" : ""}" id="toki-sync-toggle" title="클릭하여 연결 상태 전환">
+            ${isSecMode ? "🔒 보안 차단됨" : isSync ? "연결됨 (클릭 시 해제)" : "미연결 (클릭 시 연결)"}
+          </span>
+        </div>
+
+        <details style="margin-bottom:8px; font-size:11.5px; line-height:1.5; cursor:pointer;">
+          <summary style="font-weight:bold; color:var(--toki-text-sub);">📖 GitHub Personal Access Token (classic) 발급 방법</summary>
+          <ol style="padding-left:18px; margin:6px 0; color:var(--toki-text-sub); font-size:11px;">
+            <li>GitHub Settings → Developer settings → Personal access tokens → Tokens (classic)</li>
+            <li>Generate new token → <b>gist</b> 권한 체크 ✅ 후 발급된 토큰 입력</li>
+          </ol>
+        </details>
+
+        <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
+          <input type="password" id="toki-sync-token" class="toki-sync-input" style="margin-bottom:0; padding:9px 10px; flex:1;" placeholder="GitHub Access Token (ghp_...)" value="${TokiGist.getToken() || ""}" ${isSecMode ? "disabled" : ""}>
+          <button type="button" class="toki-sync-btn primary" id="toki-sync-pull" style="padding:9px 12px; white-space:nowrap;" ${!isSync || isSecMode ? "disabled" : ""}>⬇️ 지금 풀</button>
+          <button type="button" class="toki-sync-btn success" id="toki-sync-push" style="padding:9px 12px; white-space:nowrap;" ${!isSync || isSecMode ? "disabled" : ""}>⬆️ 지금 푸시</button>
+        </div>
+
+        <div id="toki-sync-rate-status" style="padding:9px 12px; background:var(--toki-bg); border:1px solid var(--toki-border); border-radius:8px; font-size:11.5px; display:none; box-sizing:border-box;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+            <div style=" font-weight:bold; color:var(--toki-text-sub);">
+              API 잔여 한도: <span id="toki-rate-remaining-val" style="color:var(--toki-text); font-weight:900;">-</span>
+            </div>
+            <div style="font-weight:bold; color:var(--toki-text-sub);">
+              상태: <span id="toki-rate-reset-val">-</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:4px;">
+        <label class="toki-pin-toggle" style="padding:6px 10px; border-radius:6px; font-size:12px; margin:0; color:var(--toki-text-sub); background:var(--toki-bg-sub); border-color:var(--toki-border);">
+          <input type="checkbox" id="toki-auto-notice-toggle" ${TokiStorage.getItem("toki_auto_scan_notice") !== "false" ? "checked" : ""}> 🔔 백그라운드 스캔 알림
+        </label>
+        <button type="button" class="toki-sync-btn cancel" id="toki-sync-close" style="padding:9px 24px;">닫기</button>
       </div>
     </div>
   `;
@@ -2165,6 +2664,103 @@
 			if (e.target === bg) close();
 		};
 		document.getElementById("toki-sync-close")?.addEventListener("click", close);
+		const scopeSelect = document.getElementById("toki-export-scope");
+		const previewEl = document.getElementById("toki-export-preview");
+		const statsEl = document.getElementById("toki-export-stats");
+		const codeArea = document.getElementById("toki-sync-textarea");
+		const updateScopePreview = () => {
+			if (!scopeSelect || !previewEl) return;
+			const { isDelta, sinceTimestamp, workCount, deletedCount } = buildSyncPayload(scopeSelect.value || "delta_auto")._meta;
+			if (isDelta && sinceTimestamp > 0) previewEl.innerHTML = `선택 범위 대상: 작품 <b>${workCount}개</b> / 삭제 기록 <b>${deletedCount}개</b> <span style="opacity:0.8;">(${formatDateTime(sinceTimestamp)} 이후 변경분)</span>`;
+			else previewEl.innerHTML = `선택 범위 대상: 전체 작품 <b>${workCount}개</b> / 삭제 기록 <b>${deletedCount}개</b>`;
+		};
+		scopeSelect?.addEventListener("change", updateScopePreview);
+		updateScopePreview();
+		document.getElementById("toki-btn-gen-code")?.addEventListener("click", async () => {
+			if (!scopeSelect || !codeArea) return;
+			const scope = scopeSelect.value || "delta_auto";
+			try {
+				const res = await exportSyncText(scope);
+				codeArea.value = res.code;
+				codeArea.focus();
+				codeArea.select();
+				if (statsEl) {
+					statsEl.style.display = "block";
+					statsEl.innerHTML = `✅ <b>압축 완료:</b> 작품 <b>${res.workCount}개</b>` + (res.deletedCount > 0 ? `, 삭제 <b>${res.deletedCount}개</b>` : "") + ` | 원본 ${res.rawLength.toLocaleString()}자 → <b>${res.compressedLength.toLocaleString()}자</b> (${res.compressionRatio}% 절감)`;
+				}
+				let copied = false;
+				if (navigator.clipboard?.writeText) try {
+					await navigator.clipboard.writeText(res.code);
+					copied = true;
+				} catch {
+					copied = false;
+				}
+				if (!copied) try {
+					copied = document.execCommand("copy");
+				} catch {
+					copied = false;
+				}
+				showToast(copied ? `📋 압축 텍스트 코드(${res.compressedLength.toLocaleString()}자)가 클립보드에 복사되었습니다!` : "📋 압축 코드가 생성되었습니다. 텍스트를 복사해 전달하세요.", "success");
+			} catch (err) {
+				console.error("[SyncModal] Export code failed:", err);
+				showToast(`❌ 코드 생성 실패: ${err?.message || "오류"}`, "error");
+			}
+		});
+		document.getElementById("toki-btn-export-file")?.addEventListener("click", () => {
+			exportData();
+		});
+		document.getElementById("toki-btn-paste-clip")?.addEventListener("click", async () => {
+			if (!codeArea) return;
+			if (!navigator.clipboard?.readText) {
+				showToast("브라우저 권한상 자동 붙여넣기가 지원되지 않습니다. 직접 붙여넣어 주세요.", "error");
+				codeArea.focus();
+				return;
+			}
+			try {
+				const clipText = await navigator.clipboard.readText();
+				if (!clipText.trim()) {
+					showToast("클립보드가 비어 있습니다.", "error");
+					return;
+				}
+				codeArea.value = clipText.trim();
+				showToast("📋 클립보드에서 코드를 붙여넣었습니다.", "success");
+			} catch {
+				showToast("클립보드 읽기 권한이 거부되었습니다. 직접 Ctrl+V로 붙여넣어 주세요.", "error");
+				codeArea.focus();
+			}
+		});
+		const runTextImport = async (mode) => {
+			if (!codeArea) return;
+			const rawText = codeArea.value.trim();
+			if (!rawText) {
+				showToast("복원할 압축 코드(TM1:...) 또는 JSON 텍스트를 먼저 입력창에 붙여넣으세요.", "error");
+				codeArea.focus();
+				return;
+			}
+			if (mode === "overwrite") {
+				if (!await showConfirm("⚠️ 덮어쓰기 확인", "전체 데이터 코드는 기존 북마크를 덮어쓰며, 변경분(Delta) 코드는 충돌 항목을 가져온 코드 기준으로 강제 덮어씁니다. 계속하시겠습니까?")) return;
+			}
+			try {
+				const res = await importSyncText(rawText, mode);
+				if (document.getElementById("toki-import-autopush")?.checked && TokiGist.getMode() && !TokiGist.isSecurityMode()) TokiGist.push(true);
+				const deltaTag = res.isDelta ? "변경분 " : "";
+				const delTag = res.deletedAppliedCount > 0 ? `, 삭제 ${res.deletedAppliedCount}건 반영` : "";
+				showToast(mode === "smart_merge" ? `✅ ${deltaTag}스마트 병합 완료! (작품 ${res.importedWorkCount}건 병합${delTag} / 총 ${res.totalWorkCount}개)` : `✅ ${deltaTag}덮어쓰기 복원 완료! (총 ${res.totalWorkCount}개 작품)`, "success");
+				updateScopePreview();
+				if (onListRefresh) onListRefresh();
+			} catch (err) {
+				console.error("[SyncModal] Import code failed:", err);
+				showToast(`❌ 코드 복원 실패: ${err?.message || "데이터 형식을 확인하세요."}`, "error");
+			}
+		};
+		document.getElementById("toki-btn-import-merge")?.addEventListener("click", () => runTextImport("smart_merge"));
+		document.getElementById("toki-btn-import-overwrite")?.addEventListener("click", () => runTextImport("overwrite"));
+		document.getElementById("toki-btn-import-file")?.addEventListener("click", () => {
+			importData(() => {
+				updateScopePreview();
+				if (onListRefresh) onListRefresh();
+			});
+		});
 		const formatDuration = (ms) => {
 			const totalSecs = Math.max(0, Math.floor(ms / 1e3));
 			const hrs = Math.floor(totalSecs / 3600);
@@ -2191,19 +2787,19 @@
 				return;
 			}
 			statusDiv.style.display = "block";
-			remSpan.innerText = `${rate.remaining} / ${rate.limit}`;
+			remSpan.innerText = `${rate.remaining.toLocaleString()} / ${rate.limit.toLocaleString()}`;
 			const now = TokiGist.getNow();
 			if (TokiGist.isFallbackMode() && now < rate.reset) {
 				statusDiv.style.borderLeft = "4px solid #ff4757";
 				const diff = rate.reset - now;
-				resetSpan.innerHTML = `<span style="color:#ff4757; font-weight:900;">⌛ ~ ${formatDuration(diff)}</span> (로컬 모드)`;
+				resetSpan.innerHTML = `<span style="color:#ff4757; font-weight:900;">⌛ ~ ${formatDuration(diff)}</span> (한도 초과 대기)`;
 				if (btnPull) btnPull.disabled = true;
 				if (btnPush) btnPush.disabled = true;
 			} else {
 				statusDiv.style.borderLeft = "4px solid #0984e3";
 				if (rate.reset > now) {
 					const diff = rate.reset - now;
-					resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 정상</span> (⌛ ~ ${formatDuration(diff)})`;
+					resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 정상</span> (리셋 ⌛ ~ ${formatDuration(diff)})`;
 				} else resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 충전 완료</span>`;
 				if (TokiGist.isFallbackMode()) TokiGist.checkAndRecoverSync();
 				if (btnPull) btnPull.disabled = false;
@@ -2214,16 +2810,27 @@
 		rateTimer = setInterval(updateRateUI, 1e3);
 		document.getElementById("toki-auto-notice-toggle")?.addEventListener("change", (e) => {
 			const checked = e.target.checked;
-			TokiStorage.setItem("toki_auto_scan_notice", checked ? "true" : "false");
+			TokiStorage.setItem(AUTO_SCAN_NOTICE_KEY, checked ? "true" : "false");
 			showToast(checked ? "🔔 자동 스캔 알림이 활성화되었습니다." : "🔕 자동 스캔 알림이 비활성화되었습니다.", "success");
 		});
+		document.getElementById("toki-sec-mode-toggle")?.addEventListener("change", (e) => {
+			const enabled = e.target.checked;
+			TokiGist.setSecurityMode(enabled);
+			showToast(enabled ? "🔒 보안 시설 모드가 활성화되었습니다. 모든 외부 Gist API 통신이 차단됩니다." : "🔓 보안 시설 모드가 해제되었습니다.", "success");
+			if (onListRefresh) onListRefresh();
+			close();
+			showGistSettingsModal(onListRefresh);
+		});
 		document.getElementById("toki-sync-toggle")?.addEventListener("click", async () => {
+			if (TokiGist.isSecurityMode()) return;
 			const tokenInput = document.getElementById("toki-sync-token").value.trim();
 			if (TokiGist.getMode()) {
 				if (await showConfirm("⚠️ 동기화 해제", "연결을 해제하시겠습니까? 토큰 정보가 삭제됩니다.")) {
 					TokiGist.disable();
 					showToast("동기화 비활성화됨");
+					if (onListRefresh) onListRefresh();
 					close();
+					showGistSettingsModal(onListRefresh);
 				}
 			} else {
 				if (!tokenInput) return showToast("토큰을 먼저 입력하세요.", "error");
@@ -2231,17 +2838,18 @@
 				btnToggle.innerText = "연결 중...";
 				TokiGist.setCredentials(tokenInput, void 0);
 				try {
-					const foundGist = (await TokiGist.request({ url: "https://api.github.com/gists" })).find((g) => g.files["toki_bookmarks_sync.json"]);
+					const foundGist = (await TokiGist.request({ url: "https://api.github.com/gists" })).find((g) => g.files && g.files["toki_bookmarks_sync.json"]);
 					let remoteBookmarkCount = 0;
 					if (foundGist) {
-						const file = (await TokiGist.request({ url: `https://api.github.com/gists/${foundGist.id}` })).files["toki_bookmarks_sync.json"];
+						const data = await TokiGist.request({ url: `https://api.github.com/gists/${foundGist.id}` });
+						const file = data.files && data.files["toki_bookmarks_sync.json"];
 						if (file) {
-							let content = file.content;
-							if (file.truncated || !content) content = await TokiGist.request({ url: file.raw_url });
+							const content = await TokiGist.fetchGistFileContent(file);
 							const parsed = JSON.parse(content || "{}");
-							const remoteNovel = Object.keys(parsed.novel || {}).length;
-							const remoteManhwa = Object.keys(parsed.manhwa || {}).length;
-							const remoteWebtoon = Object.keys(parsed.webtoon || {}).length;
+							const bookmarkRoot = parsed._meta && parsed.bookmarks ? parsed.bookmarks : parsed;
+							const remoteNovel = Object.keys(bookmarkRoot.novel || {}).length;
+							const remoteManhwa = Object.keys(bookmarkRoot.manhwa || {}).length;
+							const remoteWebtoon = Object.keys(bookmarkRoot.webtoon || {}).length;
 							remoteBookmarkCount = remoteNovel + remoteManhwa + remoteWebtoon;
 						}
 					}
@@ -2256,10 +2864,11 @@
 								TokiStorage.setItem(DIRTY_KEY, "1");
 								if (onListRefresh) onListRefresh();
 								close();
+								showGistSettingsModal(onListRefresh);
 							} else {
 								TokiGist.disable();
 								showToast("❌ 데이터 병합 실패: 네트워크 확인", "error");
-								btnToggle.innerText = "미연결";
+								btnToggle.innerText = "미연결 (클릭 시 연결)";
 							}
 						} else if (modeChoice === "overwrite") {
 							TokiGist.setCredentials(tokenInput, foundGist.id);
@@ -2269,14 +2878,15 @@
 								TokiStorage.setItem(DIRTY_KEY, "1");
 								if (onListRefresh) onListRefresh();
 								close();
+								showGistSettingsModal(onListRefresh);
 							} else {
 								TokiGist.disable();
 								showToast("❌ 데이터 오버라이트 실패: 네트워크 확인", "error");
-								btnToggle.innerText = "미연결";
+								btnToggle.innerText = "미연결 (클릭 시 연결)";
 							}
 						} else {
 							TokiGist.disable();
-							btnToggle.innerText = "미연결";
+							btnToggle.innerText = "미연결 (클릭 시 연결)";
 							showToast("연동이 취소되었습니다.");
 						}
 					} else {
@@ -2287,33 +2897,41 @@
 							TokiStorage.setItem(DIRTY_KEY, "1");
 							if (onListRefresh) onListRefresh();
 							close();
+							showGistSettingsModal(onListRefresh);
 						} else {
 							TokiGist.disable();
 							showToast("오류: 토큰 권한 또는 네트워크 확인", "error");
-							btnToggle.innerText = "미연결";
+							btnToggle.innerText = "미연결 (클릭 시 연결)";
 						}
 					}
 				} catch (err) {
 					console.error("Initial bind failed:", err);
 					TokiGist.disable();
 					showToast("오류: 토큰 권한 또는 네트워크 확인", "error");
-					btnToggle.innerText = "미연결";
+					btnToggle.innerText = "미연결 (클릭 시 연결)";
 				}
 			}
 		});
 		document.getElementById("toki-sync-pull")?.addEventListener("click", async () => {
 			const token = document.getElementById("toki-sync-token").value.trim();
-			if (token) TokiGist.setCredentials(token, void 0);
+			if (token && token !== TokiGist.getToken()) TokiGist.setCredentials(token, void 0);
 			showToast("☁️ 서버에서 데이터를 가져오는 중...");
-			if (await TokiGist.pull()) {
+			const success = await TokiGist.pull();
+			updateRateUI();
+			updateScopePreview();
+			if (success) {
 				showToast("✅ 다운로드 완료!", "success");
 				if (onListRefresh) onListRefresh();
 			} else showToast("❌ 다운로드 실패", "error");
 		});
 		document.getElementById("toki-sync-push")?.addEventListener("click", () => {
 			const token = document.getElementById("toki-sync-token").value.trim();
-			if (token) TokiGist.setCredentials(token, void 0);
+			if (token && token !== TokiGist.getToken()) TokiGist.setCredentials(token, void 0);
 			TokiGist.push(true);
+			setTimeout(() => {
+				updateRateUI();
+				updateScopePreview();
+			}, 600);
 		});
 	}
 	function buildStatsBarHtml(stats) {
@@ -2462,11 +3080,11 @@
 		}
 		const dirtyCount = parseInt(TokiStorage.getItem("toki_dirty_count") || "-1", 10);
 		if (document.getElementById("my-local-bookmarks") && dirtyCount === 0) {
-			TokiStorage.setItem("toki_fav_last_viewed", Date.now().toString());
+			TokiStorage.setItem(FAV_LAST_VIEWED_KEY, Date.now().toString());
 			return;
 		}
 		TokiStorage.setItem(DIRTY_KEY, "0");
-		TokiStorage.setItem("toki_fav_last_viewed", Date.now().toString());
+		TokiStorage.setItem(FAV_LAST_VIEWED_KEY, Date.now().toString());
 		const pageHeading = document.querySelector(".page-top h1, .page-title h2, .page-title a");
 		if (pageHeading) pageHeading.innerHTML = "<span class=\"em\" style=\"color:#ff4757;\">★</span>로컬 북마크";
 		const pageDesc = document.querySelector(".page-top .desc, .page-title .page-desc");
@@ -2644,11 +3262,7 @@
         </div>
         <div class="toki-sync-group">
           <div class="toki-action-row">
-            <button id="importDataBtn" class="btn-import">가져오기</button>
-            <button id="exportDataBtn" class="btn-export">내보내기</button>
-          </div>
-          <div class="toki-action-row">
-            <button id="syncSettingsBtn">☁️ 웹 동기화</button>
+            <button id="syncSettingsBtn" style="${TokiGist.isSecurityMode() ? "background:#d35400 !important;" : ""}">${TokiGist.isSecurityMode() ? "🔒 보안 · 텍스트 동기화" : "☁️ 동기화 · 백업"}</button>
             <button id="checkUpdatesBtn" class="toki-scan-btn"><span class="scan-icon">🔄</span> <span class="btn-text">스캔</span></button>
           </div>
         </div>
@@ -2705,9 +3319,7 @@
         </label>
         <div style="flex-grow:1"></div>
         <div class="toki-sync-group" style="display:flex; gap:8px;">
-          <button id="syncSettingsBtn" style="padding:8px 12px; background:#4b6584; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">☁️ 웹 동기화</button>
-          <button id="importDataBtn" class="btn-import" style="padding:8px 12px; background:#2d3436; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">가져오기</button>
-          <button id="exportDataBtn" class="btn-export" style="padding:8px 12px; background:#2d3436; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">내보내기</button>
+          <button id="syncSettingsBtn" style="padding:8px 14px; background:${TokiGist.isSecurityMode() ? "#d35400" : "#4b6584"}; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12.5px;">${TokiGist.isSecurityMode() ? "🔒 보안 · 텍스트 동기화" : "☁️ 동기화 · 백업"}</button>
           <button id="checkUpdatesBtn" class="toki-scan-btn" style="padding:8px 16px; background:#0984e3; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; box-shadow:0 2px 5px rgba(9, 132, 227, 0.3);"><span class="scan-icon">🔄</span> <span class="btn-text">스캔</span></button>
         </div>
       </div>
@@ -2896,8 +3508,6 @@
 			showGistSettingsModal(() => renderFavoritesList());
 		});
 		setupScanButton();
-		document.getElementById("exportDataBtn")?.addEventListener("click", exportData);
-		document.getElementById("importDataBtn")?.addEventListener("click", () => importData(() => renderFavoritesList()));
 	}
 	function setupScanButton() {
 		const scanBtn = document.getElementById("checkUpdatesBtn");
@@ -2976,7 +3586,7 @@
 	function initScanSubscriber() {
 		if (unsubscribeScanListener) return;
 		unsubscribeScanListener = subscribeScan((msg) => {
-			const showAutoNotice = TokiStorage.getItem("toki_auto_scan_notice") !== "false";
+			const showAutoNotice = TokiStorage.getItem(AUTO_SCAN_NOTICE_KEY) !== "false";
 			if (msg.type === "PROGRESS") {
 				TokiStore.state.isScanning = true;
 				const btn = document.getElementById("checkUpdatesBtn");

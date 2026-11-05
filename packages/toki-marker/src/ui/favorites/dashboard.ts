@@ -3,7 +3,6 @@ import { TokiStorage } from '../../storage/gm-storage';
 import { TokiPreferences } from '../../services/preferences';
 import { TokiGist } from '../../services/gist-sync';
 import { TokiScanner, subscribeScan, type ScanMessage } from '../../services/scanner';
-import { exportData, importData } from '../../services/backup';
 import { showToast } from '../common/toast';
 import { showConfirm } from '../common/modal';
 import { showRecoveryModal } from '../recovery/recovery-modal';
@@ -17,7 +16,9 @@ import {
   PIN_UP_KEY,
   PIN_CLR_KEY,
   SORT_ASC_KEY,
-  SCAN_QUEUE_KEY
+  SCAN_QUEUE_KEY,
+  FAV_LAST_VIEWED_KEY,
+  AUTO_SCAN_NOTICE_KEY
 } from '../../config/storage-keys';
 
 let unsubscribeScanListener: (() => void) | null = null;
@@ -52,11 +53,11 @@ export async function renderFavoritesPage(): Promise<void> {
 
   const dirtyCount = parseInt(TokiStorage.getItem(DIRTY_KEY) || '-1', 10);
   if (document.getElementById(ID_BOOKMARKS_WRAPPER) && dirtyCount === 0) {
-    TokiStorage.setItem('toki_fav_last_viewed', Date.now().toString());
+    TokiStorage.setItem(FAV_LAST_VIEWED_KEY, Date.now().toString());
     return;
   }
   TokiStorage.setItem(DIRTY_KEY, '0');
-  TokiStorage.setItem('toki_fav_last_viewed', Date.now().toString());
+  TokiStorage.setItem(FAV_LAST_VIEWED_KEY, Date.now().toString());
 
   const pageHeading = document.querySelector('.page-top h1, .page-title h2, .page-title a');
   if (pageHeading) pageHeading.innerHTML = '<span class="em" style="color:#ff4757;">★</span>로컬 북마크';
@@ -67,7 +68,7 @@ export async function renderFavoritesPage(): Promise<void> {
 }
 
 export function renderFavoritesList(): void {
-  const lastFavViewAt = parseInt(TokiStorage.getItem('toki_fav_last_viewed') || '0', 10);
+  const lastFavViewAt = parseInt(TokiStorage.getItem(FAV_LAST_VIEWED_KEY) || '0', 10);
   const ONE_DAY = 24 * 60 * 60 * 1000;
 
   const mainContainer = document.querySelector('.at-content, main.container, .content-wrapper, main');
@@ -265,11 +266,7 @@ export function renderFavoritesList(): void {
         </div>
         <div class="toki-sync-group">
           <div class="toki-action-row">
-            <button id="importDataBtn" class="btn-import">가져오기</button>
-            <button id="exportDataBtn" class="btn-export">내보내기</button>
-          </div>
-          <div class="toki-action-row">
-            <button id="syncSettingsBtn">☁️ 웹 동기화</button>
+            <button id="syncSettingsBtn" style="${TokiGist.isSecurityMode() ? 'background:#d35400 !important;' : ''}">${TokiGist.isSecurityMode() ? '🔒 보안 · 텍스트 동기화' : '☁️ 동기화 · 백업'}</button>
             <button id="checkUpdatesBtn" class="toki-scan-btn"><span class="scan-icon">🔄</span> <span class="btn-text">스캔</span></button>
           </div>
         </div>
@@ -322,9 +319,7 @@ export function renderFavoritesList(): void {
         </label>
         <div style="flex-grow:1"></div>
         <div class="toki-sync-group" style="display:flex; gap:8px;">
-          <button id="syncSettingsBtn" style="padding:8px 12px; background:#4b6584; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">☁️ 웹 동기화</button>
-          <button id="importDataBtn" class="btn-import" style="padding:8px 12px; background:#2d3436; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">가져오기</button>
-          <button id="exportDataBtn" class="btn-export" style="padding:8px 12px; background:#2d3436; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;">내보내기</button>
+          <button id="syncSettingsBtn" style="padding:8px 14px; background:${TokiGist.isSecurityMode() ? '#d35400' : '#4b6584'}; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12.5px;">${TokiGist.isSecurityMode() ? '🔒 보안 · 텍스트 동기화' : '☁️ 동기화 · 백업'}</button>
           <button id="checkUpdatesBtn" class="toki-scan-btn" style="padding:8px 16px; background:#0984e3; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; box-shadow:0 2px 5px rgba(9, 132, 227, 0.3);"><span class="scan-icon">🔄</span> <span class="btn-text">스캔</span></button>
         </div>
       </div>
@@ -559,9 +554,6 @@ function bindDashboardEvents(wrapper: HTMLElement): void {
   });
 
   setupScanButton();
-
-  document.getElementById('exportDataBtn')?.addEventListener('click', exportData);
-  document.getElementById('importDataBtn')?.addEventListener('click', () => importData(() => renderFavoritesList()));
 }
 
 function setupScanButton(): void {
@@ -657,7 +649,7 @@ export function initScanSubscriber(): void {
   if (unsubscribeScanListener) return;
 
   unsubscribeScanListener = subscribeScan((msg: ScanMessage) => {
-    const showAutoNotice = TokiStorage.getItem('toki_auto_scan_notice') !== 'false';
+    const showAutoNotice = TokiStorage.getItem(AUTO_SCAN_NOTICE_KEY) !== 'false';
 
     if (msg.type === 'PROGRESS') {
       TokiStore.state.isScanning = true;

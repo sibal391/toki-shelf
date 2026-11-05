@@ -19,3 +19,12 @@ export const GIST_RATE_RESET_KEY = 'toki_rate_limit_reset';
 export const GIST_RATE_LIMIT_KEY = 'toki_rate_limit_limit';
 
 export const FAV_LAST_TAB_KEY = 'toki_fav_last_tab';
+export const FAV_LAST_VIEWED_KEY = 'toki_fav_last_viewed';
+export const CLOCK_OFFSET_KEY = 'toki_clock_offset';
+export const LAST_PUSH_TIME_KEY = 'toki_last_push_time';
+export const AUTO_SCAN_NOTICE_KEY = 'toki_auto_scan_notice';
+
+export const SECURITY_MODE_KEY = 'toki_security_mode';
+export const TEXT_BRIDGE_AT_KEY = 'toki_last_text_bridge_at';
+export const DELETED_BOOKMARKS_KEY = 'toki_deleted_bookmarks';
+export const MUTATED_BOOKMARKS_KEY = 'toki_mutated_bookmarks';

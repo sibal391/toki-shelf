@@ -1,3 +1,6 @@
+import type { Category } from '../config/constants';
+import type { StoredBookmarkCollection } from './bookmark';
+
 export interface AppState {
   filters: { states: string[]; genres: string[] };
   filterMode: 'AND' | 'OR';
@@ -18,4 +21,54 @@ export interface GistResponse {
   id: string;
   files: Record<string, GistFile>;
   updated_at: string;
+}
+
+export type SyncScope = 'delta_auto' | 'delta_12h' | 'delta_24h' | 'delta_7d' | 'full';
+
+export type CategoryTimestampMap = Record<Category, Record<string, number>>;
+
+export interface TokiSyncPreferences {
+  sort?: string;
+  pinUp?: boolean;
+  pinClr?: boolean;
+  sortAsc?: boolean;
+  lastTab?: string;
+}
+
+export interface TokiSyncPayload {
+  _meta: {
+    app: 'toki-marker';
+    version: number;
+    scope: SyncScope;
+    isDelta: boolean;
+    sinceTimestamp: number;
+    exportedAt: number;
+    workCount: number;
+    deletedCount: number;
+  };
+  bookmarks: StoredBookmarkCollection;
+  deleted?: Partial<CategoryTimestampMap>;
+  mutated?: Partial<CategoryTimestampMap>;
+  prefs?: TokiSyncPreferences;
+}
+
+export interface ExportSyncTextResult {
+  code: string;
+  scope: SyncScope;
+  isDelta: boolean;
+  sinceTimestamp: number;
+  workCount: number;
+  deletedCount: number;
+  rawLength: number;
+  compressedLength: number;
+  compressionRatio: number;
+}
+
+export interface ImportSyncTextResult {
+  mode: 'smart_merge' | 'overwrite';
+  isDelta: boolean;
+  importedWorkCount: number;
+  deletedAppliedCount: number;
+  totalWorkCount: number;
+  prefsUpdated: boolean;
 }

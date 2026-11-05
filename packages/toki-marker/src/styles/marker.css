@@ -112,20 +112,40 @@
 
 .toki-sync-modal-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000001; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); animation: modalFadeIn 0.2s; }
 .toki-sync-modal-box { position: relative; background: var(--toki-modal-bg); border-radius: 16px; width: 380px; max-width: 90%; padding: 28px; box-shadow: 0 15px 35px rgba(0,0,0,0.3); animation: modalSlideIn 0.3s forwards; }
-.toki-sync-title { font-size: 20px; font-weight: 900; color: var(--toki-text); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
-.toki-sync-title .status-toggle { font-size: 11px; padding: 4px 12px; border-radius: 20px; background: #dfe6e9; color: #636e72; cursor: pointer; transition: 0.2s; border: 1px solid #b2bec3; user-select: none; }
-@media (hover: hover) { .toki-sync-title .status-toggle:hover { background: #b2bec3; } }
-.toki-sync-title .status-toggle.on { background: #00b894; color: white; border-color: #00b894; }
-@media (hover: hover) { .toki-sync-title .status-toggle.on:hover { background: #00a383; } }
+.toki-unified-sync-modal { width: 500px; max-width: 94%; max-height: 92vh; overflow-y: auto; padding: 22px; text-align: left; box-sizing: border-box; }
+.toki-sync-title { font-size: 19px; font-weight: 900; color: var(--toki-text); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.status-toggle { font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 20px; background: #dfe6e9; color: #636e72; cursor: pointer; transition: 0.2s; border: 1px solid #b2bec3; user-select: none; white-space: nowrap; }
+@media (hover: hover) { .status-toggle:hover { background: #b2bec3; color: #2d3436; } }
+.status-toggle.on { background: #00b894; color: white; border-color: #00b894; }
+@media (hover: hover) { .status-toggle.on:hover { background: #00a383; } }
+.toki-sync-section { background: var(--toki-bg-sub); border: 1px solid var(--toki-border); border-radius: 12px; padding: 14px; margin-bottom: 12px; transition: opacity 0.2s ease; }
+.toki-sync-section-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.toki-sync-section-title { font-size: 13.5px; font-weight: 900; color: var(--toki-text); }
+.toki-sync-section-sub { font-size: 11px; font-weight: 600; color: var(--toki-text-sub); }
 .toki-sync-desc { font-size: 13.5px; color: var(--toki-text-sub); margin-bottom: 20px; line-height: 1.6; text-align: left; }
 .toki-sync-input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--toki-filter-border); background: var(--toki-bg-input); color: var(--toki-text); margin-bottom: 20px; font-family: monospace; font-size: 13px; box-sizing: border-box; }
 .toki-sync-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.toki-sync-btn { padding: 12px 5px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; border: none; transition: 0.2s; background: var(--toki-bg-sub); color: var(--toki-text-sub); border: 1px solid var(--toki-border); }
+.toki-sync-btn { padding: 12px 5px; border-radius: 8px; font-size: 12.5px; font-weight: 800; cursor: pointer; border: none; transition: 0.2s; background: var(--toki-bg); color: var(--toki-text); border: 1px solid var(--toki-filter-border); }
 .toki-sync-btn.primary { background: #0984e3; color: white; border-color: #0984e3; }
 .toki-sync-btn.success { background: #00b894; color: white; border-color: #00b894; }
-.toki-sync-btn.cancel { background: #f1f2f6; color: #2d3436; border: 1px solid #dfe6e9; }
-@media (hover: hover) { .toki-sync-btn:hover { opacity: 0.9; transform: translateY(-1px); } }
+.toki-sync-btn.cancel { background: var(--toki-modal-cancel); color: var(--toki-text); border: 1px solid var(--toki-border); }
+@media (hover: hover) { .toki-sync-btn:hover { opacity: 0.92; transform: translateY(-1px); } }
 .toki-sync-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.toki-sec-banner { margin-bottom: 16px; padding: 12px; border-radius: 10px; background: var(--toki-bg-sub); border: 1px solid var(--toki-border); text-align: left; transition: all 0.2s ease; }
+.toki-sec-banner.active { border-color: #e67e22; background: rgba(230, 126, 34, 0.08); }
+.toki-sec-badge { font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 20px; background: rgba(230, 126, 34, 0.15); color: #e67e22; border: 1px solid rgba(230, 126, 34, 0.4); }
+
+.toki-transfer-field { margin-bottom: 12px; }
+.toki-transfer-label { display: block; font-size: 12.5px; font-weight: 800; color: var(--toki-text); margin-bottom: 6px; }
+.toki-transfer-hint { font-size: 11.5px; color: var(--toki-text-sub); line-height: 1.4; }
+.toki-transfer-textarea { width: 100%; height: 110px; padding: 10px; border-radius: 8px; border: 1px solid var(--toki-filter-border); background: var(--toki-bg-input); color: var(--toki-text); font-family: monospace; font-size: 12px; resize: vertical; box-sizing: border-box; word-break: break-all; margin-bottom: 8px; }
+.toki-transfer-textarea:focus { outline: none; border-color: #0984e3; }
+.toki-transfer-stats { font-size: 12px; color: #00b894; background: rgba(0, 184, 148, 0.08); border: 1px solid rgba(0, 184, 148, 0.3); border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; line-height: 1.4; }
+.toki-transfer-btn-row { display: flex; gap: 8px; margin-top: 4px; }
+.toki-transfer-check { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--toki-text-sub); margin: 4px 0 10px 0; cursor: pointer; user-select: none; }
+.toki-mini-btn { padding: 4px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 800; border: 1px solid var(--toki-filter-border); background: var(--toki-bg); color: var(--toki-text); cursor: pointer; }
+@media (hover: hover) { .toki-mini-btn:hover { border-color: #0984e3; color: #0984e3; } }
 
 .toki-stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 15px; padding: 0 5px; }
 .toki-stat-item { background: var(--toki-bg-sub); border: 1px solid var(--toki-border); border-radius: 10px; padding: 10px 5px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
