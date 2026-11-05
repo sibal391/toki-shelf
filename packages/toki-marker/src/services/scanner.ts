@@ -97,13 +97,21 @@ export const TokiScanner = {
     TokiStore.state.isScanning = true;
     const currentMarks = TokiStore.getBookmarks();
     let queue: { id: string; category: Category }[] = [];
-    try {
-      queue = JSON.parse(TokiStorage.getItem(SCAN_QUEUE_KEY) || '[]');
-    } catch {
-      queue = [];
+
+    if (scanType === 'force' || scanType === 'smart') {
+      TokiStorage.removeItem(SCAN_QUEUE_KEY);
+      TokiStorage.removeItem('toki_scan_total');
+    } else {
+      try {
+        queue = JSON.parse(TokiStorage.getItem(SCAN_QUEUE_KEY) || '[]');
+      } catch {
+        queue = [];
+      }
     }
 
-    if (queue.length === 0) {
+    const isFreshQueue = queue.length === 0;
+
+    if (isFreshQueue) {
       const now = Date.now();
       for (const cat of CATEGORIES) {
         const catMarks = currentMarks[cat] || {};
@@ -129,37 +137,32 @@ export const TokiScanner = {
           }
         }
       }
-      TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(queue));
     }
 
     const totalKeys = queue.length;
     if (totalKeys === 0) {
+      TokiStorage.removeItem(SCAN_QUEUE_KEY);
+      TokiStorage.removeItem('toki_scan_total');
       dispatchSync({ type: 'DONE', count: 0, force: scanType === 'force', scanType, totalKeys: 0 });
       return;
     }
 
+    if (isFreshQueue) {
+      TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(queue));
+    }
+
     let updateCount = 0;
     let recoveredCount = 0;
-    let originalTotal = parseInt(TokiStorage.getItem('toki_scan_total') || String(totalKeys), 10);
-    if (queue.length === totalKeys) {
-      TokiStorage.setItem('toki_scan_total', String(totalKeys));
-      originalTotal = totalKeys;
+    const savedTotal = parseInt(TokiStorage.getItem('toki_scan_total') || '0', 10);
+    let originalTotal = isFreshQueue || !savedTotal ? totalKeys : Math.max(savedTotal, totalKeys);
+    if (isFreshQueue || !savedTotal) {
+      TokiStorage.setItem('toki_scan_total', String(originalTotal));
     }
 
     let completedCount = Math.max(0, originalTotal - totalKeys);
     dispatchSync({ type: 'PROGRESS', current: completedCount, total: originalTotal });
 
-    const processItem = async () => {
-      let q: { id: string; category: Category }[] = [];
-      try {
-        q = JSON.parse(TokiStorage.getItem(SCAN_QUEUE_KEY) || '[]');
-      } catch {
-        q = [];
-      }
-      if (q.length === 0) return;
-      const item = q.shift()!;
-      TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(q));
-
+    const processItem = async (item: { id: string; category: Category }) => {
       const latestMarks = TokiStore.getBookmarks();
       const m = latestMarks[item.category]?.[item.id];
       if (!m) {
@@ -268,15 +271,13 @@ export const TokiScanner = {
     };
 
     const enqueue = async () => {
-      while (true) {
-        let q = [];
-        try {
-          q = JSON.parse(TokiStorage.getItem(SCAN_QUEUE_KEY) || '[]');
-        } catch {
-          q = [];
+      while (queue.length > 0) {
+        const nextTarget = queue.shift();
+        if (!nextTarget) break;
+        await processItem(nextTarget);
+        if (queue.length > 0) {
+          TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(queue));
         }
-        if (q.length === 0) break;
-        await processItem();
       }
     };
 
@@ -287,13 +288,8 @@ export const TokiScanner = {
     }
     await Promise.allSettled(activePromises);
 
-    let finalQ = [];
-    try {
-      finalQ = JSON.parse(TokiStorage.getItem(SCAN_QUEUE_KEY) || '[]');
-    } catch {
-      finalQ = [];
-    }
-    if (finalQ.length === 0) {
+    if (queue.length === 0) {
+      TokiStorage.removeItem(SCAN_QUEUE_KEY);
       TokiStorage.removeItem('toki_scan_total');
       if (TokiGist.getMode()) TokiGist.push();
       TokiStore.state.isScanning = false;

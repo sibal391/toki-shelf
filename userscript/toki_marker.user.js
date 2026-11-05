@@ -2,7 +2,7 @@
 // @name            토끼 마커
 // @name:ko         토끼 마커
 // @name:en         Toki Marker
-// @version         261105225900
+// @version         261106001800
 // @author          gemini
 // @description     비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko  비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
@@ -1536,12 +1536,16 @@
 			TokiStore.state.isScanning = true;
 			const currentMarks = TokiStore.getBookmarks();
 			let queue = [];
-			try {
+			if (scanType === "force" || scanType === "smart") {
+				TokiStorage.removeItem(SCAN_QUEUE_KEY);
+				TokiStorage.removeItem("toki_scan_total");
+			} else try {
 				queue = JSON.parse(TokiStorage.getItem("toki_scan_queue") || "[]");
 			} catch {
 				queue = [];
 			}
-			if (queue.length === 0) {
+			const isFreshQueue = queue.length === 0;
+			if (isFreshQueue) {
 				const now = Date.now();
 				for (const cat of CATEGORIES) {
 					const catMarks = currentMarks[cat] || {};
@@ -1570,10 +1574,11 @@
 						});
 					}
 				}
-				TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(queue));
 			}
 			const totalKeys = queue.length;
 			if (totalKeys === 0) {
+				TokiStorage.removeItem(SCAN_QUEUE_KEY);
+				TokiStorage.removeItem("toki_scan_total");
 				dispatchSync({
 					type: "DONE",
 					count: 0,
@@ -1583,29 +1588,19 @@
 				});
 				return;
 			}
+			if (isFreshQueue) TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(queue));
 			let updateCount = 0;
 			let recoveredCount = 0;
-			let originalTotal = parseInt(TokiStorage.getItem("toki_scan_total") || String(totalKeys), 10);
-			if (queue.length === totalKeys) {
-				TokiStorage.setItem("toki_scan_total", String(totalKeys));
-				originalTotal = totalKeys;
-			}
+			const savedTotal = parseInt(TokiStorage.getItem("toki_scan_total") || "0", 10);
+			let originalTotal = isFreshQueue || !savedTotal ? totalKeys : Math.max(savedTotal, totalKeys);
+			if (isFreshQueue || !savedTotal) TokiStorage.setItem("toki_scan_total", String(originalTotal));
 			let completedCount = Math.max(0, originalTotal - totalKeys);
 			dispatchSync({
 				type: "PROGRESS",
 				current: completedCount,
 				total: originalTotal
 			});
-			const processItem = async () => {
-				let q = [];
-				try {
-					q = JSON.parse(TokiStorage.getItem("toki_scan_queue") || "[]");
-				} catch {
-					q = [];
-				}
-				if (q.length === 0) return;
-				const item = q.shift();
-				TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(q));
+			const processItem = async (item) => {
 				const m = TokiStore.getBookmarks()[item.category]?.[item.id];
 				if (!m) {
 					completedCount++;
@@ -1692,28 +1687,19 @@
 				await new Promise((resolve) => setTimeout(resolve, 300));
 			};
 			const enqueue = async () => {
-				while (true) {
-					let q = [];
-					try {
-						q = JSON.parse(TokiStorage.getItem("toki_scan_queue") || "[]");
-					} catch {
-						q = [];
-					}
-					if (q.length === 0) break;
-					await processItem();
+				while (queue.length > 0) {
+					const nextTarget = queue.shift();
+					if (!nextTarget) break;
+					await processItem(nextTarget);
+					if (queue.length > 0) TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(queue));
 				}
 			};
 			const activePromises = [];
 			const CONCURRENCY_LIMIT = 15;
 			for (let i = 0; i < CONCURRENCY_LIMIT; i++) activePromises.push(enqueue());
 			await Promise.allSettled(activePromises);
-			let finalQ = [];
-			try {
-				finalQ = JSON.parse(TokiStorage.getItem("toki_scan_queue") || "[]");
-			} catch {
-				finalQ = [];
-			}
-			if (finalQ.length === 0) {
+			if (queue.length === 0) {
+				TokiStorage.removeItem(SCAN_QUEUE_KEY);
 				TokiStorage.removeItem("toki_scan_total");
 				if (TokiGist.getMode()) TokiGist.push();
 				TokiStore.state.isScanning = false;
@@ -3056,9 +3042,13 @@
 		});
 	}
 	var unsubscribeScanListener = null;
+	function isScanUiBusy() {
+		const scanBtn = document.getElementById("checkUpdatesBtn");
+		return TokiStore.state.isScanning || Boolean(scanBtn && (scanBtn.classList.contains("pressing") || scanBtn.classList.contains("scanning")));
+	}
 	async function renderFavoritesPage() {
 		if (location.pathname !== "/favorites") return;
-		if (TokiStore.state.isScanning && document.getElementById("my-local-bookmarks")) return;
+		if (isScanUiBusy() && document.getElementById("my-local-bookmarks")) return;
 		if (!document.querySelector(".at-content, main.container, .content-wrapper, main")) return;
 		const emptyState = document.querySelector(".ep-empty");
 		if (emptyState && emptyState.style.display !== "none") emptyState.style.display = "none";
@@ -3078,6 +3068,7 @@
 			}
 			TokiStore.state.isSyncing = false;
 		}
+		if (isScanUiBusy() && document.getElementById("my-local-bookmarks")) return;
 		const dirtyCount = parseInt(TokiStorage.getItem("toki_dirty_count") || "-1", 10);
 		if (document.getElementById("my-local-bookmarks") && dirtyCount === 0) {
 			TokiStorage.setItem(FAV_LAST_VIEWED_KEY, Date.now().toString());
@@ -3515,27 +3506,36 @@
 		let pressTimer;
 		let isLongPress = false;
 		let isPressed = false;
-		const triggerForceScan = () => {
-			if (TokiStore.state.isScanning) {
+		const startManualScan = (mode, label) => {
+			clearTimeout(pressTimer);
+			isPressed = false;
+			scanBtn.classList.remove("pressing");
+			if (TokiStore.state.isScanning || scanBtn.disabled || scanBtn.classList.contains("scanning")) {
 				showToast("이미 스캔 중입니다.", "error");
 				return;
 			}
-			isLongPress = true;
-			if (navigator.vibrate) navigator.vibrate(40);
-			scanBtn.classList.remove("pressing");
+			if (mode === "force" && navigator.vibrate) navigator.vibrate(40);
 			scanBtn.disabled = true;
 			scanBtn.classList.add("scanning");
 			const textSpan = scanBtn.querySelector(".btn-text");
-			if (textSpan) textSpan.textContent = "포스 모드 실행";
-			else scanBtn.innerText = "포스 모드 실행";
-			setTimeout(() => {
-				TokiStorage.removeItem(SCAN_QUEUE_KEY);
-				TokiScanner.runBackgroundScan("force");
+			if (textSpan) textSpan.textContent = label;
+			else scanBtn.innerText = label;
+			setTimeout(async () => {
+				await TokiScanner.runBackgroundScan(mode);
+				if (!TokiStore.state.isScanning && scanBtn.classList.contains("scanning")) {
+					scanBtn.classList.remove("scanning");
+					resetScanButtonIdleState(scanBtn);
+				}
 			}, 600);
+		};
+		const triggerForceScan = () => {
+			isLongPress = true;
+			startManualScan("force", "포스 모드 실행");
 		};
 		const startPress = (e) => {
 			if (e.type === "mousedown" && e.button !== 0) return;
-			if (TokiStore.state.isScanning) return;
+			if (TokiStore.state.isScanning || scanBtn.disabled || scanBtn.classList.contains("scanning")) return;
+			clearTimeout(pressTimer);
 			isPressed = true;
 			isLongPress = false;
 			scanBtn.classList.add("pressing");
@@ -3548,23 +3548,12 @@
 			clearTimeout(pressTimer);
 		};
 		const executeClick = (e) => {
-			if (isLongPress) return;
-			if (TokiStore.state.isScanning) {
-				showToast("이미 스캔 중입니다.", "error");
+			if (isLongPress) {
+				isLongPress = false;
 				return;
 			}
 			if (e.shiftKey) triggerForceScan();
-			else {
-				scanBtn.disabled = true;
-				scanBtn.classList.add("scanning");
-				const textSpan = scanBtn.querySelector(".btn-text");
-				if (textSpan) textSpan.textContent = "스마트 모드 실행";
-				else scanBtn.innerText = "스마트 모드 실행";
-				setTimeout(() => {
-					TokiStorage.removeItem(SCAN_QUEUE_KEY);
-					TokiScanner.runBackgroundScan("smart");
-				}, 600);
-			}
+			else startManualScan("smart", "스마트 모드 실행");
 		};
 		scanBtn.addEventListener("mousedown", startPress);
 		scanBtn.addEventListener("touchstart", startPress, { passive: true });

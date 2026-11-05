@@ -16,16 +16,23 @@ import {
   PIN_UP_KEY,
   PIN_CLR_KEY,
   SORT_ASC_KEY,
-  SCAN_QUEUE_KEY,
   FAV_LAST_VIEWED_KEY,
   AUTO_SCAN_NOTICE_KEY
 } from '../../config/storage-keys';
 
 let unsubscribeScanListener: (() => void) | null = null;
 
+function isScanUiBusy(): boolean {
+  const scanBtn = document.getElementById('checkUpdatesBtn');
+  return (
+    TokiStore.state.isScanning ||
+    Boolean(scanBtn && (scanBtn.classList.contains('pressing') || scanBtn.classList.contains('scanning')))
+  );
+}
+
 export async function renderFavoritesPage(): Promise<void> {
   if (location.pathname !== '/favorites') return;
-  if (TokiStore.state.isScanning && document.getElementById(ID_BOOKMARKS_WRAPPER)) return;
+  if (isScanUiBusy() && document.getElementById(ID_BOOKMARKS_WRAPPER)) return;
   const mainContainer = document.querySelector('.at-content, main.container, .content-wrapper, main');
   if (!mainContainer) return;
 
@@ -50,6 +57,8 @@ export async function renderFavoritesPage(): Promise<void> {
     }
     TokiStore.state.isSyncing = false;
   }
+
+  if (isScanUiBusy() && document.getElementById(ID_BOOKMARKS_WRAPPER)) return;
 
   const dirtyCount = parseInt(TokiStorage.getItem(DIRTY_KEY) || '-1', 10);
   if (document.getElementById(ID_BOOKMARKS_WRAPPER) && dirtyCount === 0) {
@@ -564,31 +573,38 @@ function setupScanButton(): void {
   let isLongPress = false;
   let isPressed = false;
 
-  const triggerForceScan = () => {
-    if (TokiStore.state.isScanning) {
+  const startManualScan = (mode: 'force' | 'smart', label: string) => {
+    clearTimeout(pressTimer);
+    isPressed = false;
+    scanBtn.classList.remove('pressing');
+    if (TokiStore.state.isScanning || scanBtn.disabled || scanBtn.classList.contains('scanning')) {
       showToast('이미 스캔 중입니다.', 'error');
       return;
     }
-    isLongPress = true;
-    if (navigator.vibrate) navigator.vibrate(40);
-
-    scanBtn.classList.remove('pressing');
+    if (mode === 'force' && navigator.vibrate) navigator.vibrate(40);
     scanBtn.disabled = true;
     scanBtn.classList.add('scanning');
-
     const textSpan = scanBtn.querySelector('.btn-text');
-    if (textSpan) textSpan.textContent = '포스 모드 실행';
-    else scanBtn.innerText = '포스 모드 실행';
-
-    setTimeout(() => {
-      TokiStorage.removeItem(SCAN_QUEUE_KEY);
-      TokiScanner.runBackgroundScan('force');
+    if (textSpan) textSpan.textContent = label;
+    else scanBtn.innerText = label;
+    setTimeout(async () => {
+      await TokiScanner.runBackgroundScan(mode);
+      if (!TokiStore.state.isScanning && scanBtn.classList.contains('scanning')) {
+        scanBtn.classList.remove('scanning');
+        resetScanButtonIdleState(scanBtn);
+      }
     }, 600);
+  };
+
+  const triggerForceScan = () => {
+    isLongPress = true;
+    startManualScan('force', '포스 모드 실행');
   };
 
   const startPress = (e: MouseEvent | TouchEvent) => {
     if (e.type === 'mousedown' && (e as MouseEvent).button !== 0) return;
-    if (TokiStore.state.isScanning) return;
+    if (TokiStore.state.isScanning || scanBtn.disabled || scanBtn.classList.contains('scanning')) return;
+    clearTimeout(pressTimer);
     isPressed = true;
     isLongPress = false;
     scanBtn.classList.add('pressing');
@@ -603,25 +619,14 @@ function setupScanButton(): void {
   };
 
   const executeClick = (e: MouseEvent) => {
-    if (isLongPress) return;
-    if (TokiStore.state.isScanning) {
-      showToast('이미 스캔 중입니다.', 'error');
+    if (isLongPress) {
+      isLongPress = false;
       return;
     }
-
     if (e.shiftKey) {
       triggerForceScan();
     } else {
-      scanBtn.disabled = true;
-      scanBtn.classList.add('scanning');
-      const textSpan = scanBtn.querySelector('.btn-text');
-      if (textSpan) textSpan.textContent = '스마트 모드 실행';
-      else scanBtn.innerText = '스마트 모드 실행';
-
-      setTimeout(() => {
-        TokiStorage.removeItem(SCAN_QUEUE_KEY);
-        TokiScanner.runBackgroundScan('smart');
-      }, 600);
+      startManualScan('smart', '스마트 모드 실행');
     }
   };
 
