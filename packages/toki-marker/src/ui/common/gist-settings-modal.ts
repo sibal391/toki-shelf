@@ -4,32 +4,68 @@ import {
   buildSyncPayload,
   exportData,
   exportSyncText,
-   getLastSyncAnchorTimestamp,
+  getLastSyncAnchorTimestamp,
   importData,
   importSyncText
 } from '../../services/backup';
 import { formatDateTime } from '../../parser/date-parser';
+import { isMobile } from '../../config/constants';
 import { showToast } from './toast';
 import { showConfirm, showImportDialog } from './modal';
 import { AUTO_SCAN_NOTICE_KEY, DIRTY_KEY } from '../../config/storage-keys';
 import type { SyncScope } from '../../types/sync';
 
-export function showGistSettingsModal(onListRefresh?: () => void): void {
-  const oldModal = document.querySelector('.toki-sync-modal-bg');
-  if (oldModal) oldModal.remove();
+function formatCountdown(ms: number): string {
+  const totalSecs = Math.max(0, Math.floor(ms / 1000));
+  const hrs = Math.floor(totalSecs / 3600);
+  const mins = Math.floor((totalSecs % 3600) / 60);
+  const secs = totalSecs % 60;
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+}
 
-  const isSecMode = TokiGist.isSecurityMode();
-  const isSync = TokiGist.getMode();
-  const anchorTs = getLastSyncAnchorTimestamp();
-  const anchorText = anchorTs > 0 ? formatDateTime(anchorTs) : '기록 없음 (전체 내보내기로 자동 전환)';
+function resolveGistErrorMessage(err: any): string {
+  if (err?.status === 401) {
+    return '❌ 인증 실패: 유효하지 않거나 만료된 GitHub 토큰입니다.';
+  }
+  if (err?.status === 403) {
+    return TokiGist.isRateLimited()
+      ? '⚠️ GitHub API 호출 한도가 일시 소진되었습니다. 잠시 후 다시 시도하세요.'
+      : '❌ 권한 거부(403): 토큰에 gist 권한(Scope)이 체크되어 있는지 확인하세요.';
+  }
+  if (err?.status === 429) {
+    return '⚠️ 요청이 너무 많습니다(429). 잠시 후 다시 시도하세요.';
+  }
+  return `❌ 연결 오류: ${err?.message || '토큰 권한 또는 네트워크 상태를 확인하세요.'}`;
+}
 
-  const bg = document.createElement('div');
-  bg.className = 'toki-sync-modal-bg';
-  bg.innerHTML = `
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback to execCommand below
+    }
+  }
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  }
+}
+
+function buildSyncModalHtml(state: { isSecMode: boolean; isSync: boolean; anchorText: string }): string {
+  const { isSecMode, isSync, anchorText } = state;
+  const secToggleStyle = `padding:5px 10px; border-radius:20px; font-size:12px; margin:0; flex-shrink:0; border-color:${isSecMode ? '#e67e22' : 'var(--toki-border)'}; background:${isSecMode ? 'rgba(230, 126, 34, 0.14)' : 'var(--toki-bg-sub)'}; color:${isSecMode ? '#e67e22' : 'var(--toki-text-sub)'};`;
+  const connectBtnLabel = isMobile ? '🔗 토큰 검증 및 Gist 동기화 연결' : '🔗 토큰 연결';
+
+  return `
     <div class="toki-sync-modal-box toki-unified-sync-modal">
+      <div class="toki-sheet-handle"></div>
       <div class="toki-sync-title" style="margin-bottom:8px;">
         <span>☁️ 동기화 및 백업 센터</span>
-        <label class="toki-pin-toggle ${isSecMode ? 'sec-active' : ''}" style="padding:5px 10px; border-radius:20px; font-size:12px; margin:0; flex-shrink:0; border-color:${isSecMode ? '#e67e22' : 'var(--toki-border)'}; background:${isSecMode ? 'rgba(230, 126, 34, 0.14)' : 'var(--toki-bg-sub)'}; color:${isSecMode ? '#e67e22' : 'var(--toki-text-sub)'};">
+        <label class="toki-pin-toggle ${isSecMode ? 'sec-active' : ''}" style="${secToggleStyle}">
           <input type="checkbox" id="toki-sec-mode-toggle" ${isSecMode ? 'checked' : ''}> 🔒 보안 시설 모드
         </label>
       </div>
@@ -43,7 +79,6 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
         </div>
       </div>
 
-      <!-- Section 1: No-File Compressed Text Bridge & File Backup -->
       <div class="toki-sync-section">
         <div class="toki-sync-section-header">
           <span class="toki-sync-section-title">📋 무파일 압축 텍스트 브릿지 & 파일 백업</span>
@@ -51,40 +86,40 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
         </div>
 
         <div class="toki-transfer-field" style="margin-bottom:8px;">
-          <div style="display:flex; gap:8px; align-items:center;">
-            <select id="toki-export-scope" class="toki-sync-input" style="margin-bottom:0; padding:8px 10px; font-family:inherit; font-weight:700; font-size:12.5px; flex:1;">
+          <div class="toki-export-controls">
+            <select id="toki-export-scope" class="toki-sync-input toki-export-select">
               <option value="delta_auto" selected>⚡ 변경분만 (마지막 동기화 이후 · 권장)</option>
               <option value="delta_12h">🕒 최근 12시간 이내 변경분</option>
               <option value="delta_24h">📅 최근 24시간 이내 변경분</option>
               <option value="delta_7d">🗓️ 최근 7일 이내 변경분</option>
               <option value="full">📦 전체 북마크 데이터 (Full)</option>
             </select>
-            <button type="button" class="toki-sync-btn primary" id="toki-btn-gen-code" style="padding:8px 12px; white-space:nowrap; flex-shrink:0;">
-              📋 코드 생성·복사
-            </button>
-            <button type="button" class="toki-sync-btn" id="toki-btn-export-file" style="padding:8px 10px; white-space:nowrap; flex-shrink:0;" title="JSON 파일로 기기에 저장">
-              💾 파일 저장
-            </button>
+            <div class="toki-export-btn-group">
+              <button type="button" class="toki-sync-btn primary" id="toki-btn-gen-code">
+                📋 코드 생성·복사
+              </button>
+              <button type="button" class="toki-sync-btn" id="toki-btn-export-file" title="JSON 파일로 기기에 저장">
+                💾 파일 저장
+              </button>
+            </div>
           </div>
-          <div id="toki-export-preview" class="toki-transfer-hint" style="margin-top:5px;"></div>
+          <div id="toki-export-preview" class="toki-transfer-hint" style="margin-top:6px;"></div>
         </div>
 
         <div id="toki-export-stats" class="toki-transfer-stats" style="display:none;"></div>
 
         <div class="toki-transfer-field" style="margin-bottom:8px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-            <label class="toki-transfer-label" style="margin:0; font-size:12px;">압축 코드 (` +
-    '`TM1:...`' +
-    `) 또는 JSON 입출력창</label>
+          <div class="toki-transfer-label-row">
+            <label for="toki-sync-textarea" class="toki-transfer-label" style="margin:0; font-size:12px;">압축 코드 (<code>TM1:...</code>) 또는 JSON 입출력창</label>
             <button type="button" class="toki-mini-btn" id="toki-btn-paste-clip">📋 클립보드 붙여넣기</button>
           </div>
-          <textarea id="toki-sync-textarea" class="toki-transfer-textarea" style="height:84px; margin-bottom:0;" placeholder="위 [📋 코드 생성·복사]를 누르면 압축 코드가 생성됩니다.&#10;다른 기기에서 가져올 때는 여기에 TM1:... 코드나 JSON을 붙여넣고 아래 복원 버튼을 누르세요."></textarea>
+          <textarea id="toki-sync-textarea" class="toki-transfer-textarea" placeholder="위 [📋 코드 생성·복사]를 누르면 압축 코드가 생성됩니다.&#10;다른 기기에서 가져올 때는 여기에 TM1:... 코드나 JSON을 붙여넣고 아래 복원 버튼을 누르세요."></textarea>
         </div>
 
         ${
           isSync && !isSecMode
             ? `
-        <label class="toki-transfer-check" style="margin:4px 0 8px 0;">
+        <label class="toki-transfer-check">
           <input type="checkbox" id="toki-import-autopush" checked>
           <span>코드 복원 후 연결된 GitHub Gist에도 즉시 푸시</span>
         </label>
@@ -93,19 +128,18 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
         }
 
         <div class="toki-transfer-btn-row">
-          <button type="button" class="toki-sync-btn success" id="toki-btn-import-merge" style="flex:1.4; padding:9px 8px;">
+          <button type="button" class="toki-sync-btn success" id="toki-btn-import-merge">
             ✨ 스마트 병합 복원 (권장)
           </button>
-          <button type="button" class="toki-sync-btn" id="toki-btn-import-overwrite" style="flex:0.8; padding:9px 6px;">
+          <button type="button" class="toki-sync-btn" id="toki-btn-import-overwrite">
             ⚠️ 덮어쓰기
           </button>
-          <button type="button" class="toki-sync-btn" id="toki-btn-import-file" style="flex:0.8; padding:9px 6px;" title="백업 파일(.json/.txt)에서 불러오기">
+          <button type="button" class="toki-sync-btn" id="toki-btn-import-file" title="백업 파일(.json/.txt)에서 불러오기">
             📂 파일 열기
           </button>
         </div>
       </div>
 
-      <!-- Section 2: GitHub Gist Auto Web Sync -->
       <div class="toki-sync-section" id="toki-gist-controls-wrap" style="margin-bottom:14px; ${isSecMode ? 'opacity:0.45; pointer-events:none;' : ''}">
         <div class="toki-sync-section-header" style="margin-bottom:8px;">
           <span class="toki-sync-section-title">☁️ GitHub Gist 자동 웹 동기화</span>
@@ -114,7 +148,7 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
           </span>
         </div>
 
-        <details style="margin-bottom:8px; font-size:11.5px; line-height:1.5; cursor:pointer;">
+        <details class="toki-gist-guide" style="margin-bottom:8px; font-size:11.5px; line-height:1.5; cursor:pointer;">
           <summary style="font-weight:bold; color:var(--toki-text-sub);">📖 GitHub Personal Access Token (classic) 발급 방법</summary>
           <ol style="padding-left:18px; margin:6px 0; color:var(--toki-text-sub); font-size:11px;">
             <li>GitHub Settings → Developer settings → Personal access tokens → Tokens (classic)</li>
@@ -122,15 +156,25 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
           </ol>
         </details>
 
-        <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
-          <input type="password" id="toki-sync-token" class="toki-sync-input" style="margin-bottom:0; padding:9px 10px; flex:1;" placeholder="GitHub Access Token (ghp_...)" value="${TokiGist.getToken() || ''}" ${isSecMode ? 'disabled' : ''}>
-          <button type="button" class="toki-sync-btn primary" id="toki-sync-pull" style="padding:9px 12px; white-space:nowrap;" ${!isSync || isSecMode ? 'disabled' : ''}>⬇️ 지금 풀</button>
-          <button type="button" class="toki-sync-btn success" id="toki-sync-push" style="padding:9px 12px; white-space:nowrap;" ${!isSync || isSecMode ? 'disabled' : ''}>⬆️ 지금 푸시</button>
+        <div class="toki-gist-controls">
+          <input type="password" id="toki-sync-token" class="toki-sync-input" placeholder="GitHub Access Token (ghp_...)" value="${TokiGist.getToken() || ''}" autocomplete="off" spellcheck="false" ${isSecMode ? 'disabled' : ''}>
+          <div class="toki-gist-action-group">
+            ${
+              isSync
+                ? `
+              <button type="button" class="toki-sync-btn primary" id="toki-sync-pull" ${isSecMode ? 'disabled' : ''}>⬇️ 지금 풀</button>
+              <button type="button" class="toki-sync-btn success" id="toki-sync-push" ${isSecMode ? 'disabled' : ''}>⬆️ 지금 푸시</button>
+              `
+                : `
+              <button type="button" class="toki-sync-btn primary" id="toki-sync-connect-btn" ${isSecMode ? 'disabled' : ''}>${connectBtnLabel}</button>
+              `
+            }
+          </div>
         </div>
 
         <div id="toki-sync-rate-status" style="padding:9px 12px; background:var(--toki-bg); border:1px solid var(--toki-border); border-radius:8px; font-size:11.5px; display:none; box-sizing:border-box;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-            <div style=" font-weight:bold; color:var(--toki-text-sub);">
+            <div style="font-weight:bold; color:var(--toki-text-sub);">
               API 잔여 한도: <span id="toki-rate-remaining-val" style="color:var(--toki-text); font-weight:900;">-</span>
             </div>
             <div style="font-weight:bold; color:var(--toki-text-sub);">
@@ -140,18 +184,31 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
         </div>
       </div>
 
-      <!-- Footer -->
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:4px;">
+      <div class="toki-sync-footer">
         <label class="toki-pin-toggle" style="padding:6px 10px; border-radius:6px; font-size:12px; margin:0; color:var(--toki-text-sub); background:var(--toki-bg-sub); border-color:var(--toki-border);">
           <input type="checkbox" id="toki-auto-notice-toggle" ${TokiStorage.getItem(AUTO_SCAN_NOTICE_KEY) !== 'false' ? 'checked' : ''}> 🔔 백그라운드 스캔 알림
         </label>
-        <button type="button" class="toki-sync-btn cancel" id="toki-sync-close" style="padding:9px 24px;">닫기</button>
+        <button type="button" class="toki-sync-btn cancel" id="toki-sync-close">닫기</button>
       </div>
     </div>
   `;
+}
+
+export function showGistSettingsModal(onListRefresh?: () => void): void {
+  document.querySelector('.toki-sync-modal-bg')?.remove();
+
+  const isSecMode = TokiGist.isSecurityMode();
+  const isSync = TokiGist.getMode();
+  const anchorTs = getLastSyncAnchorTimestamp();
+  const anchorText = anchorTs > 0 ? formatDateTime(anchorTs) : '기록 없음 (전체 내보내기로 자동 전환)';
+
+  const bg = document.createElement('div');
+  bg.className = `toki-sync-modal-bg ${isMobile ? 'toki-mobile' : 'toki-pc'}`;
+  bg.innerHTML = buildSyncModalHtml({ isSecMode, isSync, anchorText });
   document.body.appendChild(bg);
 
   let rateTimer: any = null;
+  let isConnecting = false;
 
   const close = () => {
     if (rateTimer) clearInterval(rateTimer);
@@ -162,7 +219,6 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
   };
   document.getElementById('toki-sync-close')?.addEventListener('click', close);
 
-  // --- Section 1 Logic: Text Bridge & File Backup ---
   const scopeSelect = document.getElementById('toki-export-scope') as HTMLSelectElement | null;
   const previewEl = document.getElementById('toki-export-preview');
   const statsEl = document.getElementById('toki-export-stats');
@@ -173,11 +229,10 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
     const scope = (scopeSelect.value || 'delta_auto') as SyncScope;
     const payload = buildSyncPayload(scope);
     const { isDelta, sinceTimestamp, workCount, deletedCount } = payload._meta;
-    if (isDelta && sinceTimestamp > 0) {
-      previewEl.innerHTML = `선택 범위 대상: 작품 <b>${workCount}개</b> / 삭제 기록 <b>${deletedCount}개</b> <span style="opacity:0.8;">(${formatDateTime(sinceTimestamp)} 이후 변경분)</span>`;
-    } else {
-      previewEl.innerHTML = `선택 범위 대상: 전체 작품 <b>${workCount}개</b> / 삭제 기록 <b>${deletedCount}개</b>`;
-    }
+    previewEl.innerHTML =
+      isDelta && sinceTimestamp > 0
+        ? `선택 범위 대상: 작품 <b>${workCount}개</b> / 삭제 기록 <b>${deletedCount}개</b> <span style="opacity:0.8;">(${formatDateTime(sinceTimestamp)} 이후 변경분)</span>`
+        : `선택 범위 대상: 전체 작품 <b>${workCount}개</b> / 삭제 기록 <b>${deletedCount}개</b>`;
   };
 
   scopeSelect?.addEventListener('change', updateScopePreview);
@@ -200,23 +255,7 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
           ` | 원본 ${res.rawLength.toLocaleString()}자 → <b>${res.compressedLength.toLocaleString()}자</b> (${res.compressionRatio}% 절감)`;
       }
 
-      let copied = false;
-      if (navigator.clipboard?.writeText) {
-        try {
-          await navigator.clipboard.writeText(res.code);
-          copied = true;
-        } catch {
-          copied = false;
-        }
-      }
-      if (!copied) {
-        try {
-          copied = document.execCommand('copy');
-        } catch {
-          copied = false;
-        }
-      }
-
+      const copied = await copyTextToClipboard(res.code);
       showToast(
         copied
           ? `📋 압축 텍스트 코드(${res.compressedLength.toLocaleString()}자)가 클립보드에 복사되었습니다!`
@@ -229,9 +268,7 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
     }
   });
 
-  document.getElementById('toki-btn-export-file')?.addEventListener('click', () => {
-    exportData();
-  });
+  document.getElementById('toki-btn-export-file')?.addEventListener('click', () => exportData());
 
   document.getElementById('toki-btn-paste-clip')?.addEventListener('click', async () => {
     if (!codeArea) return;
@@ -249,7 +286,7 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
       codeArea.value = clipText.trim();
       showToast('📋 클립보드에서 코드를 붙여넣었습니다.', 'success');
     } catch {
-      showToast('클립보드 읽기 권한이 거부되었습니다. 직접 Ctrl+V로 붙여넣어 주세요.', 'error');
+      showToast('클립보드 읽기 권한이 거부되었습니다. 직접 붙여넣어 주세요.', 'error');
       codeArea.focus();
     }
   });
@@ -304,17 +341,6 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
     });
   });
 
-  // --- Section 2 Logic: GitHub Gist Rate Limit & Sync ---
-  const formatDuration = (ms: number) => {
-    const totalSecs = Math.max(0, Math.floor(ms / 1000));
-    const hrs = Math.floor(totalSecs / 3600);
-    const mins = Math.floor((totalSecs % 3600) / 60);
-    const secs = totalSecs % 60;
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    if (hrs > 0) return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
-    return `${pad(mins)}:${pad(secs)}`;
-  };
-
   const updateRateUI = () => {
     const statusDiv = document.getElementById('toki-sync-rate-status');
     const remSpan = document.getElementById('toki-rate-remaining-val');
@@ -323,8 +349,7 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
     const btnPush = document.getElementById('toki-sync-push') as HTMLButtonElement | null;
     if (!statusDiv || !remSpan || !resetSpan) return;
 
-    const isSyncEnabled = TokiGist.getMode();
-    if (!isSyncEnabled || !TokiGist.getToken()) {
+    if (!TokiGist.getMode() || !TokiGist.getToken()) {
       statusDiv.style.display = 'none';
       return;
     }
@@ -339,25 +364,25 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
     remSpan.innerText = `${rate.remaining.toLocaleString()} / ${rate.limit.toLocaleString()}`;
 
     const now = TokiGist.getNow();
-    if (TokiGist.isFallbackMode() && now < rate.reset) {
+    if (TokiGist.isRateLimited()) {
       statusDiv.style.borderLeft = '4px solid #ff4757';
       const diff = rate.reset - now;
-      resetSpan.innerHTML = `<span style="color:#ff4757; font-weight:900;">⌛ ~ ${formatDuration(diff)}</span> (한도 초과 대기)`;
+      resetSpan.innerHTML = `<span style="color:#ff4757; font-weight:900;">⌛ ~ ${formatCountdown(diff)}</span> (한도 초과 대기)`;
       if (btnPull) btnPull.disabled = true;
       if (btnPush) btnPush.disabled = true;
     } else {
       statusDiv.style.borderLeft = '4px solid #0984e3';
-      if (rate.reset > now) {
-        const diff = rate.reset - now;
-        resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 정상</span> (리셋 ⌛ ~ ${formatDuration(diff)})`;
-      } else {
-        resetSpan.innerHTML = `<span style="color:#2ed573; font-weight:900;">✅ 충전 완료</span>`;
-      }
+      resetSpan.innerHTML =
+        rate.reset > now
+          ? `<span style="color:#2ed573; font-weight:900;">✅ 정상</span> (리셋 ⌛ ~ ${formatCountdown(rate.reset - now)})`
+          : `<span style="color:#2ed573; font-weight:900;">✅ 충전 완료</span>`;
       if (TokiGist.isFallbackMode()) {
         TokiGist.checkAndRecoverSync();
       }
-      if (btnPull) btnPull.disabled = false;
-      if (btnPush) btnPush.disabled = false;
+      if (!isConnecting && !TokiGist.isSecurityMode()) {
+        if (btnPull) btnPull.disabled = false;
+        if (btnPush) btnPush.disabled = false;
+      }
     }
   };
 
@@ -384,9 +409,56 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
     showGistSettingsModal(onListRefresh);
   });
 
-  document.getElementById('toki-sync-toggle')?.addEventListener('click', async () => {
-    if (TokiGist.isSecurityMode()) return;
-    const tokenInput = (document.getElementById('toki-sync-token') as HTMLInputElement).value.trim();
+  const lockConnectUi = () => {
+    isConnecting = true;
+    const btnToggle = document.getElementById('toki-sync-toggle');
+    const btnConnect = document.getElementById('toki-sync-connect-btn') as HTMLButtonElement | null;
+    if (btnToggle) btnToggle.innerText = '연결 확인 중...';
+    if (btnConnect) {
+      btnConnect.disabled = true;
+      btnConnect.innerText = '⏳ 연결 확인 중...';
+    }
+  };
+
+  const unlockConnectUi = () => {
+    isConnecting = false;
+    const btnToggle = document.getElementById('toki-sync-toggle');
+    const btnConnect = document.getElementById('toki-sync-connect-btn') as HTMLButtonElement | null;
+    if (btnToggle) btnToggle.innerText = '미연결 (클릭 시 연결)';
+    if (btnConnect) {
+      btnConnect.disabled = false;
+      btnConnect.innerText = isMobile ? '🔗 토큰 검증 및 Gist 동기화 연결' : '🔗 토큰 연결';
+    }
+  };
+
+  const applyInitialSync = async (opts: { token: string; gistId?: string; mode: 'merge' | 'overwrite' | 'fresh' }) => {
+    TokiGist.setCredentials(opts.token, opts.gistId);
+    TokiGist.enable();
+    const pullSuccess = await TokiGist.pull({ forceOverwrite: opts.mode === 'overwrite' });
+    if (!pullSuccess) {
+      TokiGist.disable();
+      unlockConnectUi();
+      showToast('❌ 초기 동기화 실패: 네트워크 또는 토큰 권한을 확인하세요.', 'error');
+      return;
+    }
+    if (opts.mode !== 'overwrite') {
+      TokiGist.push(true);
+    }
+    const msgMap = {
+      merge: '웹 동기화 연결 성공 (데이터 병합 완료)!',
+      overwrite: '웹 동기화 연결 성공 (로컬 데이터 덮어쓰기 완료)!',
+      fresh: '웹 동기화 연결 성공!'
+    };
+    showToast(msgMap[opts.mode], 'success');
+    TokiStorage.setItem(DIRTY_KEY, '1');
+    if (onListRefresh) onListRefresh();
+    close();
+    showGistSettingsModal(onListRefresh);
+  };
+
+  const handleToggleOrConnect = async () => {
+    if (TokiGist.isSecurityMode() || isConnecting) return;
+
     if (TokiGist.getMode()) {
       if (await showConfirm('⚠️ 동기화 해제', '연결을 해제하시겠습니까? 토큰 정보가 삭제됩니다.')) {
         TokiGist.disable();
@@ -395,98 +467,58 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
         close();
         showGistSettingsModal(onListRefresh);
       }
-    } else {
-      if (!tokenInput) return showToast('토큰을 먼저 입력하세요.', 'error');
+      return;
+    }
 
-      const btnToggle = document.getElementById('toki-sync-toggle')!;
-      btnToggle.innerText = '연결 중...';
+    const tokenEl = document.getElementById('toki-sync-token') as HTMLInputElement | null;
+    const tokenInput = TokiGist.sanitizeToken(tokenEl?.value || '');
+    if (!tokenInput) {
+      showToast('GitHub Access Token(ghp_...)을 먼저 입력하세요.', 'error');
+      tokenEl?.focus();
+      return;
+    }
 
-      TokiGist.setCredentials(tokenInput, undefined);
+    lockConnectUi();
+    TokiGist.setCredentials(tokenInput, undefined);
 
-      try {
-        const gists = await TokiGist.request<any[]>({ url: 'https://api.github.com/gists' });
-        const foundGist = gists.find((g) => g.files && g.files['toki_bookmarks_sync.json']);
+    try {
+      const { gistId, remoteBookmarkCount } = await TokiGist.inspectRemoteGist();
 
-        let remoteBookmarkCount = 0;
-        if (foundGist) {
-          const data = await TokiGist.request({ url: `https://api.github.com/gists/${foundGist.id}` });
-          const file = data.files && data.files['toki_bookmarks_sync.json'];
-          if (file) {
-            const content = await TokiGist.fetchGistFileContent(file);
-            const parsed = JSON.parse(content || '{}');
-            const bookmarkRoot = parsed._meta && parsed.bookmarks ? parsed.bookmarks : parsed;
-            const remoteNovel = Object.keys(bookmarkRoot.novel || {}).length;
-            const remoteManhwa = Object.keys(bookmarkRoot.manhwa || {}).length;
-            const remoteWebtoon = Object.keys(bookmarkRoot.webtoon || {}).length;
-            remoteBookmarkCount = remoteNovel + remoteManhwa + remoteWebtoon;
-          }
-        }
-
-        if (foundGist && remoteBookmarkCount > 0) {
-          const modeChoice = await showImportDialog();
-          if (modeChoice === 'merge') {
-            TokiGist.setCredentials(tokenInput, foundGist.id);
-            TokiGist.enable();
-            const pullSuccess = await TokiGist.pull({ forceOverwrite: false });
-            if (pullSuccess) {
-              TokiGist.push(true);
-              showToast('웹 동기화 연결 성공 (데이터 병합 완료)!', 'success');
-              TokiStorage.setItem(DIRTY_KEY, '1');
-              if (onListRefresh) onListRefresh();
-              close();
-              showGistSettingsModal(onListRefresh);
-            } else {
-              TokiGist.disable();
-              showToast('❌ 데이터 병합 실패: 네트워크 확인', 'error');
-              btnToggle.innerText = '미연결 (클릭 시 연결)';
-            }
-          } else if (modeChoice === 'overwrite') {
-            TokiGist.setCredentials(tokenInput, foundGist.id);
-            TokiGist.enable();
-            const pullSuccess = await TokiGist.pull({ forceOverwrite: true });
-            if (pullSuccess) {
-              showToast('웹 동기화 연결 성공 (로컬 데이터 덮어쓰기 완료)!', 'success');
-              TokiStorage.setItem(DIRTY_KEY, '1');
-              if (onListRefresh) onListRefresh();
-              close();
-              showGistSettingsModal(onListRefresh);
-            } else {
-              TokiGist.disable();
-              showToast('❌ 데이터 오버라이트 실패: 네트워크 확인', 'error');
-              btnToggle.innerText = '미연결 (클릭 시 연결)';
-            }
-          } else {
-            TokiGist.disable();
-            btnToggle.innerText = '미연결 (클릭 시 연결)';
-            showToast('연동이 취소되었습니다.');
-          }
+      if (gistId && remoteBookmarkCount > 0) {
+        const modeChoice = await showImportDialog();
+        if (modeChoice === 'merge' || modeChoice === 'overwrite') {
+          await applyInitialSync({ token: tokenInput, gistId, mode: modeChoice });
         } else {
-          TokiGist.enable();
-          const success = await TokiGist.pull();
-          if (success) {
-            showToast('웹 동기화 연결 성공!', 'success');
-            TokiGist.push(true);
-            TokiStorage.setItem(DIRTY_KEY, '1');
-            if (onListRefresh) onListRefresh();
-            close();
-            showGistSettingsModal(onListRefresh);
-          } else {
-            TokiGist.disable();
-            showToast('오류: 토큰 권한 또는 네트워크 확인', 'error');
-            btnToggle.innerText = '미연결 (클릭 시 연결)';
-          }
+          TokiGist.disable();
+          unlockConnectUi();
+          showToast('연동이 취소되었습니다.');
         }
-      } catch (err) {
-        console.error('Initial bind failed:', err);
-        TokiGist.disable();
-        showToast('오류: 토큰 권한 또는 네트워크 확인', 'error');
-        btnToggle.innerText = '미연결 (클릭 시 연결)';
+      } else {
+        await applyInitialSync({ token: tokenInput, gistId: gistId || undefined, mode: 'fresh' });
+      }
+    } catch (err: any) {
+      console.error('Initial bind failed:', err);
+      TokiGist.disable();
+      unlockConnectUi();
+      showToast(resolveGistErrorMessage(err), 'error');
+    }
+  };
+
+  document.getElementById('toki-sync-toggle')?.addEventListener('click', handleToggleOrConnect);
+  document.getElementById('toki-sync-connect-btn')?.addEventListener('click', handleToggleOrConnect);
+  document.getElementById('toki-sync-token')?.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!TokiGist.getMode()) {
+        handleToggleOrConnect();
+      } else {
+        document.getElementById('toki-sync-pull')?.click();
       }
     }
   });
 
   document.getElementById('toki-sync-pull')?.addEventListener('click', async () => {
-    const token = (document.getElementById('toki-sync-token') as HTMLInputElement).value.trim();
+    const token = TokiGist.sanitizeToken((document.getElementById('toki-sync-token') as HTMLInputElement).value);
     if (token && token !== TokiGist.getToken()) {
       TokiGist.setCredentials(token, undefined);
     }
@@ -499,12 +531,12 @@ export function showGistSettingsModal(onListRefresh?: () => void): void {
       showToast('✅ 다운로드 완료!', 'success');
       if (onListRefresh) onListRefresh();
     } else {
-      showToast('❌ 다운로드 실패', 'error');
+      showToast('❌ 다운로드 실패: 토큰 권한 또는 네트워크 확인', 'error');
     }
   });
 
   document.getElementById('toki-sync-push')?.addEventListener('click', () => {
-    const token = (document.getElementById('toki-sync-token') as HTMLInputElement).value.trim();
+    const token = TokiGist.sanitizeToken((document.getElementById('toki-sync-token') as HTMLInputElement).value);
     if (token && token !== TokiGist.getToken()) {
       TokiGist.setCredentials(token, undefined);
     }

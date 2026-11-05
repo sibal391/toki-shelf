@@ -1,7 +1,9 @@
+import { isMobile } from '../../config/constants';
+
 export function showConfirm(title: string, desc: string = ''): Promise<boolean> {
   return new Promise((resolve) => {
     const backdrop = document.createElement('div');
-    backdrop.className = 'toki-modal-backdrop';
+    backdrop.className = `toki-modal-backdrop ${isMobile ? 'toki-mobile' : 'toki-pc'}`;
     backdrop.innerHTML = `
       <div class="toki-modal">
         <div class="toki-modal-title">${title}</div>
@@ -27,7 +29,7 @@ export function showConfirm(title: string, desc: string = ''): Promise<boolean> 
 export function showImportDialog(): Promise<'merge' | 'overwrite' | null> {
   return new Promise((resolve) => {
     const backdrop = document.createElement('div');
-    backdrop.className = 'toki-modal-backdrop';
+    backdrop.className = `toki-modal-backdrop ${isMobile ? 'toki-mobile' : 'toki-pc'}`;
     backdrop.innerHTML = `
       <div class="toki-modal" style="width:360px;">
         <div class="toki-modal-title">가져오기 설정</div>

@@ -65,12 +65,21 @@ export const TokiGist = {
     return TokiStorage.getItem(GIST_SYNC_MODE_KEY) === 'true';
   },
 
+  sanitizeToken: (raw: string): string => raw.trim().replace(/^["']+|["']+$/g, '').trim(),
+
   setCredentials: function (token: string, gistId?: string): void {
+    const cleanToken = this.sanitizeToken(token);
     const prevToken = this.getToken();
-    const isTokenChanged = token !== prevToken;
-    TokiStorage.setItem(GIST_TOKEN_KEY, TokiCrypt.encrypt(token));
-    if (gistId) TokiStorage.setItem(GIST_ID_KEY, gistId);
+    const isTokenChanged = cleanToken !== prevToken;
+    TokiStorage.setItem(GIST_TOKEN_KEY, TokiCrypt.encrypt(cleanToken));
+    if (gistId) {
+      TokiStorage.setItem(GIST_ID_KEY, gistId);
+    } else if (isTokenChanged) {
+      TokiStorage.removeItem(GIST_ID_KEY);
+      TokiStorage.removeItem(REMOTE_AT_KEY);
+    }
     if (isTokenChanged) {
+      TokiStorage.removeItem(GIST_FALLBACK_KEY);
       TokiStorage.removeItem(GIST_RATE_REMAINING_KEY);
       TokiStorage.removeItem(GIST_RATE_RESET_KEY);
       TokiStorage.removeItem(GIST_RATE_LIMIT_KEY);
@@ -187,6 +196,12 @@ export const TokiGist = {
 
   isFallbackMode: (): boolean => TokiStorage.getItem(GIST_FALLBACK_KEY) === 'true',
 
+  isRateLimited: function (): boolean {
+    if (!this.isFallbackMode()) return false;
+    const rate = this.getRateLimit();
+    return rate.remaining === 0 && rate.reset > 0 && this.getNow() < rate.reset;
+  },
+
   enterOfflineFallback: function (isRateLimit: boolean = false): void {
     TokiStorage.setItem(GIST_FALLBACK_KEY, 'true');
     if (isRateLimit) {
@@ -204,18 +219,13 @@ export const TokiGist = {
   checkAndRecoverSync: async function (): Promise<void> {
     if (!this.getMode() || !this.getToken()) return;
 
-    const rate = this.getRateLimit();
-    const now = this.getNow();
-
-    if (this.isFallbackMode()) {
-      if (now >= rate.reset || rate.remaining > 0) {
-        this.exitOfflineFallback();
-        if (TokiStorage.getItem(GIST_OFFLINE_DIRTY_KEY) === 'true') {
-          TokiStorage.removeItem(GIST_OFFLINE_DIRTY_KEY);
-          await this.push(false);
-        } else {
-          await this.pull();
-        }
+    if (this.isFallbackMode() && !this.isRateLimited()) {
+      this.exitOfflineFallback();
+      if (TokiStorage.getItem(GIST_OFFLINE_DIRTY_KEY) === 'true') {
+        TokiStorage.removeItem(GIST_OFFLINE_DIRTY_KEY);
+        this.push(false);
+      } else {
+        await this.pull();
       }
     }
   },
@@ -247,18 +257,29 @@ export const TokiGist = {
             this.updateRateLimit(res.responseHeaders);
           }
           if (res.status >= 200 && res.status < 300) {
+            if (!opts.omitAuth && this.isFallbackMode() && !this.isRateLimited()) {
+              this.exitOfflineFallback();
+            }
             try {
               resolve(JSON.parse(res.responseText));
             } catch {
               reject(new Error('Invalid JSON response from Gist API'));
             }
           } else {
-            if (res.status === 403 || res.status === 429) {
+            const isQuotaExhausted = res.status === 429 || (res.status === 403 && this.getRateLimit().remaining === 0);
+            if (isQuotaExhausted) {
               this.enterOfflineFallback(true);
             } else if (res.status >= 500) {
               this.enterOfflineFallback(false);
             }
-            reject({ status: res.status, message: res.statusText || 'API Error', responseHeaders: res.responseHeaders });
+            let apiMsg = res.statusText || 'API Error';
+            try {
+              const errBody = JSON.parse(res.responseText || '{}');
+              if (errBody && typeof errBody.message === 'string') apiMsg = errBody.message;
+            } catch {
+              // ignore non-JSON error body
+            }
+            reject({ status: res.status, message: apiMsg, responseHeaders: res.responseHeaders });
           }
         },
         onerror: (err) => {
@@ -269,19 +290,41 @@ export const TokiGist = {
     });
   },
 
-  fetchGistFileContent: async function (file: any): Promise<any> {
+  fetchGistFileContent: async function (file: any): Promise<Record<string, any>> {
     if (!file) return {};
-    if (file.truncated || !file.content) {
+    let rawContent = file.content;
+    if (file.truncated || !rawContent) {
       const rawUrl = file.raw_url ? `${file.raw_url}${file.raw_url.includes('?') ? '&' : '?'}cb=${Date.now()}` : '';
       if (!rawUrl) return {};
-      const res = await this.request({
+      rawContent = await this.request({
         url: rawUrl,
         omitAuth: true,
         skipRateLimit: true
       });
-      return typeof res === 'string' ? JSON.parse(res || '{}') : res || {};
     }
-    return typeof file.content === 'string' ? JSON.parse(file.content || '{}') : file.content || {};
+    const parsed = typeof rawContent === 'string' ? JSON.parse(rawContent || '{}') : rawContent || {};
+    return parsed && typeof parsed === 'object' && parsed._meta && parsed.bookmarks ? parsed.bookmarks : parsed;
+  },
+
+  inspectRemoteGist: async function (): Promise<{ gistId: string | null; remoteBookmarkCount: number }> {
+    const gists = (await this.request({ url: 'https://api.github.com/gists?per_page=100' })) as any[];
+    const foundGist = Array.isArray(gists)
+      ? gists.find((g) => g.files && g.files['toki_bookmarks_sync.json'])
+      : null;
+    if (!foundGist) {
+      return { gistId: null, remoteBookmarkCount: 0 };
+    }
+    const data = await this.request({ url: `https://api.github.com/gists/${foundGist.id}` });
+    const file = data?.files?.['toki_bookmarks_sync.json'];
+    if (!file) {
+      return { gistId: foundGist.id, remoteBookmarkCount: 0 };
+    }
+    const bookmarkRoot = await this.fetchGistFileContent(file);
+    const remoteBookmarkCount = ['novel', 'manhwa', 'webtoon'].reduce(
+      (sum, cat) => sum + Object.keys(bookmarkRoot[cat] || {}).length,
+      0
+    );
+    return { gistId: foundGist.id, remoteBookmarkCount };
   },
 
   pull: async function (options = { forceOverwrite: false }): Promise<boolean | false> {
@@ -295,29 +338,27 @@ export const TokiGist = {
 
     TokiStore.state.isSyncing = true;
     try {
-      await this.checkAndRecoverSync();
-
-      const rate = this.getRateLimit();
-      if (this.isFallbackMode() && this.getNow() < rate.reset) {
+      if (this.isRateLimited()) {
         return false;
       }
 
       try {
         let gistId = this.getGistId();
         if (!gistId) {
-          const gists = (await this.request({ url: 'https://api.github.com/gists' })) as any[];
-          const found = gists.find((g: any) => g.files['toki_bookmarks_sync.json']);
+          const gists = (await this.request({ url: 'https://api.github.com/gists?per_page=100' })) as any[];
+          const found = Array.isArray(gists) ? gists.find((g: any) => g.files && g.files['toki_bookmarks_sync.json']) : null;
           if (found) {
             gistId = found.id;
             this.setCredentials(this.getToken(), gistId);
           } else {
+            const initialData = TokiDBMapper.serialize(TokiStore.getBookmarks());
             const newGist = await this.request({
               method: 'POST',
               url: 'https://api.github.com/gists',
               data: {
                 description: 'Newtoki Bookmark Sync',
                 public: false,
-                files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(TokiStore.getBookmarks()) } }
+                files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(initialData) } }
               }
             });
             this.setCredentials(this.getToken(), newGist.id);
@@ -373,8 +414,7 @@ export const TokiGist = {
   checkNeedPull: async function (): Promise<boolean> {
     if (!this.getMode() || !this.getToken() || !this.getGistId()) return false;
 
-    const rate = this.getRateLimit();
-    if (this.isFallbackMode() && this.getNow() < rate.reset) {
+    if (this.isRateLimited()) {
       return false;
     }
 
@@ -408,11 +448,11 @@ export const TokiGist = {
   push: function (force: boolean = false): void {
     if (!this.getMode() || !this.getToken()) return;
 
-    const rate = this.getRateLimit();
-    if (this.isFallbackMode() && this.getNow() < rate.reset) {
+    if (this.isRateLimited()) {
+      const rate = this.getRateLimit();
       const diff = rate.reset - this.getNow();
-      const mins = Math.floor(diff / 60000);
-      const secs = Math.floor((diff % 60000) / 1000);
+      const mins = Math.max(0, Math.floor(diff / 60000));
+      const secs = Math.max(0, Math.floor((diff % 60000) / 1000));
       if (force) {
         showToast(`⚠️ API 할당량 초과: 대기 중 (${mins}분 ${secs}초 남음)`, 'error');
       }
@@ -504,7 +544,7 @@ export const TokiGist = {
         } catch (e: any) {
           console.error('Gist Push Error:', e);
           if (isManual) {
-            if (e.status === 403 || e.status === 429) {
+            if (e.status === 429 || (e.status === 403 && this.isRateLimited())) {
               const r = this.getRateLimit();
               const diff = r.reset - this.getNow();
               const mins = Math.max(0, Math.floor(diff / 60000));
