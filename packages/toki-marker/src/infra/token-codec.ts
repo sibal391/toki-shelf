@@ -25,6 +25,6 @@ export const TokenCodec = {
   mask: (token: string | null | undefined): string => {
     if (!token) return '';
     if (token.length <= 8) return '••••••••';
-    return `${token.slice(0, 4)}${'•'.repeat(Math.min(16, token.length - 8))}${token.slice(-4)}`;
+    return `${token.slice(0, 4)}${'•'.repeat(Math.min(6, token.length - 8))}${token.slice(-4)}`;
   }
 };

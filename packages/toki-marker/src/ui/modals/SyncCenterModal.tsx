@@ -127,7 +127,9 @@ function SyncCenterModalBody(props: { onClose: () => void }) {
   const isRateLimited = TokiGist.isRateLimited();
 
   const tokenPlaceholder = TokiGist.hasToken()
-    ? `저장된 토큰 (${TokiGist.getMaskedToken()}) — 변경 시 새 토큰 입력`
+    ? isCompact
+      ? `저장됨 (${TokiGist.getMaskedToken()}) · 변경 시 입력`
+      : `저장된 토큰 (${TokiGist.getMaskedToken()}) — 변경 시 새 토큰 입력`
     : 'GitHub Access Token (ghp_...)';
 
   const connectBtnLabel = isConnecting
@@ -354,44 +356,47 @@ function SyncCenterModalBody(props: { onClose: () => void }) {
       }}
     >
       <div className="toki-sync-modal-box" onKeyDown={stopHostKeys} onKeyUp={stopHostKeys}>
-        <div className="toki-sheet-handle" />
+        <div className="toki-sync-modal-head">
+          <div className="toki-sheet-handle" />
 
-        <div className="toki-sync-title">
-          <div className="toki-sync-title-left">
-            <IconCloud size={19} />
-            <span>동기화 및 백업 센터</span>
-          </div>
-          <div className="toki-sync-title-right">
-            <button
-              type="button"
-              className={`toki-ctrl-btn ${isSecMode ? 'active' : ''}`}
-              style={{
-                height: '32px',
-                padding: '0 10px',
-                borderRadius: '999px',
-                fontSize: '12px',
-                borderColor: isSecMode ? 'rgba(217, 119, 6, 0.5)' : undefined,
-                background: isSecMode ? 'var(--toki-amber-soft)' : undefined,
-                color: isSecMode ? 'var(--toki-amber)' : undefined
-              }}
-              aria-pressed={isSecMode}
-              onClick={handleSecurityToggle}
-            >
-              <IconShield size={13} />
-              <span>보안 모드</span>
-            </button>
-            <button
-              type="button"
-              className="toki-icon-close-btn"
-              aria-label="닫기"
-              onClick={props.onClose}
-            >
-              <IconX size={15} />
-            </button>
+          <div className="toki-sync-title">
+            <div className="toki-sync-title-left">
+              <IconCloud size={19} />
+              <span>동기화 및 백업 센터</span>
+            </div>
+            <div className="toki-sync-title-right">
+              <button
+                type="button"
+                className={`toki-ctrl-btn ${isSecMode ? 'active' : ''}`}
+                style={{
+                  height: '32px',
+                  padding: '0 10px',
+                  borderRadius: '999px',
+                  fontSize: '12px',
+                  borderColor: isSecMode ? 'rgba(217, 119, 6, 0.5)' : undefined,
+                  background: isSecMode ? 'var(--toki-amber-soft)' : undefined,
+                  color: isSecMode ? 'var(--toki-amber)' : undefined
+                }}
+                aria-pressed={isSecMode}
+                onClick={handleSecurityToggle}
+              >
+                <IconShield size={13} />
+                <span>보안 모드</span>
+              </button>
+              <button
+                type="button"
+                className="toki-icon-close-btn"
+                aria-label="닫기"
+                onClick={props.onClose}
+              >
+                <IconX size={15} />
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className={`toki-sec-banner ${isSecMode ? 'active' : ''}`}>
+        <div className="toki-sync-modal-body">
+          <div className={`toki-sec-banner ${isSecMode ? 'active' : ''}`}>
           {isSecMode ? (
             <>
               <b>보안 시설 모드 작동 중</b> — DLP 감시 환경을 위해 외부 Gist API 통신을 0패킷으로 차단합니다. 아래 압축 텍스트 브릿지를 사용하세요.
@@ -671,6 +676,7 @@ function SyncCenterModalBody(props: { onClose: () => void }) {
               </div>
             </div>
           )}
+        </div>
         </div>
 
         <div className="toki-sync-footer">

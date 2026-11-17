@@ -38,6 +38,8 @@
   --toki-modal-cancel: #eef2f6;
   --toki-missing-bg: rgba(230, 57, 70, 0.06);
   --toki-missing-border: #e63946;
+  --toki-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  color-scheme: light;
 }
 
 .toki-shadow-root[data-theme="dark"], [data-theme="dark"] {
@@ -80,6 +82,8 @@
   --toki-modal-cancel: #2a3040;
   --toki-missing-bg: rgba(255, 84, 99, 0.12);
   --toki-missing-border: #ff5463;
+  --toki-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  color-scheme: dark;
 }
 
 .toki-shadow-root,
@@ -1331,9 +1335,14 @@
   justify-content: center;
 }
 
+.toki-modal-btns.is-column {
+  flex-direction: column;
+}
+
 .toki-modal-btn {
   flex: 1;
-  height: 40px;
+  height: 42px;
+  min-height: 42px;
   padding: 0 14px;
   border-radius: 10px;
   font-size: 13.5px;
@@ -1341,6 +1350,13 @@
   cursor: pointer;
   border: none;
   gap: 6px;
+}
+
+.toki-modal-btns.is-column .toki-modal-btn {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
 }
 
 .toki-modal-btn.cancel {
@@ -1365,6 +1381,9 @@
   border-radius: 16px;
   width: 440px;
   max-width: 100%;
+  max-height: calc(100% - 24px);
+  max-height: min(85dvh, calc(100% - 24px));
+  overflow-y: auto;
   padding: 22px;
   box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28);
   animation: modalSlideIn 0.22s ease-out forwards;
@@ -1432,17 +1451,34 @@
 /* Unified Sync & Backup Modal */
 .toki-sync-modal-box {
   position: relative;
+  display: flex;
+  flex-direction: column;
   background: var(--toki-modal-bg);
   border: 1px solid var(--toki-border);
   border-radius: 18px;
   width: 510px;
   max-width: 100%;
-  max-height: 90vh;
-  overflow-y: auto;
-  padding: 20px 22px;
+  max-height: calc(100% - 24px);
+  max-height: min(88dvh, calc(100% - 24px));
+  overflow: hidden;
+  padding: 18px 22px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.32);
   animation: modalSlideIn 0.22s ease-out forwards;
   text-align: left;
+}
+
+.toki-sync-modal-head {
+  flex-shrink: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--toki-border);
+}
+
+.toki-sync-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 0 4px;
 }
 
 .toki-sheet-handle {
@@ -1453,7 +1489,7 @@
   font-size: 17.5px;
   font-weight: 800;
   color: var(--toki-text);
-  margin-bottom: 10px;
+  margin-bottom: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1528,12 +1564,15 @@
 .toki-sync-input {
   width: 100%;
   height: 38px;
+  min-height: 38px;
+  flex-shrink: 0;
   padding: 0 12px;
   border-radius: 8px;
   border: 1px solid var(--toki-border-strong);
   background: var(--toki-bg-input);
   color: var(--toki-text);
   font-size: 13px;
+  line-height: normal;
 }
 
 .toki-sync-btn {
@@ -1672,6 +1711,12 @@
   flex: 1;
   min-width: 0;
   font-weight: 600;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: var(--toki-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  padding-right: 32px;
 }
 
 .toki-export-btn-group,
@@ -1691,12 +1736,18 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+.toki-gist-controls .toki-token-field:placeholder-shown {
+  font-family: inherit;
+}
+
 .toki-sync-footer {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--toki-border);
 }
 
 .toki-sync-footer .toki-close-btn {
@@ -1740,7 +1791,11 @@
   height: 42px;
   padding: 0 6px;
   font-size: 13.5px;
-  gap: 5px;
+  gap: 4px;
+}
+
+.toki-mobile .toki-tab-icon {
+  display: none;
 }
 
 .toki-mobile .toki-utility-group {
@@ -1819,13 +1874,19 @@
   flex: 1.25;
   min-width: 0;
   height: 38px;
+  min-height: 38px;
   border-radius: 8px;
   border: 1px solid var(--toki-border);
-  background: var(--toki-bg-sub);
+  background-color: var(--toki-bg-sub);
+  background-image: var(--toki-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  appearance: none;
+  -webkit-appearance: none;
   color: var(--toki-text);
   font-size: 12.5px;
   font-weight: 700;
-  padding: 0 10px;
+  padding: 0 30px 0 10px;
 }
 
 .toki-mobile .toki-mobile-ctrl-row .toki-ctrl-btn {
@@ -1841,6 +1902,7 @@
 .toki-mobile .toki-mobile-pin-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   width: 100%;
 }
@@ -1898,7 +1960,8 @@
 
 .toki-genre-sheet {
   width: 100%;
-  max-height: 82vh;
+  max-height: calc(100% - 16px);
+  max-height: min(84dvh, calc(100% - 16px));
   background: var(--toki-modal-bg);
   border-radius: 20px 20px 0 0;
   padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
@@ -1913,6 +1976,8 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding: 2px 0;
 }
@@ -1923,6 +1988,25 @@
   border-radius: 9px;
 }
 
+.toki-mobile .toki-modal {
+  width: 340px;
+  max-width: 100%;
+  padding: 22px 18px;
+}
+
+.toki-mobile .toki-modal-btn {
+  height: 46px;
+  min-height: 46px;
+  font-size: 14px;
+}
+
+.toki-mobile .toki-modal-btns.is-column .toki-modal-btn {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+}
+
 .toki-mobile .toki-sync-modal-bg {
   align-items: flex-end;
   padding: 0;
@@ -1931,12 +2015,16 @@
 .toki-mobile .toki-sync-modal-box {
   width: 100%;
   max-width: 100%;
-  max-height: 90vh;
+  max-height: calc(100% - 16px);
+  max-height: min(86dvh, calc(100% - 16px));
   border-radius: 20px 20px 0 0;
   border-bottom: none;
-  padding: 12px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   animation: sheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  overscroll-behavior: contain;
+}
+
+.toki-mobile .toki-sync-title {
+  font-size: 16.5px;
 }
 
 .toki-mobile .toki-sheet-handle {
@@ -1955,9 +2043,15 @@
   align-items: stretch;
 }
 
-.toki-mobile .toki-sync-input {
+.toki-mobile .toki-sync-input,
+.toki-mobile .toki-export-select,
+.toki-mobile .toki-gist-controls .toki-token-field {
+  flex: 0 0 auto;
+  width: 100%;
   height: 44px;
+  min-height: 44px;
   font-size: 13.5px;
+  border-radius: 10px;
 }
 
 .toki-mobile .toki-export-btn-group {

@@ -3,6 +3,7 @@ import { TokiStore } from '../src/services/store';
 import { TokiPreferences } from '../src/services/preferences';
 import { renderFavoritesList } from '../src/ui/favorites/dashboard';
 import { ensureOverlayHostMounted } from '../src/ui/modals/OverlayHost';
+import { showImportDialog } from '../src/ui/common/modal';
 import {
   compactViewportSignal,
   selectedGenresSignal,
@@ -172,11 +173,22 @@ describe('Shadow DOM + Preact Dashboard Rendering, Responsive Layout & XSS Isola
     expect(shadow.querySelector('.toki-shadow-root')?.classList.contains('toki-mobile')).toBe(true);
     expect(shadow.querySelector('select.toki-sort-native')).not.toBeNull();
 
-    // Open Sync modal and close via Escape key
+    // Open Sync modal and verify 3-part header/body/footer sheet structure & Escape close
     syncModalOpenSignal.value = true;
     await new Promise((r) => setTimeout(r, 10));
     const overlayShadow = document.getElementById('toki-overlay-host')!.shadowRoot!;
     expect(overlayShadow.querySelector('.toki-sync-modal-box')).not.toBeNull();
+    expect(overlayShadow.querySelector('.toki-sync-modal-head')).not.toBeNull();
+    expect(overlayShadow.querySelector('.toki-sync-modal-body')).not.toBeNull();
+    expect(overlayShadow.querySelector('.toki-sync-footer')).not.toBeNull();
+
+    // Open stacked Import Dialog and verify column buttons use non-collapsing .is-column class
+    const importPromise = showImportDialog();
+    await new Promise((r) => setTimeout(r, 10));
+    const importBtnWrap = overlayShadow.querySelector('.toki-modal-btns.is-column');
+    expect(importBtnWrap).not.toBeNull();
+    (importBtnWrap!.querySelector('.toki-modal-btn.cancel') as HTMLButtonElement).click();
+    expect(await importPromise).toBeNull();
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await new Promise((r) => setTimeout(r, 10));

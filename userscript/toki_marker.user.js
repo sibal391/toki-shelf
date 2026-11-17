@@ -1360,7 +1360,7 @@
 		mask: (token) => {
 			if (!token) return "";
 			if (token.length <= 8) return "••••••••";
-			return `${token.slice(0, 4)}${"•".repeat(Math.min(16, token.length - 8))}${token.slice(-4)}`;
+			return `${token.slice(0, 4)}${"•".repeat(Math.min(6, token.length - 8))}${token.slice(-4)}`;
 		}
 	};
 	function uint8ToBase64(bytes) {
@@ -4241,7 +4241,7 @@
 		if (localBtn) localBtn.onclick = () => void toggleBookmark();
 		if (thumbBtn) thumbBtn.onclick = () => void toggleBookmark();
 	}
-	var marker_default = ":host,.toki-shadow-root,[data-theme=light]{--toki-bg:#fff;--toki-bg-sub:#f4f6f8;--toki-bg-elevated:#fff;--toki-bg-input:#fff;--toki-bg-muted-btn:#f1f3f6;--toki-bg-muted-btn-hover:#e5e9ef;--toki-border:#e5e7eb;--toki-border-strong:#d1d5db;--toki-border-dashed:#cbd5e1;--toki-text:#1f232b;--toki-text-sub:#4b5563;--toki-text-muted:#8b93a3;--toki-brand:#e63946;--toki-brand-hover:#d62839;--toki-brand-soft:#e6394614;--toki-brand-border:#e6394647;--toki-blue:#2563eb;--toki-blue-hover:#1d4ed8;--toki-blue-soft:#2563eb17;--toki-blue-border:#2563eb47;--toki-green:#10b981;--toki-green-hover:#059669;--toki-green-soft:#10b9811a;--toki-amber:#d97706;--toki-amber-soft:#d977061a;--toki-card-shadow:0 1px 2px #0f172a0a, 0 4px 12px #0f172a08;--toki-card-hover-shadow:0 8px 22px #0f172a14;--toki-up-card-bg:linear-gradient(90deg, #e639460e 0%, #fff 38%);--toki-up-card-border:#e6394657;--toki-clr-card-bg:#f8fafc;--toki-clr-card-border:#e2e8f0;--toki-done-bg:#eef2f6;--toki-done-text:#64748b;--toki-dropdown-bg:#fff;--toki-dropdown-shadow:0 12px 32px #0f172a24, 0 2px 6px #0f172a0f;--toki-modal-bg:#fff;--toki-modal-cancel:#eef2f6;--toki-missing-bg:#e639460f;--toki-missing-border:#e63946}.toki-shadow-root[data-theme=dark],[data-theme=dark]{--toki-bg:#1b1e26;--toki-bg-sub:#14171f;--toki-bg-elevated:#232733;--toki-bg-input:#12151c;--toki-bg-muted-btn:#262b38;--toki-bg-muted-btn-hover:#303646;--toki-border:#2c3242;--toki-border-strong:#3b4256;--toki-border-dashed:#3b4256;--toki-text:#f1f5f9;--toki-text-sub:#94a3b8;--toki-text-muted:#64748b;--toki-brand:#ff5463;--toki-brand-hover:#ff3b4d;--toki-brand-soft:#ff546324;--toki-brand-border:#ff54635c;--toki-blue:#3b82f6;--toki-blue-hover:#60a5fa;--toki-blue-soft:#3b82f629;--toki-blue-border:#3b82f661;--toki-green:#10b981;--toki-green-hover:#34d399;--toki-green-soft:#10b98129;--toki-amber:#f59e0b;--toki-amber-soft:#f59e0b29;--toki-card-shadow:0 2px 8px #00000047;--toki-card-hover-shadow:0 10px 26px #0000006b;--toki-up-card-bg:linear-gradient(90deg, #ff54631f 0%, #1b1e26 45%);--toki-up-card-border:#ff54636b;--toki-clr-card-bg:#161922;--toki-clr-card-border:#252a37;--toki-done-bg:#252a37;--toki-done-text:#94a3b8;--toki-dropdown-bg:#212530;--toki-dropdown-shadow:0 16px 38px #0000008c;--toki-modal-bg:#1e222d;--toki-modal-cancel:#2a3040;--toki-missing-bg:#ff54631f;--toki-missing-border:#ff5463}.toki-shadow-root,.toki-shadow-root *,.toki-shadow-root :before,.toki-shadow-root :after{box-sizing:border-box}.toki-shadow-root{color:var(--toki-text);letter-spacing:-.015em;-webkit-font-smoothing:antialiased;text-rendering:optimizelegibility;font-family:Pretendard Variable,Pretendard,-apple-system,BlinkMacSystemFont,Apple SD Gothic Neo,Noto Sans KR,Malgun Gothic,Segoe UI,sans-serif;line-height:1.4}.toki-shadow-root svg{flex-shrink:0;display:block}.toki-shadow-root button,.toki-shadow-root input,.toki-shadow-root select,.toki-shadow-root textarea{letter-spacing:inherit;margin:0;font-family:inherit}.toki-shadow-root button{appearance:none;vertical-align:middle;justify-content:center;align-items:center;line-height:1;display:inline-flex}@keyframes pulseUP{0%{box-shadow:0 0 #e6394673}70%{box-shadow:0 0 0 5px #e6394600}to{box-shadow:0 0 #e6394600}}@keyframes toastFadeIn{0%{opacity:0;transform:translateY(14px)scale(.97)}to{opacity:1;transform:translateY(0)scale(1)}}@keyframes modalFadeIn{0%{opacity:0}to{opacity:1}}@keyframes modalSlideIn{0%{opacity:0;transform:translateY(-12px)scale(.98)}to{opacity:1;transform:translateY(0)scale(1)}}@keyframes sheetSlideUp{0%{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}@keyframes alertPulse{0%,to{border-color:#e6394673}50%{border-color:#e63946}}@keyframes toki-spin{to{transform:rotate(360deg)}}.toki-dashboard-shell{width:100%;max-width:1240px;margin:0 auto}.toki-top-bar{justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;display:flex}.toki-category-tabs{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:12px;align-items:center;gap:4px;min-width:0;padding:4px;display:inline-flex}.toki-tab-btn{height:38px;color:var(--toki-text-sub);cursor:pointer;white-space:nowrap;background:0 0;border:1px solid #0000;border-radius:9px;gap:7px;padding:0 16px;font-size:14px;font-weight:700;transition:background-color .16s,color .16s,box-shadow .16s,border-color .16s}@media (hover:hover){.toki-tab-btn:hover:not(.active){color:var(--toki-text);background:#80808012}}.toki-tab-btn.active{background:var(--toki-bg-elevated);color:var(--toki-text);border-color:var(--toki-border);font-weight:800;box-shadow:0 2px 8px #0f172a12}.toki-tab-btn.active .toki-tab-icon{color:var(--toki-brand)}.tab-count{background:var(--toki-bg-muted-btn);height:19px;color:var(--toki-text-muted);border-radius:999px;justify-content:center;align-items:center;padding:0 6px;font-size:11px;font-weight:700;line-height:1;display:inline-flex}.toki-tab-btn.active .tab-count{background:var(--toki-blue-soft);color:var(--toki-blue)}.tab-badge.has-up{background:var(--toki-brand);color:#fff;border-radius:999px;justify-content:center;align-items:center;min-width:20px;height:19px;padding:0 6px;font-size:11px;font-weight:800;line-height:1;animation:2.2s infinite pulseUP;display:inline-flex}.toki-utility-group{flex-shrink:0;align-items:center;gap:8px;display:flex}.toki-util-btn{cursor:pointer;border:1px solid var(--toki-border);background:var(--toki-bg);height:38px;color:var(--toki-text);white-space:nowrap;border-radius:10px;gap:7px;padding:0 14px;font-size:13px;font-weight:700;transition:background-color .16s,border-color .16s,transform .12s;box-shadow:0 1px 2px #0f172a0a}@media (hover:hover){.toki-util-btn:hover{background:var(--toki-bg-sub);border-color:var(--toki-border-strong)}}.toki-util-btn.sec-mode{background:var(--toki-amber-soft);color:var(--toki-amber);border-color:#d9770673}.toki-status-dot{background:var(--toki-text-muted);border-radius:50%;flex-shrink:0;width:7px;height:7px}.toki-status-dot.online{background:var(--toki-green);box-shadow:0 0 0 3px var(--toki-green-soft)}.toki-status-dot.sec{background:var(--toki-amber)}.toki-scan-split{border-radius:10px;align-items:stretch;height:38px;display:inline-flex;position:relative;overflow:hidden;box-shadow:0 2px 8px #2563eb3d}.toki-scan-btn{background:var(--toki-blue);color:#fff;cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none;touch-action:manipulation;border:none;gap:7px;height:100%;padding:0 14px;font-size:13px;font-weight:700;transition:background-color .18s,transform .15s;position:relative}@media (hover:hover){.toki-scan-btn:hover:not(:disabled){background:var(--toki-blue-hover)}}.toki-scan-btn.pressing{background:#1e40af}.toki-scan-btn.done-updated{background:var(--toki-green)}.toki-scan-btn.scanning{cursor:default;background:#475569}.toki-scan-btn .scan-icon{justify-content:center;align-items:center;display:inline-flex}.toki-scan-btn.scanning .scan-icon svg{animation:.9s linear infinite toki-spin}.toki-scan-force-btn{background:var(--toki-blue);color:#ffffffeb;cursor:pointer;border:none;border-left:1px solid #ffffff38;width:34px;height:100%;padding:0;transition:background-color .18s}@media (hover:hover){.toki-scan-force-btn:hover:not(:disabled){color:#fff;background:#1e40af}}.toki-scan-force-btn:disabled{opacity:.65;cursor:default;background:#475569}.toki-scan-progress-track{pointer-events:none;background:#ffffff38;height:3px;position:absolute;bottom:0;left:0;right:0}.toki-scan-progress-fill{background:#38bdf8;height:100%;transition:width .2s}.toki-toolbar-card{background:var(--toki-bg);border:1px solid var(--toki-border);box-shadow:var(--toki-card-shadow);border-radius:14px;flex-direction:column;gap:10px;margin-bottom:16px;padding:12px 14px;display:flex}.toki-toolbar-tier{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;display:flex}.toki-toolbar-divider{background:var(--toki-border);opacity:.7;height:1px}.toki-stat-chips{flex-wrap:wrap;align-items:center;gap:6px;min-width:0;display:flex}.toki-stat-chip{border:1px solid var(--toki-border);background:var(--toki-bg-sub);height:34px;color:var(--toki-text-sub);cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none;border-radius:999px;gap:6px;padding:0 11px;font-size:12.5px;font-weight:700;transition:all .15s}@media (hover:hover){.toki-stat-chip:hover:not(.active){border-color:var(--toki-border-strong);background:var(--toki-bg-muted-btn);color:var(--toki-text)}}.toki-stat-chip .chip-num{font-variant-numeric:tabular-nums;color:var(--toki-text);font-weight:800}.toki-stat-chip.chip-up .chip-num{color:var(--toki-brand)}.toki-stat-chip.chip-reading .chip-num{color:var(--toki-green)}.toki-stat-chip.chip-ongoing .chip-num{color:var(--toki-blue)}.toki-stat-chip.chip-completed .chip-num{color:var(--toki-amber)}.toki-stat-chip.active{background:var(--toki-text);border-color:var(--toki-text);color:var(--toki-bg)}.toki-stat-chip.active .chip-num{color:var(--toki-bg);opacity:.9}.toki-stat-chip.chip-up.active{background:var(--toki-brand);border-color:var(--toki-brand);color:#fff}.toki-stat-chip.chip-up.active .chip-num{color:#fff}.toki-search-wrap{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:9px;align-items:center;gap:7px;width:240px;height:34px;padding:0 10px;transition:border-color .16s,box-shadow .16s,background-color .16s;display:flex;position:relative}.toki-search-wrap:focus-within{background:var(--toki-bg-input);border-color:var(--toki-blue);box-shadow:0 0 0 3px var(--toki-blue-soft)}.toki-search-icon{color:var(--toki-text-muted);align-items:center;display:inline-flex}.toki-search-input{color:var(--toki-text);background:0 0;border:none;outline:none;flex:1;min-width:0;height:100%;padding:0;font-size:13px;font-weight:600}.toki-search-input::placeholder{color:var(--toki-text-muted);font-weight:500}.toki-search-clear{background:var(--toki-bg-muted-btn);width:20px;height:20px;color:var(--toki-text-sub);cursor:pointer;border:none;border-radius:50%;flex-shrink:0;padding:0}@media (hover:hover){.toki-search-clear:hover{background:var(--toki-brand);color:#fff}}.toki-refine-left,.toki-refine-right{flex-wrap:wrap;align-items:center;gap:7px;display:flex}.toki-ctrl-btn{cursor:pointer;border:1px solid var(--toki-border);background:var(--toki-bg);height:34px;color:var(--toki-text-sub);white-space:nowrap;-webkit-user-select:none;user-select:none;border-radius:8px;gap:6px;padding:0 11px;font-size:12.5px;font-weight:700;transition:all .15s}@media (hover:hover){.toki-ctrl-btn:hover{background:var(--toki-bg-sub);color:var(--toki-text);border-color:var(--toki-border-strong)}}.toki-ctrl-btn.active{background:var(--toki-blue-soft);border-color:var(--toki-blue-border);color:var(--toki-blue)}.toki-ctrl-btn.pin-up.active{background:var(--toki-brand-soft);border-color:var(--toki-brand-border);color:var(--toki-brand)}.toki-ctrl-btn.pin-clr.active{background:var(--toki-green-soft);color:var(--toki-green);border-color:#10b98159}.toki-ctrl-btn.mode-toggle{background:var(--toki-bg-sub);color:var(--toki-text);font-weight:800}.toki-ctrl-btn.mode-toggle.or-mode{background:var(--toki-green-soft);color:var(--toki-green);border-color:#10b98159}.toki-ctrl-btn.reset-btn{color:var(--toki-brand);border-color:var(--toki-brand-border);background:var(--toki-brand-soft)}@media (hover:hover){.toki-ctrl-btn.reset-btn:hover{background:var(--toki-brand);color:#fff}}.toki-result-summary{color:var(--toki-text-muted);font-variant-numeric:tabular-nums;padding:0 4px;font-size:12px;font-weight:700}.toki-view-switch{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:8px;align-items:center;height:34px;padding:2px;display:inline-flex}.toki-view-btn{height:28px;color:var(--toki-text-muted);cursor:pointer;background:0 0;border:none;border-radius:6px;gap:5px;padding:0 9px;font-size:12px;font-weight:700;transition:all .14s}.toki-view-btn.active{background:var(--toki-bg-elevated);color:var(--toki-text);box-shadow:0 1px 3px #00000014}.toki-dropdown{display:inline-flex;position:relative}.toki-select-trigger{justify-content:space-between;min-width:136px}.toki-dropdown-menu{background:var(--toki-dropdown-bg);border:1px solid var(--toki-border);box-shadow:var(--toki-dropdown-shadow);z-index:120;border-radius:12px;padding:12px;display:none;position:absolute;top:calc(100% + 6px);left:0}.toki-dropdown-menu.show{display:grid}.toki-genre-popover{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px;width:540px;max-width:90vw;max-height:360px;overflow-y:auto}.toki-sort-popover{grid-template-columns:1fr;gap:2px;width:164px;padding:6px;left:auto;right:0}.toki-genre-item{cursor:pointer;background:var(--toki-bg-sub);border:1px solid var(--toki-border);height:32px;color:var(--toki-text-sub);white-space:nowrap;text-overflow:ellipsis;border-radius:7px;justify-content:center;align-items:center;gap:5px;padding:0 8px;font-size:12px;font-weight:700;transition:all .14s;display:inline-flex;overflow:hidden}@media (hover:hover){.toki-genre-item:hover:not(.active){background:var(--toki-bg-muted-btn);color:var(--toki-text)}}.toki-genre-item.active{background:var(--toki-blue);border-color:var(--toki-blue);color:#fff}.toki-sort-item{cursor:pointer;height:34px;color:var(--toki-text-sub);border-radius:7px;justify-content:space-between;align-items:center;padding:0 10px;font-size:12.5px;font-weight:700;transition:background-color .14s,color .14s;display:flex}@media (hover:hover){.toki-sort-item:hover:not(.active){background:var(--toki-bg-sub);color:var(--toki-text)}}.toki-sort-item.active{background:var(--toki-blue-soft);color:var(--toki-blue)}.toki-card-grid{grid-template-columns:1fr;gap:12px;display:grid}.toki-pc .toki-card-grid.mode-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media (width<=960px){.toki-pc .toki-card-grid.mode-grid{grid-template-columns:1fr}}.toki-card{background:var(--toki-bg);border:1px solid var(--toki-border);box-shadow:var(--toki-card-shadow);border-radius:14px;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;padding:14px;transition:border-color .18s,box-shadow .18s,transform .18s;display:flex;position:relative}@media (hover:hover){.toki-pc .toki-card:hover{border-color:var(--toki-border-strong);box-shadow:var(--toki-card-hover-shadow);transform:translateY(-1px)}}.toki-card.has-up{background:var(--toki-up-card-bg);border-color:var(--toki-up-card-border);border-left:3.5px solid var(--toki-brand)}.toki-card.is-clr{background:var(--toki-clr-card-bg);border-color:var(--toki-clr-card-border)}.toki-card.is-missing{background:var(--toki-missing-bg);border-color:var(--toki-missing-border);animation:2.5s infinite alertPulse}.toki-pc .toki-card-grid.mode-list .toki-card{flex-direction:row;align-items:center;gap:18px;padding:12px 16px}.toki-pc .toki-card-grid.mode-list .toki-card-head{flex:1;min-width:0;padding-right:0}.toki-pc .toki-card-grid.mode-list .toki-meta-box{flex-flow:wrap;gap:6px 16px}.toki-pc .toki-card-grid.mode-list .toki-actions{flex:none;align-items:center;width:auto}.toki-pc .toki-card-grid.mode-list .toki-actions .toki-btn{flex:none;min-width:146px;padding:0 16px}.toki-card-head{align-items:flex-start;gap:10px;min-width:0;display:flex;position:relative}.toki-card-top{min-width:0;color:inherit;flex:1;align-items:flex-start;gap:13px;text-decoration:none;display:flex}.toki-thumb{background:var(--toki-bg-muted-btn);border:1px solid var(--toki-border);width:74px;height:98px;color:var(--toki-text-muted);border-radius:8px;flex-shrink:0;justify-content:center;align-items:center;display:flex;overflow:hidden}.toki-thumb img{object-fit:cover;width:100%;height:100%;display:block}.toki-info{flex-direction:column;flex:1;gap:4px;min-width:0;display:flex}.toki-title-row{flex-wrap:wrap;align-items:center;gap:6px;min-width:0;display:flex}.toki-title{color:var(--toki-text);align-items:center;gap:6px;min-width:0;font-size:15.5px;font-weight:800;line-height:1.35;display:flex}.toki-title .title-text{word-break:keep-all;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-width:0;display:-webkit-box;overflow:hidden}@media (hover:hover){.toki-card-top:hover .title-text{color:var(--toki-brand)}}.toki-badge{white-space:nowrap;border-radius:5px;flex-shrink:0;justify-content:center;align-items:center;height:20px;padding:0 6px;font-size:11px;font-weight:800;line-height:1;display:inline-flex}.toki-badge.status-ongoing{background:var(--toki-blue-soft);color:var(--toki-blue)}.toki-badge.status-completed{background:var(--toki-amber-soft);color:var(--toki-amber)}.toki-up-badge{background:var(--toki-brand);color:#fff;white-space:nowrap;border-radius:5px;flex-shrink:0;justify-content:center;align-items:center;height:20px;padding:0 6px;font-size:10.5px;font-weight:900;line-height:1;display:inline-flex}.toki-clr-badge{background:var(--toki-done-bg);height:20px;color:var(--toki-done-text);white-space:nowrap;border-radius:5px;flex-shrink:0;justify-content:center;align-items:center;padding:0 6px;font-size:10.5px;font-weight:800;line-height:1;display:inline-flex}.toki-missing-badge{background:var(--toki-brand);color:#fff;white-space:nowrap;border-radius:5px;flex-shrink:0;justify-content:center;align-items:center;height:20px;padding:0 6px;font-size:10.5px;font-weight:800;line-height:1;display:inline-flex}.toki-submeta-row{color:var(--toki-text-sub);flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;line-height:1.3;display:flex}.toki-author{color:var(--toki-text-sub);font-weight:700}.toki-genre{color:var(--toki-text-muted);text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-size:11.5px;font-weight:500;overflow:hidden}.toki-paid-pill{background:var(--toki-brand-soft);height:19px;color:var(--toki-brand);border-radius:4px;align-items:center;gap:3px;padding:0 6px;font-size:11px;font-weight:700;line-height:1;display:inline-flex}.toki-meta-box{flex-direction:column;gap:3px;margin-top:2px;display:flex}.toki-meta-row{color:var(--toki-text-sub);white-space:nowrap;text-overflow:ellipsis;align-items:center;gap:5px;font-size:12.5px;line-height:1.3;display:flex;overflow:hidden}.toki-meta-label{color:var(--toki-text-muted);font-size:12px;font-weight:600}.toki-ep-latest{color:var(--toki-brand);font-weight:800}.toki-ep-read{color:var(--toki-green);font-weight:800}.toki-date-sub{color:var(--toki-text-muted);font-variant-numeric:tabular-nums;font-size:11px}.toki-card-del-btn{width:32px;height:32px;color:var(--toki-text-muted);cursor:pointer;background:0 0;border:1px solid #0000;border-radius:8px;flex-shrink:0;padding:0;transition:background-color .15s,color .15s,border-color .15s}@media (hover:hover){.toki-card-del-btn:hover{background:var(--toki-brand-soft);border-color:var(--toki-brand-border);color:var(--toki-brand)}}.toki-actions{align-items:center;gap:8px;width:100%;display:flex}.toki-btn{text-align:center;cursor:pointer;white-space:nowrap;border:1px solid #0000;border-radius:9px;justify-content:center;align-items:center;gap:6px;min-width:0;height:38px;padding:0 14px;font-size:13px;font-weight:700;line-height:1;text-decoration:none;transition:background-color .16s,border-color .16s,color .16s,filter .16s,transform .12s;display:inline-flex}.toki-btn .btn-label{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.toki-btn-secondary{background:var(--toki-bg-muted-btn);border-color:var(--toki-border);color:var(--toki-text);flex:1}@media (hover:hover){.toki-btn-secondary:hover{background:var(--toki-bg-muted-btn-hover);border-color:var(--toki-border-strong)}}.toki-btn-primary{background:var(--toki-brand);color:#fff;flex:1.25;box-shadow:0 2px 8px #e6394638}@media (hover:hover){.toki-btn-primary:hover{background:var(--toki-brand-hover);color:#fff}}.toki-btn-start{background:var(--toki-blue);color:#fff;flex:1;box-shadow:0 2px 8px #2563eb33}@media (hover:hover){.toki-btn-start:hover{background:var(--toki-blue-hover);color:#fff}}.toki-btn-done{background:var(--toki-done-bg);color:var(--toki-done-text);cursor:default;flex:1}.toki-empty-box{text-align:center;background:var(--toki-bg);border:1px dashed var(--toki-border-dashed);border-radius:14px;flex-direction:column;align-items:center;gap:10px;padding:68px 20px;display:flex}.toki-empty-icon{background:var(--toki-bg-sub);width:52px;height:52px;color:var(--toki-text-muted);border-radius:14px;justify-content:center;align-items:center;display:flex}.toki-empty-title{color:var(--toki-text);font-size:16px;font-weight:800}.toki-empty-sub{color:var(--toki-text-muted);font-size:13px}.toki-toast-container{bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:2147483646;pointer-events:none;flex-direction:column-reverse;align-items:center;gap:8px;max-width:92vw;display:flex;position:fixed;left:50%;transform:translate(-50%)}.toki-toast{color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);text-align:center;background:#181c24f0;border:1px solid #ffffff1a;border-radius:999px;max-width:90vw;padding:11px 20px;font-size:13.5px;font-weight:700;line-height:1.3;transition:opacity .2s,transform .2s;animation:.22s ease-out toastFadeIn;box-shadow:0 8px 24px #0000003d}.toki-toast.success{background:#10b981f2}.toki-toast.error{background:#e63946f2}.toki-toast.hiding{opacity:0;transform:translateY(10px)}.toki-modal-backdrop,.toki-sync-modal-bg{z-index:2147483645;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);background:#0f121a94;justify-content:center;align-items:center;padding:16px;animation:.18s ease-out modalFadeIn;display:flex;position:fixed;inset:0}.toki-sync-modal-bg{z-index:2147483644}.toki-modal{background:var(--toki-modal-bg);border:1px solid var(--toki-border);text-align:center;border-radius:16px;width:340px;max-width:100%;padding:22px;animation:.22s ease-out forwards modalSlideIn;box-shadow:0 20px 45px #00000047}.toki-modal-title{color:var(--toki-text);margin-bottom:8px;font-size:17px;font-weight:800}.toki-modal-desc{color:var(--toki-text-sub);white-space:pre-line;margin-bottom:18px;font-size:13.5px;line-height:1.55}.toki-modal-btns{justify-content:center;gap:8px;display:flex}.toki-modal-btn{cursor:pointer;border:none;border-radius:10px;flex:1;gap:6px;height:40px;padding:0 14px;font-size:13.5px;font-weight:700}.toki-modal-btn.cancel{background:var(--toki-modal-cancel);color:var(--toki-text)}.toki-modal-btn.confirm{background:var(--toki-brand);color:#fff}.toki-modal-btn.primary{background:var(--toki-blue);color:#fff}.toki-recovery-modal{background:var(--toki-modal-bg);border:1px solid var(--toki-border);text-align:left;border-radius:16px;width:440px;max-width:100%;padding:22px;animation:.22s ease-out forwards modalSlideIn;box-shadow:0 20px 45px #00000047}.toki-modal-head-row{justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;display:flex}.toki-icon-close-btn{background:var(--toki-bg-sub);width:32px;height:32px;color:var(--toki-text-sub);cursor:pointer;border:1px solid #0000;border-radius:8px;flex-shrink:0;padding:0}@media (hover:hover){.toki-icon-close-btn:hover{background:var(--toki-bg-muted-btn-hover);color:var(--toki-text)}}.toki-recovery-modal .toki-spinner{border:3.5px solid var(--toki-border);border-top-color:var(--toki-brand);border-radius:50%;width:36px;height:36px;margin:22px auto;animation:.9s linear infinite toki-spin}.toki-recovery-item{border:1px solid var(--toki-border);cursor:pointer;background:var(--toki-bg-sub);border-radius:10px;align-items:center;gap:12px;margin-bottom:8px;padding:11px;transition:border-color .16s,background-color .16s,transform .16s;display:flex}@media (hover:hover){.toki-recovery-item:hover{border-color:var(--toki-brand);background:var(--toki-brand-soft);transform:translateY(-1px)}}.toki-sync-modal-box{background:var(--toki-modal-bg);border:1px solid var(--toki-border);text-align:left;border-radius:18px;width:510px;max-width:100%;max-height:90vh;padding:20px 22px;animation:.22s ease-out forwards modalSlideIn;position:relative;overflow-y:auto;box-shadow:0 20px 50px #00000052}.toki-sheet-handle{display:none}.toki-sync-title{color:var(--toki-text);justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:17.5px;font-weight:800;display:flex}.toki-sync-title-left{align-items:center;gap:8px;min-width:0;display:flex}.toki-sync-title-right{flex-shrink:0;align-items:center;gap:6px;display:flex}.toki-sec-banner{background:var(--toki-bg-sub);border:1px solid var(--toki-border);color:var(--toki-text-sub);border-radius:10px;margin-bottom:12px;padding:10px 12px;font-size:12px;line-height:1.5}.toki-sec-banner.active{background:var(--toki-amber-soft);color:var(--toki-amber);border-color:#d9770673;font-weight:600}.toki-sync-section{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:12px;margin-bottom:12px;padding:14px;transition:opacity .2s}.toki-sync-section-header{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;display:flex}.toki-sync-section-title{color:var(--toki-text);align-items:center;gap:6px;font-size:13.5px;font-weight:800;display:inline-flex}.toki-sync-section-sub{color:var(--toki-text-muted);font-size:11px;font-weight:600}.toki-sync-input{border:1px solid var(--toki-border-strong);background:var(--toki-bg-input);width:100%;height:38px;color:var(--toki-text);border-radius:8px;padding:0 12px;font-size:13px}.toki-sync-btn{cursor:pointer;background:var(--toki-bg);height:38px;color:var(--toki-text);border:1px solid var(--toki-border-strong);white-space:nowrap;border-radius:8px;gap:6px;padding:0 12px;font-size:12.5px;font-weight:700;transition:all .15s}.toki-sync-btn.primary{background:var(--toki-blue);color:#fff;border-color:var(--toki-blue)}.toki-sync-btn.success{background:var(--toki-green);color:#fff;border-color:var(--toki-green)}.toki-sync-btn.cancel{background:var(--toki-modal-cancel);color:var(--toki-text);border-color:var(--toki-border)}@media (hover:hover){.toki-sync-btn:hover:not(:disabled){filter:brightness(.96)}}.toki-sync-btn:disabled{opacity:.5;cursor:not-allowed}.status-toggle{background:var(--toki-bg-muted-btn);height:28px;color:var(--toki-text-sub);border:1px solid var(--toki-border-strong);cursor:pointer;white-space:nowrap;border-radius:999px;padding:0 11px;font-size:11.5px;font-weight:700}.status-toggle.on{background:var(--toki-green-soft);color:var(--toki-green);border-color:#10b98166}.toki-transfer-field{margin-bottom:8px}.toki-transfer-label-row{justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;display:flex}.toki-transfer-label{color:var(--toki-text);font-size:12px;font-weight:700}.toki-transfer-hint{color:var(--toki-text-sub);margin-top:6px;font-size:11.5px;line-height:1.45}.toki-transfer-textarea{border:1px solid var(--toki-border-strong);background:var(--toki-bg-input);width:100%;height:86px;color:var(--toki-text);resize:vertical;word-break:break-all;border-radius:8px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}.toki-transfer-textarea:focus{border-color:var(--toki-blue);outline:none}.toki-transfer-stats{color:var(--toki-green);background:var(--toki-green-soft);border:1px solid #10b9814d;border-radius:8px;margin-bottom:10px;padding:8px 10px;font-size:12px}.toki-transfer-btn-row{gap:8px;margin-top:6px;display:flex}.toki-transfer-btn-row .btn-merge{flex:1.4}.toki-transfer-btn-row .btn-sub{flex:.85}.toki-transfer-check{color:var(--toki-text-sub);cursor:pointer;-webkit-user-select:none;user-select:none;align-items:center;gap:7px;margin:4px 0 6px;font-size:12px;font-weight:600;display:inline-flex}.toki-mini-btn{border:1px solid var(--toki-border-strong);background:var(--toki-bg);height:28px;color:var(--toki-text-sub);cursor:pointer;border-radius:6px;gap:5px;padding:0 10px;font-size:11.5px;font-weight:700}@media (hover:hover){.toki-mini-btn:hover{border-color:var(--toki-blue);color:var(--toki-blue)}}.toki-export-controls,.toki-gist-controls{align-items:center;gap:8px;display:flex}.toki-export-select{flex:1;min-width:0;font-weight:600}.toki-export-btn-group,.toki-gist-action-group{flex-shrink:0;gap:6px;display:flex}.toki-gist-controls{margin-bottom:8px}.toki-gist-controls .toki-token-field{flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.toki-sync-footer{justify-content:space-between;align-items:center;gap:10px;padding-top:4px;display:flex}.toki-sync-footer .toki-close-btn{padding:0 22px}.toki-mobile button,.toki-mobile .toki-btn,.toki-mobile select{-webkit-tap-highlight-color:transparent;touch-action:manipulation}@media (hover:none){.toki-mobile .toki-btn:active,.toki-mobile .toki-ctrl-btn:active,.toki-mobile .toki-stat-chip:active,.toki-mobile .toki-util-btn:active{opacity:.85;transform:scale(.97)}}.toki-mobile .toki-top-bar{flex-direction:column;align-items:stretch;gap:8px;margin-bottom:10px}.toki-mobile .toki-category-tabs{width:100%;display:flex}.toki-mobile .toki-tab-btn{flex:1;gap:5px;height:42px;padding:0 6px;font-size:13.5px}.toki-mobile .toki-utility-group{grid-template-columns:1fr 1.15fr;gap:8px;width:100%;display:grid}.toki-mobile .toki-util-btn,.toki-mobile .toki-scan-split{width:100%;height:42px}.toki-mobile .toki-scan-btn{flex:1}.toki-mobile .toki-scan-force-btn{width:40px}.toki-mobile .toki-toolbar-card{border-radius:12px;gap:8px;margin-bottom:12px;padding:10px 12px}.toki-mobile .toki-search-wrap{border-radius:9px;width:100%;height:40px}.toki-mobile .toki-search-input{font-size:14px}.toki-mobile .toki-stat-chips{-webkit-overflow-scrolling:touch;scrollbar-width:none;flex-wrap:nowrap;margin:0 -4px;padding:0 4px 2px;overflow-x:auto}.toki-mobile .toki-stat-chips::-webkit-scrollbar{display:none}.toki-mobile .toki-stat-chip{flex-shrink:0;height:36px;padding:0 12px;font-size:12.5px}.toki-mobile .toki-mobile-controls-grid{flex-direction:column;gap:7px;width:100%;display:flex}.toki-mobile .toki-mobile-ctrl-row{align-items:center;gap:6px;width:100%;display:flex}.toki-mobile .toki-sort-native{border:1px solid var(--toki-border);background:var(--toki-bg-sub);min-width:0;height:38px;color:var(--toki-text);border-radius:8px;flex:1.25;padding:0 10px;font-size:12.5px;font-weight:700}.toki-mobile .toki-mobile-ctrl-row .toki-ctrl-btn{height:38px}.toki-mobile .toki-mobile-genre-btn{flex:1;justify-content:space-between;min-width:0}.toki-mobile .toki-mobile-pin-row{align-items:center;gap:6px;width:100%;display:flex}.toki-mobile .toki-mobile-pin-row .toki-ctrl-btn{flex:1;height:36px;padding:0 8px;font-size:12px}.toki-mobile .toki-card{border-radius:13px;gap:10px;padding:12px}.toki-mobile .toki-thumb{width:72px;height:96px}.toki-mobile .toki-title{font-size:15px}.toki-mobile .toki-card-del-btn{background:var(--toki-bg-sub);width:34px;height:34px}.toki-mobile .toki-actions{gap:8px}.toki-mobile .toki-actions .toki-btn{border-radius:10px;height:44px;font-size:13px}.toki-genre-sheet-backdrop{z-index:2147483644;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);background:#0f121a94;justify-content:center;align-items:flex-end;animation:.16s ease-out modalFadeIn;display:flex;position:fixed;inset:0}.toki-genre-sheet{background:var(--toki-modal-bg);width:100%;max-height:82vh;padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain;border-radius:20px 20px 0 0;flex-direction:column;gap:12px;animation:.22s cubic-bezier(.22,1,.36,1) forwards sheetSlideUp;display:flex}.toki-genre-sheet-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:2px 0;display:grid;overflow-y:auto}.toki-genre-sheet-grid .toki-genre-item{border-radius:9px;height:40px;font-size:13px}.toki-mobile .toki-sync-modal-bg{align-items:flex-end;padding:0}.toki-mobile .toki-sync-modal-box{width:100%;max-width:100%;max-height:90vh;padding:12px 16px calc(18px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain;border-bottom:none;border-radius:20px 20px 0 0;animation:.24s cubic-bezier(.22,1,.36,1) forwards sheetSlideUp}.toki-mobile .toki-sheet-handle{background:var(--toki-border-strong);border-radius:999px;flex-shrink:0;width:40px;height:4px;margin:0 auto 10px;display:block}.toki-mobile .toki-export-controls,.toki-mobile .toki-gist-controls{flex-direction:column;align-items:stretch}.toki-mobile .toki-sync-input{height:44px;font-size:13.5px}.toki-mobile .toki-export-btn-group{grid-template-columns:1.3fr 1fr;gap:8px;display:grid}.toki-mobile .toki-gist-action-group{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;display:grid}.toki-mobile .toki-sync-btn{height:44px;font-size:13px}.toki-mobile .toki-transfer-btn-row{grid-template-columns:1fr 1fr;gap:8px;display:grid}.toki-mobile .toki-transfer-btn-row .btn-merge{grid-column:1/-1;height:46px}.toki-mobile .toki-sync-footer{grid-template-columns:1.35fr 1fr;gap:8px;display:grid}.toki-mobile .toki-sync-footer .toki-ctrl-btn,.toki-mobile .toki-sync-footer .toki-close-btn{width:100%;height:44px}";
+	var marker_default = ":host,.toki-shadow-root,[data-theme=light]{--toki-bg:#fff;--toki-bg-sub:#f4f6f8;--toki-bg-elevated:#fff;--toki-bg-input:#fff;--toki-bg-muted-btn:#f1f3f6;--toki-bg-muted-btn-hover:#e5e9ef;--toki-border:#e5e7eb;--toki-border-strong:#d1d5db;--toki-border-dashed:#cbd5e1;--toki-text:#1f232b;--toki-text-sub:#4b5563;--toki-text-muted:#8b93a3;--toki-brand:#e63946;--toki-brand-hover:#d62839;--toki-brand-soft:#e6394614;--toki-brand-border:#e6394647;--toki-blue:#2563eb;--toki-blue-hover:#1d4ed8;--toki-blue-soft:#2563eb17;--toki-blue-border:#2563eb47;--toki-green:#10b981;--toki-green-hover:#059669;--toki-green-soft:#10b9811a;--toki-amber:#d97706;--toki-amber-soft:#d977061a;--toki-card-shadow:0 1px 2px #0f172a0a, 0 4px 12px #0f172a08;--toki-card-hover-shadow:0 8px 22px #0f172a14;--toki-up-card-bg:linear-gradient(90deg, #e639460e 0%, #fff 38%);--toki-up-card-border:#e6394657;--toki-clr-card-bg:#f8fafc;--toki-clr-card-border:#e2e8f0;--toki-done-bg:#eef2f6;--toki-done-text:#64748b;--toki-dropdown-bg:#fff;--toki-dropdown-shadow:0 12px 32px #0f172a24, 0 2px 6px #0f172a0f;--toki-modal-bg:#fff;--toki-modal-cancel:#eef2f6;--toki-missing-bg:#e639460f;--toki-missing-border:#e63946;--toki-select-chevron:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\");--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light}.toki-shadow-root[data-theme=dark],[data-theme=dark]{--toki-bg:#1b1e26;--toki-bg-sub:#14171f;--toki-bg-elevated:#232733;--toki-bg-input:#12151c;--toki-bg-muted-btn:#262b38;--toki-bg-muted-btn-hover:#303646;--toki-border:#2c3242;--toki-border-strong:#3b4256;--toki-border-dashed:#3b4256;--toki-text:#f1f5f9;--toki-text-sub:#94a3b8;--toki-text-muted:#64748b;--toki-brand:#ff5463;--toki-brand-hover:#ff3b4d;--toki-brand-soft:#ff546324;--toki-brand-border:#ff54635c;--toki-blue:#3b82f6;--toki-blue-hover:#60a5fa;--toki-blue-soft:#3b82f629;--toki-blue-border:#3b82f661;--toki-green:#10b981;--toki-green-hover:#34d399;--toki-green-soft:#10b98129;--toki-amber:#f59e0b;--toki-amber-soft:#f59e0b29;--toki-card-shadow:0 2px 8px #00000047;--toki-card-hover-shadow:0 10px 26px #0000006b;--toki-up-card-bg:linear-gradient(90deg, #ff54631f 0%, #1b1e26 45%);--toki-up-card-border:#ff54636b;--toki-clr-card-bg:#161922;--toki-clr-card-border:#252a37;--toki-done-bg:#252a37;--toki-done-text:#94a3b8;--toki-dropdown-bg:#212530;--toki-dropdown-shadow:0 16px 38px #0000008c;--toki-modal-bg:#1e222d;--toki-modal-cancel:#2a3040;--toki-missing-bg:#ff54631f;--toki-missing-border:#ff5463;--toki-select-chevron:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\");--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark}.toki-shadow-root,.toki-shadow-root *,.toki-shadow-root :before,.toki-shadow-root :after{box-sizing:border-box}.toki-shadow-root{color:var(--toki-text);letter-spacing:-.015em;-webkit-font-smoothing:antialiased;text-rendering:optimizelegibility;font-family:Pretendard Variable,Pretendard,-apple-system,BlinkMacSystemFont,Apple SD Gothic Neo,Noto Sans KR,Malgun Gothic,Segoe UI,sans-serif;line-height:1.4}.toki-shadow-root svg{flex-shrink:0;display:block}.toki-shadow-root button,.toki-shadow-root input,.toki-shadow-root select,.toki-shadow-root textarea{letter-spacing:inherit;margin:0;font-family:inherit}.toki-shadow-root button{appearance:none;vertical-align:middle;justify-content:center;align-items:center;line-height:1;display:inline-flex}@keyframes pulseUP{0%{box-shadow:0 0 #e6394673}70%{box-shadow:0 0 0 5px #e6394600}to{box-shadow:0 0 #e6394600}}@keyframes toastFadeIn{0%{opacity:0;transform:translateY(14px)scale(.97)}to{opacity:1;transform:translateY(0)scale(1)}}@keyframes modalFadeIn{0%{opacity:0}to{opacity:1}}@keyframes modalSlideIn{0%{opacity:0;transform:translateY(-12px)scale(.98)}to{opacity:1;transform:translateY(0)scale(1)}}@keyframes sheetSlideUp{0%{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}@keyframes alertPulse{0%,to{border-color:#e6394673}50%{border-color:#e63946}}@keyframes toki-spin{to{transform:rotate(360deg)}}.toki-dashboard-shell{width:100%;max-width:1240px;margin:0 auto}.toki-top-bar{justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;display:flex}.toki-category-tabs{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:12px;align-items:center;gap:4px;min-width:0;padding:4px;display:inline-flex}.toki-tab-btn{height:38px;color:var(--toki-text-sub);cursor:pointer;white-space:nowrap;background:0 0;border:1px solid #0000;border-radius:9px;gap:7px;padding:0 16px;font-size:14px;font-weight:700;transition:background-color .16s,color .16s,box-shadow .16s,border-color .16s}@media (hover:hover){.toki-tab-btn:hover:not(.active){color:var(--toki-text);background:#80808012}}.toki-tab-btn.active{background:var(--toki-bg-elevated);color:var(--toki-text);border-color:var(--toki-border);font-weight:800;box-shadow:0 2px 8px #0f172a12}.toki-tab-btn.active .toki-tab-icon{color:var(--toki-brand)}.tab-count{background:var(--toki-bg-muted-btn);height:19px;color:var(--toki-text-muted);border-radius:999px;justify-content:center;align-items:center;padding:0 6px;font-size:11px;font-weight:700;line-height:1;display:inline-flex}.toki-tab-btn.active .tab-count{background:var(--toki-blue-soft);color:var(--toki-blue)}.tab-badge.has-up{background:var(--toki-brand);color:#fff;border-radius:999px;justify-content:center;align-items:center;min-width:20px;height:19px;padding:0 6px;font-size:11px;font-weight:800;line-height:1;animation:2.2s infinite pulseUP;display:inline-flex}.toki-utility-group{flex-shrink:0;align-items:center;gap:8px;display:flex}.toki-util-btn{cursor:pointer;border:1px solid var(--toki-border);background:var(--toki-bg);height:38px;color:var(--toki-text);white-space:nowrap;border-radius:10px;gap:7px;padding:0 14px;font-size:13px;font-weight:700;transition:background-color .16s,border-color .16s,transform .12s;box-shadow:0 1px 2px #0f172a0a}@media (hover:hover){.toki-util-btn:hover{background:var(--toki-bg-sub);border-color:var(--toki-border-strong)}}.toki-util-btn.sec-mode{background:var(--toki-amber-soft);color:var(--toki-amber);border-color:#d9770673}.toki-status-dot{background:var(--toki-text-muted);border-radius:50%;flex-shrink:0;width:7px;height:7px}.toki-status-dot.online{background:var(--toki-green);box-shadow:0 0 0 3px var(--toki-green-soft)}.toki-status-dot.sec{background:var(--toki-amber)}.toki-scan-split{border-radius:10px;align-items:stretch;height:38px;display:inline-flex;position:relative;overflow:hidden;box-shadow:0 2px 8px #2563eb3d}.toki-scan-btn{background:var(--toki-blue);color:#fff;cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none;touch-action:manipulation;border:none;gap:7px;height:100%;padding:0 14px;font-size:13px;font-weight:700;transition:background-color .18s,transform .15s;position:relative}@media (hover:hover){.toki-scan-btn:hover:not(:disabled){background:var(--toki-blue-hover)}}.toki-scan-btn.pressing{background:#1e40af}.toki-scan-btn.done-updated{background:var(--toki-green)}.toki-scan-btn.scanning{cursor:default;background:#475569}.toki-scan-btn .scan-icon{justify-content:center;align-items:center;display:inline-flex}.toki-scan-btn.scanning .scan-icon svg{animation:.9s linear infinite toki-spin}.toki-scan-force-btn{background:var(--toki-blue);color:#ffffffeb;cursor:pointer;border:none;border-left:1px solid #ffffff38;width:34px;height:100%;padding:0;transition:background-color .18s}@media (hover:hover){.toki-scan-force-btn:hover:not(:disabled){color:#fff;background:#1e40af}}.toki-scan-force-btn:disabled{opacity:.65;cursor:default;background:#475569}.toki-scan-progress-track{pointer-events:none;background:#ffffff38;height:3px;position:absolute;bottom:0;left:0;right:0}.toki-scan-progress-fill{background:#38bdf8;height:100%;transition:width .2s}.toki-toolbar-card{background:var(--toki-bg);border:1px solid var(--toki-border);box-shadow:var(--toki-card-shadow);border-radius:14px;flex-direction:column;gap:10px;margin-bottom:16px;padding:12px 14px;display:flex}.toki-toolbar-tier{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;display:flex}.toki-toolbar-divider{background:var(--toki-border);opacity:.7;height:1px}.toki-stat-chips{flex-wrap:wrap;align-items:center;gap:6px;min-width:0;display:flex}.toki-stat-chip{border:1px solid var(--toki-border);background:var(--toki-bg-sub);height:34px;color:var(--toki-text-sub);cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none;border-radius:999px;gap:6px;padding:0 11px;font-size:12.5px;font-weight:700;transition:all .15s}@media (hover:hover){.toki-stat-chip:hover:not(.active){border-color:var(--toki-border-strong);background:var(--toki-bg-muted-btn);color:var(--toki-text)}}.toki-stat-chip .chip-num{font-variant-numeric:tabular-nums;color:var(--toki-text);font-weight:800}.toki-stat-chip.chip-up .chip-num{color:var(--toki-brand)}.toki-stat-chip.chip-reading .chip-num{color:var(--toki-green)}.toki-stat-chip.chip-ongoing .chip-num{color:var(--toki-blue)}.toki-stat-chip.chip-completed .chip-num{color:var(--toki-amber)}.toki-stat-chip.active{background:var(--toki-text);border-color:var(--toki-text);color:var(--toki-bg)}.toki-stat-chip.active .chip-num{color:var(--toki-bg);opacity:.9}.toki-stat-chip.chip-up.active{background:var(--toki-brand);border-color:var(--toki-brand);color:#fff}.toki-stat-chip.chip-up.active .chip-num{color:#fff}.toki-search-wrap{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:9px;align-items:center;gap:7px;width:240px;height:34px;padding:0 10px;transition:border-color .16s,box-shadow .16s,background-color .16s;display:flex;position:relative}.toki-search-wrap:focus-within{background:var(--toki-bg-input);border-color:var(--toki-blue);box-shadow:0 0 0 3px var(--toki-blue-soft)}.toki-search-icon{color:var(--toki-text-muted);align-items:center;display:inline-flex}.toki-search-input{color:var(--toki-text);background:0 0;border:none;outline:none;flex:1;min-width:0;height:100%;padding:0;font-size:13px;font-weight:600}.toki-search-input::placeholder{color:var(--toki-text-muted);font-weight:500}.toki-search-clear{background:var(--toki-bg-muted-btn);width:20px;height:20px;color:var(--toki-text-sub);cursor:pointer;border:none;border-radius:50%;flex-shrink:0;padding:0}@media (hover:hover){.toki-search-clear:hover{background:var(--toki-brand);color:#fff}}.toki-refine-left,.toki-refine-right{flex-wrap:wrap;align-items:center;gap:7px;display:flex}.toki-ctrl-btn{cursor:pointer;border:1px solid var(--toki-border);background:var(--toki-bg);height:34px;color:var(--toki-text-sub);white-space:nowrap;-webkit-user-select:none;user-select:none;border-radius:8px;gap:6px;padding:0 11px;font-size:12.5px;font-weight:700;transition:all .15s}@media (hover:hover){.toki-ctrl-btn:hover{background:var(--toki-bg-sub);color:var(--toki-text);border-color:var(--toki-border-strong)}}.toki-ctrl-btn.active{background:var(--toki-blue-soft);border-color:var(--toki-blue-border);color:var(--toki-blue)}.toki-ctrl-btn.pin-up.active{background:var(--toki-brand-soft);border-color:var(--toki-brand-border);color:var(--toki-brand)}.toki-ctrl-btn.pin-clr.active{background:var(--toki-green-soft);color:var(--toki-green);border-color:#10b98159}.toki-ctrl-btn.mode-toggle{background:var(--toki-bg-sub);color:var(--toki-text);font-weight:800}.toki-ctrl-btn.mode-toggle.or-mode{background:var(--toki-green-soft);color:var(--toki-green);border-color:#10b98159}.toki-ctrl-btn.reset-btn{color:var(--toki-brand);border-color:var(--toki-brand-border);background:var(--toki-brand-soft)}@media (hover:hover){.toki-ctrl-btn.reset-btn:hover{background:var(--toki-brand);color:#fff}}.toki-result-summary{color:var(--toki-text-muted);font-variant-numeric:tabular-nums;padding:0 4px;font-size:12px;font-weight:700}.toki-view-switch{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:8px;align-items:center;height:34px;padding:2px;display:inline-flex}.toki-view-btn{height:28px;color:var(--toki-text-muted);cursor:pointer;background:0 0;border:none;border-radius:6px;gap:5px;padding:0 9px;font-size:12px;font-weight:700;transition:all .14s}.toki-view-btn.active{background:var(--toki-bg-elevated);color:var(--toki-text);box-shadow:0 1px 3px #00000014}.toki-dropdown{display:inline-flex;position:relative}.toki-select-trigger{justify-content:space-between;min-width:136px}.toki-dropdown-menu{background:var(--toki-dropdown-bg);border:1px solid var(--toki-border);box-shadow:var(--toki-dropdown-shadow);z-index:120;border-radius:12px;padding:12px;display:none;position:absolute;top:calc(100% + 6px);left:0}.toki-dropdown-menu.show{display:grid}.toki-genre-popover{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px;width:540px;max-width:90vw;max-height:360px;overflow-y:auto}.toki-sort-popover{grid-template-columns:1fr;gap:2px;width:164px;padding:6px;left:auto;right:0}.toki-genre-item{cursor:pointer;background:var(--toki-bg-sub);border:1px solid var(--toki-border);height:32px;color:var(--toki-text-sub);white-space:nowrap;text-overflow:ellipsis;border-radius:7px;justify-content:center;align-items:center;gap:5px;padding:0 8px;font-size:12px;font-weight:700;transition:all .14s;display:inline-flex;overflow:hidden}@media (hover:hover){.toki-genre-item:hover:not(.active){background:var(--toki-bg-muted-btn);color:var(--toki-text)}}.toki-genre-item.active{background:var(--toki-blue);border-color:var(--toki-blue);color:#fff}.toki-sort-item{cursor:pointer;height:34px;color:var(--toki-text-sub);border-radius:7px;justify-content:space-between;align-items:center;padding:0 10px;font-size:12.5px;font-weight:700;transition:background-color .14s,color .14s;display:flex}@media (hover:hover){.toki-sort-item:hover:not(.active){background:var(--toki-bg-sub);color:var(--toki-text)}}.toki-sort-item.active{background:var(--toki-blue-soft);color:var(--toki-blue)}.toki-card-grid{grid-template-columns:1fr;gap:12px;display:grid}.toki-pc .toki-card-grid.mode-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media (width<=960px){.toki-pc .toki-card-grid.mode-grid{grid-template-columns:1fr}}.toki-card{background:var(--toki-bg);border:1px solid var(--toki-border);box-shadow:var(--toki-card-shadow);border-radius:14px;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;padding:14px;transition:border-color .18s,box-shadow .18s,transform .18s;display:flex;position:relative}@media (hover:hover){.toki-pc .toki-card:hover{border-color:var(--toki-border-strong);box-shadow:var(--toki-card-hover-shadow);transform:translateY(-1px)}}.toki-card.has-up{background:var(--toki-up-card-bg);border-color:var(--toki-up-card-border);border-left:3.5px solid var(--toki-brand)}.toki-card.is-clr{background:var(--toki-clr-card-bg);border-color:var(--toki-clr-card-border)}.toki-card.is-missing{background:var(--toki-missing-bg);border-color:var(--toki-missing-border);animation:2.5s infinite alertPulse}.toki-pc .toki-card-grid.mode-list .toki-card{flex-direction:row;align-items:center;gap:18px;padding:12px 16px}.toki-pc .toki-card-grid.mode-list .toki-card-head{flex:1;min-width:0;padding-right:0}.toki-pc .toki-card-grid.mode-list .toki-meta-box{flex-flow:wrap;gap:6px 16px}.toki-pc .toki-card-grid.mode-list .toki-actions{flex:none;align-items:center;width:auto}.toki-pc .toki-card-grid.mode-list .toki-actions .toki-btn{flex:none;min-width:146px;padding:0 16px}.toki-card-head{align-items:flex-start;gap:10px;min-width:0;display:flex;position:relative}.toki-card-top{min-width:0;color:inherit;flex:1;align-items:flex-start;gap:13px;text-decoration:none;display:flex}.toki-thumb{background:var(--toki-bg-muted-btn);border:1px solid var(--toki-border);width:74px;height:98px;color:var(--toki-text-muted);border-radius:8px;flex-shrink:0;justify-content:center;align-items:center;display:flex;overflow:hidden}.toki-thumb img{object-fit:cover;width:100%;height:100%;display:block}.toki-info{flex-direction:column;flex:1;gap:4px;min-width:0;display:flex}.toki-title-row{flex-wrap:wrap;align-items:center;gap:6px;min-width:0;display:flex}.toki-title{color:var(--toki-text);align-items:center;gap:6px;min-width:0;font-size:15.5px;font-weight:800;line-height:1.35;display:flex}.toki-title .title-text{word-break:keep-all;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-width:0;display:-webkit-box;overflow:hidden}@media (hover:hover){.toki-card-top:hover .title-text{color:var(--toki-brand)}}.toki-badge{white-space:nowrap;border-radius:5px;flex-shrink:0;justify-content:center;align-items:center;height:20px;padding:0 6px;font-size:11px;font-weight:800;line-height:1;display:inline-flex}.toki-badge.status-ongoing{background:var(--toki-blue-soft);color:var(--toki-blue)}.toki-badge.status-completed{background:var(--toki-amber-soft);color:var(--toki-amber)}.toki-up-badge{background:var(--toki-brand);color:#fff;white-space:nowrap;border-radius:5px;flex-shrink:0;justify-content:center;align-items:center;height:20px;padding:0 6px;font-size:10.5px;font-weight:900;line-height:1;display:inline-flex}.toki-clr-badge{background:var(--toki-done-bg);height:20px;color:var(--toki-done-text);white-space:nowrap;border-radius:5px;flex-shrink:0;justify-content:center;align-items:center;padding:0 6px;font-size:10.5px;font-weight:800;line-height:1;display:inline-flex}.toki-missing-badge{background:var(--toki-brand);color:#fff;white-space:nowrap;border-radius:5px;flex-shrink:0;justify-content:center;align-items:center;height:20px;padding:0 6px;font-size:10.5px;font-weight:800;line-height:1;display:inline-flex}.toki-submeta-row{color:var(--toki-text-sub);flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;line-height:1.3;display:flex}.toki-author{color:var(--toki-text-sub);font-weight:700}.toki-genre{color:var(--toki-text-muted);text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-size:11.5px;font-weight:500;overflow:hidden}.toki-paid-pill{background:var(--toki-brand-soft);height:19px;color:var(--toki-brand);border-radius:4px;align-items:center;gap:3px;padding:0 6px;font-size:11px;font-weight:700;line-height:1;display:inline-flex}.toki-meta-box{flex-direction:column;gap:3px;margin-top:2px;display:flex}.toki-meta-row{color:var(--toki-text-sub);white-space:nowrap;text-overflow:ellipsis;align-items:center;gap:5px;font-size:12.5px;line-height:1.3;display:flex;overflow:hidden}.toki-meta-label{color:var(--toki-text-muted);font-size:12px;font-weight:600}.toki-ep-latest{color:var(--toki-brand);font-weight:800}.toki-ep-read{color:var(--toki-green);font-weight:800}.toki-date-sub{color:var(--toki-text-muted);font-variant-numeric:tabular-nums;font-size:11px}.toki-card-del-btn{width:32px;height:32px;color:var(--toki-text-muted);cursor:pointer;background:0 0;border:1px solid #0000;border-radius:8px;flex-shrink:0;padding:0;transition:background-color .15s,color .15s,border-color .15s}@media (hover:hover){.toki-card-del-btn:hover{background:var(--toki-brand-soft);border-color:var(--toki-brand-border);color:var(--toki-brand)}}.toki-actions{align-items:center;gap:8px;width:100%;display:flex}.toki-btn{text-align:center;cursor:pointer;white-space:nowrap;border:1px solid #0000;border-radius:9px;justify-content:center;align-items:center;gap:6px;min-width:0;height:38px;padding:0 14px;font-size:13px;font-weight:700;line-height:1;text-decoration:none;transition:background-color .16s,border-color .16s,color .16s,filter .16s,transform .12s;display:inline-flex}.toki-btn .btn-label{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.toki-btn-secondary{background:var(--toki-bg-muted-btn);border-color:var(--toki-border);color:var(--toki-text);flex:1}@media (hover:hover){.toki-btn-secondary:hover{background:var(--toki-bg-muted-btn-hover);border-color:var(--toki-border-strong)}}.toki-btn-primary{background:var(--toki-brand);color:#fff;flex:1.25;box-shadow:0 2px 8px #e6394638}@media (hover:hover){.toki-btn-primary:hover{background:var(--toki-brand-hover);color:#fff}}.toki-btn-start{background:var(--toki-blue);color:#fff;flex:1;box-shadow:0 2px 8px #2563eb33}@media (hover:hover){.toki-btn-start:hover{background:var(--toki-blue-hover);color:#fff}}.toki-btn-done{background:var(--toki-done-bg);color:var(--toki-done-text);cursor:default;flex:1}.toki-empty-box{text-align:center;background:var(--toki-bg);border:1px dashed var(--toki-border-dashed);border-radius:14px;flex-direction:column;align-items:center;gap:10px;padding:68px 20px;display:flex}.toki-empty-icon{background:var(--toki-bg-sub);width:52px;height:52px;color:var(--toki-text-muted);border-radius:14px;justify-content:center;align-items:center;display:flex}.toki-empty-title{color:var(--toki-text);font-size:16px;font-weight:800}.toki-empty-sub{color:var(--toki-text-muted);font-size:13px}.toki-toast-container{bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:2147483646;pointer-events:none;flex-direction:column-reverse;align-items:center;gap:8px;max-width:92vw;display:flex;position:fixed;left:50%;transform:translate(-50%)}.toki-toast{color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);text-align:center;background:#181c24f0;border:1px solid #ffffff1a;border-radius:999px;max-width:90vw;padding:11px 20px;font-size:13.5px;font-weight:700;line-height:1.3;transition:opacity .2s,transform .2s;animation:.22s ease-out toastFadeIn;box-shadow:0 8px 24px #0000003d}.toki-toast.success{background:#10b981f2}.toki-toast.error{background:#e63946f2}.toki-toast.hiding{opacity:0;transform:translateY(10px)}.toki-modal-backdrop,.toki-sync-modal-bg{z-index:2147483645;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);background:#0f121a94;justify-content:center;align-items:center;padding:16px;animation:.18s ease-out modalFadeIn;display:flex;position:fixed;inset:0}.toki-sync-modal-bg{z-index:2147483644}.toki-modal{background:var(--toki-modal-bg);border:1px solid var(--toki-border);text-align:center;border-radius:16px;width:340px;max-width:100%;padding:22px;animation:.22s ease-out forwards modalSlideIn;box-shadow:0 20px 45px #00000047}.toki-modal-title{color:var(--toki-text);margin-bottom:8px;font-size:17px;font-weight:800}.toki-modal-desc{color:var(--toki-text-sub);white-space:pre-line;margin-bottom:18px;font-size:13.5px;line-height:1.55}.toki-modal-btns{justify-content:center;gap:8px;display:flex}.toki-modal-btns.is-column{flex-direction:column}.toki-modal-btn{cursor:pointer;border:none;border-radius:10px;flex:1;gap:6px;height:42px;min-height:42px;padding:0 14px;font-size:13.5px;font-weight:700}.toki-modal-btns.is-column .toki-modal-btn{flex:none;width:100%;height:44px;min-height:44px}.toki-modal-btn.cancel{background:var(--toki-modal-cancel);color:var(--toki-text)}.toki-modal-btn.confirm{background:var(--toki-brand);color:#fff}.toki-modal-btn.primary{background:var(--toki-blue);color:#fff}.toki-recovery-modal{background:var(--toki-modal-bg);border:1px solid var(--toki-border);text-align:left;border-radius:16px;width:440px;max-width:100%;max-height:min(85dvh,100% - 24px);padding:22px;animation:.22s ease-out forwards modalSlideIn;overflow-y:auto;box-shadow:0 20px 45px #00000047}.toki-modal-head-row{justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;display:flex}.toki-icon-close-btn{background:var(--toki-bg-sub);width:32px;height:32px;color:var(--toki-text-sub);cursor:pointer;border:1px solid #0000;border-radius:8px;flex-shrink:0;padding:0}@media (hover:hover){.toki-icon-close-btn:hover{background:var(--toki-bg-muted-btn-hover);color:var(--toki-text)}}.toki-recovery-modal .toki-spinner{border:3.5px solid var(--toki-border);border-top-color:var(--toki-brand);border-radius:50%;width:36px;height:36px;margin:22px auto;animation:.9s linear infinite toki-spin}.toki-recovery-item{border:1px solid var(--toki-border);cursor:pointer;background:var(--toki-bg-sub);border-radius:10px;align-items:center;gap:12px;margin-bottom:8px;padding:11px;transition:border-color .16s,background-color .16s,transform .16s;display:flex}@media (hover:hover){.toki-recovery-item:hover{border-color:var(--toki-brand);background:var(--toki-brand-soft);transform:translateY(-1px)}}.toki-sync-modal-box{background:var(--toki-modal-bg);border:1px solid var(--toki-border);text-align:left;border-radius:18px;flex-direction:column;width:510px;max-width:100%;max-height:min(88dvh,100% - 24px);padding:18px 22px;animation:.22s ease-out forwards modalSlideIn;display:flex;position:relative;overflow:hidden;box-shadow:0 20px 50px #00000052}.toki-sync-modal-head{border-bottom:1px solid var(--toki-border);flex-shrink:0;padding-bottom:10px}.toki-sync-modal-body{overscroll-behavior:contain;flex:auto;min-height:0;padding:12px 0 4px;overflow-y:auto}.toki-sheet-handle{display:none}.toki-sync-title{color:var(--toki-text);justify-content:space-between;align-items:center;gap:8px;margin-bottom:0;font-size:17.5px;font-weight:800;display:flex}.toki-sync-title-left{align-items:center;gap:8px;min-width:0;display:flex}.toki-sync-title-right{flex-shrink:0;align-items:center;gap:6px;display:flex}.toki-sec-banner{background:var(--toki-bg-sub);border:1px solid var(--toki-border);color:var(--toki-text-sub);border-radius:10px;margin-bottom:12px;padding:10px 12px;font-size:12px;line-height:1.5}.toki-sec-banner.active{background:var(--toki-amber-soft);color:var(--toki-amber);border-color:#d9770673;font-weight:600}.toki-sync-section{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:12px;margin-bottom:12px;padding:14px;transition:opacity .2s}.toki-sync-section-header{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;display:flex}.toki-sync-section-title{color:var(--toki-text);align-items:center;gap:6px;font-size:13.5px;font-weight:800;display:inline-flex}.toki-sync-section-sub{color:var(--toki-text-muted);font-size:11px;font-weight:600}.toki-sync-input{border:1px solid var(--toki-border-strong);background:var(--toki-bg-input);width:100%;height:38px;min-height:38px;color:var(--toki-text);border-radius:8px;flex-shrink:0;padding:0 12px;font-size:13px;line-height:normal}.toki-sync-btn{cursor:pointer;background:var(--toki-bg);height:38px;color:var(--toki-text);border:1px solid var(--toki-border-strong);white-space:nowrap;border-radius:8px;gap:6px;padding:0 12px;font-size:12.5px;font-weight:700;transition:all .15s}.toki-sync-btn.primary{background:var(--toki-blue);color:#fff;border-color:var(--toki-blue)}.toki-sync-btn.success{background:var(--toki-green);color:#fff;border-color:var(--toki-green)}.toki-sync-btn.cancel{background:var(--toki-modal-cancel);color:var(--toki-text);border-color:var(--toki-border)}@media (hover:hover){.toki-sync-btn:hover:not(:disabled){filter:brightness(.96)}}.toki-sync-btn:disabled{opacity:.5;cursor:not-allowed}.status-toggle{background:var(--toki-bg-muted-btn);height:28px;color:var(--toki-text-sub);border:1px solid var(--toki-border-strong);cursor:pointer;white-space:nowrap;border-radius:999px;padding:0 11px;font-size:11.5px;font-weight:700}.status-toggle.on{background:var(--toki-green-soft);color:var(--toki-green);border-color:#10b98166}.toki-transfer-field{margin-bottom:8px}.toki-transfer-label-row{justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;display:flex}.toki-transfer-label{color:var(--toki-text);font-size:12px;font-weight:700}.toki-transfer-hint{color:var(--toki-text-sub);margin-top:6px;font-size:11.5px;line-height:1.45}.toki-transfer-textarea{border:1px solid var(--toki-border-strong);background:var(--toki-bg-input);width:100%;height:86px;color:var(--toki-text);resize:vertical;word-break:break-all;border-radius:8px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}.toki-transfer-textarea:focus{border-color:var(--toki-blue);outline:none}.toki-transfer-stats{color:var(--toki-green);background:var(--toki-green-soft);border:1px solid #10b9814d;border-radius:8px;margin-bottom:10px;padding:8px 10px;font-size:12px}.toki-transfer-btn-row{gap:8px;margin-top:6px;display:flex}.toki-transfer-btn-row .btn-merge{flex:1.4}.toki-transfer-btn-row .btn-sub{flex:.85}.toki-transfer-check{color:var(--toki-text-sub);cursor:pointer;-webkit-user-select:none;user-select:none;align-items:center;gap:7px;margin:4px 0 6px;font-size:12px;font-weight:600;display:inline-flex}.toki-mini-btn{border:1px solid var(--toki-border-strong);background:var(--toki-bg);height:28px;color:var(--toki-text-sub);cursor:pointer;border-radius:6px;gap:5px;padding:0 10px;font-size:11.5px;font-weight:700}@media (hover:hover){.toki-mini-btn:hover{border-color:var(--toki-blue);color:var(--toki-blue)}}.toki-export-controls,.toki-gist-controls{align-items:center;gap:8px;display:flex}.toki-export-select{appearance:none;background-image:var(--toki-select-chevron);background-position:right 11px center;background-repeat:no-repeat;flex:1;min-width:0;padding-right:32px;font-weight:600}.toki-export-btn-group,.toki-gist-action-group{flex-shrink:0;gap:6px;display:flex}.toki-gist-controls{margin-bottom:8px}.toki-gist-controls .toki-token-field{flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.toki-gist-controls .toki-token-field:placeholder-shown{font-family:inherit}.toki-sync-footer{border-top:1px solid var(--toki-border);flex-shrink:0;justify-content:space-between;align-items:center;gap:10px;padding-top:10px;display:flex}.toki-sync-footer .toki-close-btn{padding:0 22px}.toki-mobile button,.toki-mobile .toki-btn,.toki-mobile select{-webkit-tap-highlight-color:transparent;touch-action:manipulation}@media (hover:none){.toki-mobile .toki-btn:active,.toki-mobile .toki-ctrl-btn:active,.toki-mobile .toki-stat-chip:active,.toki-mobile .toki-util-btn:active{opacity:.85;transform:scale(.97)}}.toki-mobile .toki-top-bar{flex-direction:column;align-items:stretch;gap:8px;margin-bottom:10px}.toki-mobile .toki-category-tabs{width:100%;display:flex}.toki-mobile .toki-tab-btn{flex:1;gap:4px;height:42px;padding:0 6px;font-size:13.5px}.toki-mobile .toki-tab-icon{display:none}.toki-mobile .toki-utility-group{grid-template-columns:1fr 1.15fr;gap:8px;width:100%;display:grid}.toki-mobile .toki-util-btn,.toki-mobile .toki-scan-split{width:100%;height:42px}.toki-mobile .toki-scan-btn{flex:1}.toki-mobile .toki-scan-force-btn{width:40px}.toki-mobile .toki-toolbar-card{border-radius:12px;gap:8px;margin-bottom:12px;padding:10px 12px}.toki-mobile .toki-search-wrap{border-radius:9px;width:100%;height:40px}.toki-mobile .toki-search-input{font-size:14px}.toki-mobile .toki-stat-chips{-webkit-overflow-scrolling:touch;scrollbar-width:none;flex-wrap:nowrap;margin:0 -4px;padding:0 4px 2px;overflow-x:auto}.toki-mobile .toki-stat-chips::-webkit-scrollbar{display:none}.toki-mobile .toki-stat-chip{flex-shrink:0;height:36px;padding:0 12px;font-size:12.5px}.toki-mobile .toki-mobile-controls-grid{flex-direction:column;gap:7px;width:100%;display:flex}.toki-mobile .toki-mobile-ctrl-row{align-items:center;gap:6px;width:100%;display:flex}.toki-mobile .toki-sort-native{border:1px solid var(--toki-border);background-color:var(--toki-bg-sub);background-image:var(--toki-select-chevron);appearance:none;min-width:0;height:38px;min-height:38px;color:var(--toki-text);background-position:right 10px center;background-repeat:no-repeat;border-radius:8px;flex:1.25;padding:0 30px 0 10px;font-size:12.5px;font-weight:700}.toki-mobile .toki-mobile-ctrl-row .toki-ctrl-btn{height:38px}.toki-mobile .toki-mobile-genre-btn{flex:1;justify-content:space-between;min-width:0}.toki-mobile .toki-mobile-pin-row{flex-wrap:wrap;align-items:center;gap:6px;width:100%;display:flex}.toki-mobile .toki-mobile-pin-row .toki-ctrl-btn{flex:1;height:36px;padding:0 8px;font-size:12px}.toki-mobile .toki-card{border-radius:13px;gap:10px;padding:12px}.toki-mobile .toki-thumb{width:72px;height:96px}.toki-mobile .toki-title{font-size:15px}.toki-mobile .toki-card-del-btn{background:var(--toki-bg-sub);width:34px;height:34px}.toki-mobile .toki-actions{gap:8px}.toki-mobile .toki-actions .toki-btn{border-radius:10px;height:44px;font-size:13px}.toki-genre-sheet-backdrop{z-index:2147483644;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);background:#0f121a94;justify-content:center;align-items:flex-end;animation:.16s ease-out modalFadeIn;display:flex;position:fixed;inset:0}.toki-genre-sheet{background:var(--toki-modal-bg);width:100%;max-height:min(84dvh,100% - 16px);padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain;border-radius:20px 20px 0 0;flex-direction:column;gap:12px;animation:.22s cubic-bezier(.22,1,.36,1) forwards sheetSlideUp;display:flex}.toki-genre-sheet-grid{flex:auto;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-height:0;padding:2px 0;display:grid;overflow-y:auto}.toki-genre-sheet-grid .toki-genre-item{border-radius:9px;height:40px;font-size:13px}.toki-mobile .toki-modal{width:340px;max-width:100%;padding:22px 18px}.toki-mobile .toki-modal-btn{height:46px;min-height:46px;font-size:14px}.toki-mobile .toki-modal-btns.is-column .toki-modal-btn{flex:none;width:100%;height:48px;min-height:48px}.toki-mobile .toki-sync-modal-bg{align-items:flex-end;padding:0}.toki-mobile .toki-sync-modal-box{width:100%;max-width:100%;max-height:min(86dvh,100% - 16px);padding:10px 16px calc(16px + env(safe-area-inset-bottom,0px));border-bottom:none;border-radius:20px 20px 0 0;animation:.24s cubic-bezier(.22,1,.36,1) forwards sheetSlideUp}.toki-mobile .toki-sync-title{font-size:16.5px}.toki-mobile .toki-sheet-handle{background:var(--toki-border-strong);border-radius:999px;flex-shrink:0;width:40px;height:4px;margin:0 auto 10px;display:block}.toki-mobile .toki-export-controls,.toki-mobile .toki-gist-controls{flex-direction:column;align-items:stretch}.toki-mobile .toki-sync-input,.toki-mobile .toki-export-select,.toki-mobile .toki-gist-controls .toki-token-field{border-radius:10px;flex:none;width:100%;height:44px;min-height:44px;font-size:13.5px}.toki-mobile .toki-export-btn-group{grid-template-columns:1.3fr 1fr;gap:8px;display:grid}.toki-mobile .toki-gist-action-group{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;display:grid}.toki-mobile .toki-sync-btn{height:44px;font-size:13px}.toki-mobile .toki-transfer-btn-row{grid-template-columns:1fr 1fr;gap:8px;display:grid}.toki-mobile .toki-transfer-btn-row .btn-merge{grid-column:1/-1;height:46px}.toki-mobile .toki-sync-footer{grid-template-columns:1.35fr 1fr;gap:8px;display:grid}.toki-mobile .toki-sync-footer .toki-ctrl-btn,.toki-mobile .toki-sync-footer .toki-close-btn{width:100%;height:44px}";
 	var f = Symbol.for("pv");
 	var o = 0;
 	Array.isArray;
@@ -4844,7 +4844,7 @@
 		const rate = TokiGist.getRateLimit();
 		const showRateBox = isSync && TokiGist.hasToken() && rate.remaining !== -1;
 		const isRateLimited = TokiGist.isRateLimited();
-		const tokenPlaceholder = TokiGist.hasToken() ? `저장된 토큰 (${TokiGist.getMaskedToken()}) — 변경 시 새 토큰 입력` : "GitHub Access Token (ghp_...)";
+		const tokenPlaceholder = TokiGist.hasToken() ? isCompact ? `저장됨 (${TokiGist.getMaskedToken()}) · 변경 시 입력` : `저장된 토큰 (${TokiGist.getMaskedToken()}) — 변경 시 새 토큰 입력` : "GitHub Access Token (ghp_...)";
 		const connectBtnLabel = isConnecting ? "연결 확인 중..." : isCompact ? "토큰 검증 및 Gist 동기화 연결" : "토큰 연결";
 		const handleGenerateCode = async () => {
 			try {
@@ -5018,373 +5018,380 @@
 				onKeyDown: stopHostKeys,
 				onKeyUp: stopHostKeys,
 				children: [
-					a("div", { className: "toki-sheet-handle" }),
 					a("div", {
-						className: "toki-sync-title",
-						children: [a("div", {
-							className: "toki-sync-title-left",
-							children: [a(IconCloud, { size: 19 }), a("span", { children: "동기화 및 백업 센터" })]
-						}), a("div", {
-							className: "toki-sync-title-right",
-							children: [a("button", {
-								type: "button",
-								className: `toki-ctrl-btn ${isSecMode ? "active" : ""}`,
-								style: {
-									height: "32px",
-									padding: "0 10px",
-									borderRadius: "999px",
-									fontSize: "12px",
-									borderColor: isSecMode ? "rgba(217, 119, 6, 0.5)" : void 0,
-									background: isSecMode ? "var(--toki-amber-soft)" : void 0,
-									color: isSecMode ? "var(--toki-amber)" : void 0
-								},
-								"aria-pressed": isSecMode,
-								onClick: handleSecurityToggle,
-								children: [a(IconShield, { size: 13 }), a("span", { children: "보안 모드" })]
-							}), a("button", {
-								type: "button",
-								className: "toki-icon-close-btn",
-								"aria-label": "닫기",
-								onClick: props.onClose,
-								children: a(IconX, { size: 15 })
+						className: "toki-sync-modal-head",
+						children: [a("div", { className: "toki-sheet-handle" }), a("div", {
+							className: "toki-sync-title",
+							children: [a("div", {
+								className: "toki-sync-title-left",
+								children: [a(IconCloud, { size: 19 }), a("span", { children: "동기화 및 백업 센터" })]
+							}), a("div", {
+								className: "toki-sync-title-right",
+								children: [a("button", {
+									type: "button",
+									className: `toki-ctrl-btn ${isSecMode ? "active" : ""}`,
+									style: {
+										height: "32px",
+										padding: "0 10px",
+										borderRadius: "999px",
+										fontSize: "12px",
+										borderColor: isSecMode ? "rgba(217, 119, 6, 0.5)" : void 0,
+										background: isSecMode ? "var(--toki-amber-soft)" : void 0,
+										color: isSecMode ? "var(--toki-amber)" : void 0
+									},
+									"aria-pressed": isSecMode,
+									onClick: handleSecurityToggle,
+									children: [a(IconShield, { size: 13 }), a("span", { children: "보안 모드" })]
+								}), a("button", {
+									type: "button",
+									className: "toki-icon-close-btn",
+									"aria-label": "닫기",
+									onClick: props.onClose,
+									children: a(IconX, { size: 15 })
+								})]
 							})]
 						})]
 					}),
 					a("div", {
-						className: `toki-sec-banner ${isSecMode ? "active" : ""}`,
-						children: isSecMode ? a($, { children: [a("b", { children: "보안 시설 모드 작동 중" }), " — DLP 감시 환경을 위해 외부 Gist API 통신을 0패킷으로 차단합니다. 아래 압축 텍스트 브릿지를 사용하세요."] }) : a($, { children: [
-							"파일 업로드가 제한된 환경에서는 우측 상단 ",
-							a("b", { children: "보안 모드" }),
-							"를 켜고 아래 압축 텍스트 코드로 안전하게 기기 간 동기화하세요."
-						] })
-					}),
-					a("div", {
-						className: "toki-sync-section",
+						className: "toki-sync-modal-body",
 						children: [
 							a("div", {
-								className: "toki-sync-section-header",
-								children: [a("span", {
-									className: "toki-sync-section-title",
-									children: [a(IconCopy, { size: 14 }), a("span", { children: "압축 텍스트 브릿지 & 파일 백업" })]
-								}), a("span", {
-									className: "toki-sync-section-sub",
-									children: ["기준: ", anchorText]
-								})]
+								className: `toki-sec-banner ${isSecMode ? "active" : ""}`,
+								children: isSecMode ? a($, { children: [a("b", { children: "보안 시설 모드 작동 중" }), " — DLP 감시 환경을 위해 외부 Gist API 통신을 0패킷으로 차단합니다. 아래 압축 텍스트 브릿지를 사용하세요."] }) : a($, { children: [
+									"파일 업로드가 제한된 환경에서는 우측 상단 ",
+									a("b", { children: "보안 모드" }),
+									"를 켜고 아래 압축 텍스트 코드로 안전하게 기기 간 동기화하세요."
+								] })
 							}),
 							a("div", {
-								className: "toki-transfer-field",
-								children: [a("div", {
-									className: "toki-export-controls",
-									children: [a("select", {
-										className: "toki-sync-input toki-export-select",
-										value: scope,
-										onChange: (e) => setScope(e.currentTarget.value),
+								className: "toki-sync-section",
+								children: [
+									a("div", {
+										className: "toki-sync-section-header",
+										children: [a("span", {
+											className: "toki-sync-section-title",
+											children: [a(IconCopy, { size: 14 }), a("span", { children: "압축 텍스트 브릿지 & 파일 백업" })]
+										}), a("span", {
+											className: "toki-sync-section-sub",
+											children: ["기준: ", anchorText]
+										})]
+									}),
+									a("div", {
+										className: "toki-transfer-field",
+										children: [a("div", {
+											className: "toki-export-controls",
+											children: [a("select", {
+												className: "toki-sync-input toki-export-select",
+												value: scope,
+												onChange: (e) => setScope(e.currentTarget.value),
+												children: [
+													a("option", {
+														value: "delta_auto",
+														children: "변경분만 (마지막 동기화 이후 · 권장)"
+													}),
+													a("option", {
+														value: "delta_12h",
+														children: "최근 12시간 이내 변경분"
+													}),
+													a("option", {
+														value: "delta_24h",
+														children: "최근 24시간 이내 변경분"
+													}),
+													a("option", {
+														value: "delta_7d",
+														children: "최근 7일 이내 변경분"
+													}),
+													a("option", {
+														value: "full",
+														children: "전체 북마크 데이터 (Full)"
+													})
+												]
+											}), a("div", {
+												className: "toki-export-btn-group",
+												children: [a("button", {
+													type: "button",
+													className: "toki-sync-btn primary",
+													onClick: () => void handleGenerateCode(),
+													children: [a(IconCopy, { size: 13 }), a("span", { children: "코드 생성·복사" })]
+												}), a("button", {
+													type: "button",
+													className: "toki-sync-btn",
+													title: "JSON 파일로 기기에 저장",
+													onClick: () => downloadBackupFile(),
+													children: [a(IconDownload, { size: 13 }), a("span", { children: "파일 저장" })]
+												})]
+											})]
+										}), a("div", {
+											className: "toki-transfer-hint",
+											children: isDelta && sinceTimestamp > 0 ? a($, { children: [
+												"선택 범위 대상: 작품 ",
+												a("b", { children: [workCount, "개"] }),
+												" / 삭제 기록 ",
+												a("b", { children: [deletedCount, "개"] }),
+												" ",
+												a("span", {
+													style: { opacity: .8 },
+													children: [
+														"(",
+														formatDateTime(sinceTimestamp),
+														" 이후 변경분)"
+													]
+												})
+											] }) : a($, { children: [
+												"선택 범위 대상: 전체 작품 ",
+												a("b", { children: [workCount, "개"] }),
+												" / 삭제 기록 ",
+												a("b", { children: [deletedCount, "개"] })
+											] })
+										})]
+									}),
+									exportStats && a("div", {
+										className: "toki-transfer-stats",
 										children: [
-											a("option", {
-												value: "delta_auto",
-												children: "변경분만 (마지막 동기화 이후 · 권장)"
+											a("b", { children: "압축 완료:" }),
+											" 작품 ",
+											a("b", { children: [exportStats.workCount, "개"] }),
+											exportStats.deletedCount > 0 ? a($, { children: [", 삭제 ", a("b", { children: [exportStats.deletedCount, "개"] })] }) : null,
+											" ",
+											"| 원본 ",
+											exportStats.rawLength.toLocaleString(),
+											"자 →",
+											" ",
+											a("b", { children: [exportStats.compressedLength.toLocaleString(), "자"] }),
+											" (",
+											exportStats.compressionRatio,
+											"% 절감)"
+										]
+									}),
+									a("div", {
+										className: "toki-transfer-field",
+										children: [a("div", {
+											className: "toki-transfer-label-row",
+											children: [a("label", {
+												className: "toki-transfer-label",
+												children: [
+													"압축 코드 (",
+													a("code", { children: "TM1:..." }),
+													") 또는 JSON 입출력창"
+												]
+											}), a("button", {
+												type: "button",
+												className: "toki-mini-btn",
+												onClick: () => void handlePasteClipboard(),
+												children: [a(IconCopy, { size: 12 }), a("span", { children: "붙여넣기" })]
+											})]
+										}), a("textarea", {
+											ref: textareaRef,
+											className: "toki-transfer-textarea",
+											value: syncText,
+											onInput: (e) => setSyncText(e.currentTarget.value),
+											placeholder: "위 [코드 생성·복사]를 누르면 압축 코드가 생성됩니다.\n다른 기기에서 가져올 때는 여기에 TM1:... 코드나 JSON을 붙여넣고 아래 복원 버튼을 누르세요."
+										})]
+									}),
+									isSync && !isSecMode && a("label", {
+										className: "toki-transfer-check",
+										children: [a("input", {
+											type: "checkbox",
+											checked: autoPushAfterImport,
+											onChange: (e) => setAutoPushAfterImport(e.currentTarget.checked)
+										}), a("span", { children: "코드 복원 후 연결된 GitHub Gist에도 즉시 푸시" })]
+									}),
+									a("div", {
+										className: "toki-transfer-btn-row",
+										children: [
+											a("button", {
+												type: "button",
+												className: "toki-sync-btn success btn-merge",
+												onClick: () => void handleImportCode("smart_merge"),
+												children: [a(IconCheck, { size: 14 }), a("span", { children: "스마트 병합 복원 (권장)" })]
 											}),
-											a("option", {
-												value: "delta_12h",
-												children: "최근 12시간 이내 변경분"
+											a("button", {
+												type: "button",
+												className: "toki-sync-btn btn-sub",
+												onClick: () => void handleImportCode("overwrite"),
+												children: a("span", { children: "덮어쓰기" })
 											}),
-											a("option", {
-												value: "delta_24h",
-												children: "최근 24시간 이내 변경분"
-											}),
-											a("option", {
-												value: "delta_7d",
-												children: "최근 7일 이내 변경분"
-											}),
-											a("option", {
-												value: "full",
-												children: "전체 북마크 데이터 (Full)"
+											a("button", {
+												type: "button",
+												className: "toki-sync-btn btn-sub",
+												title: "백업 파일(.json/.txt)에서 불러오기",
+												onClick: () => openBackupFileImport(),
+												children: [a(IconFolder, { size: 13 }), a("span", { children: "파일 열기" })]
 											})
 										]
-									}), a("div", {
-										className: "toki-export-btn-group",
-										children: [a("button", {
-											type: "button",
-											className: "toki-sync-btn primary",
-											onClick: () => void handleGenerateCode(),
-											children: [a(IconCopy, { size: 13 }), a("span", { children: "코드 생성·복사" })]
+									})
+								]
+							}),
+							a("div", {
+								className: "toki-sync-section",
+								style: {
+									marginBottom: "14px",
+									opacity: isSecMode ? .45 : 1,
+									pointerEvents: isSecMode ? "none" : "auto"
+								},
+								children: [
+									a("div", {
+										className: "toki-sync-section-header",
+										style: { marginBottom: "8px" },
+										children: [a("span", {
+											className: "toki-sync-section-title",
+											children: [a(IconCloud, { size: 14 }), a("span", { children: "GitHub Gist 자동 웹 동기화" })]
 										}), a("button", {
 											type: "button",
-											className: "toki-sync-btn",
-											title: "JSON 파일로 기기에 저장",
-											onClick: () => downloadBackupFile(),
-											children: [a(IconDownload, { size: 13 }), a("span", { children: "파일 저장" })]
+											className: `status-toggle ${isSync ? "on" : ""}`,
+											title: "클릭하여 연결 상태 전환",
+											onClick: () => void handleToggleOrConnect(),
+											children: isSecMode ? "보안 차단됨" : isConnecting ? "연결 확인 중..." : isSync ? "연결됨 (해제)" : "미연결 (연결)"
 										})]
-									})]
-								}), a("div", {
-									className: "toki-transfer-hint",
-									children: isDelta && sinceTimestamp > 0 ? a($, { children: [
-										"선택 범위 대상: 작품 ",
-										a("b", { children: [workCount, "개"] }),
-										" / 삭제 기록 ",
-										a("b", { children: [deletedCount, "개"] }),
-										" ",
-										a("span", {
-											style: { opacity: .8 },
-											children: [
-												"(",
-												formatDateTime(sinceTimestamp),
-												" 이후 변경분)"
-											]
-										})
-									] }) : a($, { children: [
-										"선택 범위 대상: 전체 작품 ",
-										a("b", { children: [workCount, "개"] }),
-										" / 삭제 기록 ",
-										a("b", { children: [deletedCount, "개"] })
-									] })
-								})]
-							}),
-							exportStats && a("div", {
-								className: "toki-transfer-stats",
-								children: [
-									a("b", { children: "압축 완료:" }),
-									" 작품 ",
-									a("b", { children: [exportStats.workCount, "개"] }),
-									exportStats.deletedCount > 0 ? a($, { children: [", 삭제 ", a("b", { children: [exportStats.deletedCount, "개"] })] }) : null,
-									" ",
-									"| 원본 ",
-									exportStats.rawLength.toLocaleString(),
-									"자 →",
-									" ",
-									a("b", { children: [exportStats.compressedLength.toLocaleString(), "자"] }),
-									" (",
-									exportStats.compressionRatio,
-									"% 절감)"
-								]
-							}),
-							a("div", {
-								className: "toki-transfer-field",
-								children: [a("div", {
-									className: "toki-transfer-label-row",
-									children: [a("label", {
-										className: "toki-transfer-label",
-										children: [
-											"압축 코드 (",
-											a("code", { children: "TM1:..." }),
-											") 또는 JSON 입출력창"
-										]
-									}), a("button", {
-										type: "button",
-										className: "toki-mini-btn",
-										onClick: () => void handlePasteClipboard(),
-										children: [a(IconCopy, { size: 12 }), a("span", { children: "붙여넣기" })]
-									})]
-								}), a("textarea", {
-									ref: textareaRef,
-									className: "toki-transfer-textarea",
-									value: syncText,
-									onInput: (e) => setSyncText(e.currentTarget.value),
-									placeholder: "위 [코드 생성·복사]를 누르면 압축 코드가 생성됩니다.\n다른 기기에서 가져올 때는 여기에 TM1:... 코드나 JSON을 붙여넣고 아래 복원 버튼을 누르세요."
-								})]
-							}),
-							isSync && !isSecMode && a("label", {
-								className: "toki-transfer-check",
-								children: [a("input", {
-									type: "checkbox",
-									checked: autoPushAfterImport,
-									onChange: (e) => setAutoPushAfterImport(e.currentTarget.checked)
-								}), a("span", { children: "코드 복원 후 연결된 GitHub Gist에도 즉시 푸시" })]
-							}),
-							a("div", {
-								className: "toki-transfer-btn-row",
-								children: [
-									a("button", {
-										type: "button",
-										className: "toki-sync-btn success btn-merge",
-										onClick: () => void handleImportCode("smart_merge"),
-										children: [a(IconCheck, { size: 14 }), a("span", { children: "스마트 병합 복원 (권장)" })]
 									}),
-									a("button", {
-										type: "button",
-										className: "toki-sync-btn btn-sub",
-										onClick: () => void handleImportCode("overwrite"),
-										children: a("span", { children: "덮어쓰기" })
-									}),
-									a("button", {
-										type: "button",
-										className: "toki-sync-btn btn-sub",
-										title: "백업 파일(.json/.txt)에서 불러오기",
-										onClick: () => openBackupFileImport(),
-										children: [a(IconFolder, { size: 13 }), a("span", { children: "파일 열기" })]
-									})
-								]
-							})
-						]
-					}),
-					a("div", {
-						className: "toki-sync-section",
-						style: {
-							marginBottom: "14px",
-							opacity: isSecMode ? .45 : 1,
-							pointerEvents: isSecMode ? "none" : "auto"
-						},
-						children: [
-							a("div", {
-								className: "toki-sync-section-header",
-								style: { marginBottom: "8px" },
-								children: [a("span", {
-									className: "toki-sync-section-title",
-									children: [a(IconCloud, { size: 14 }), a("span", { children: "GitHub Gist 자동 웹 동기화" })]
-								}), a("button", {
-									type: "button",
-									className: `status-toggle ${isSync ? "on" : ""}`,
-									title: "클릭하여 연결 상태 전환",
-									onClick: () => void handleToggleOrConnect(),
-									children: isSecMode ? "보안 차단됨" : isConnecting ? "연결 확인 중..." : isSync ? "연결됨 (해제)" : "미연결 (연결)"
-								})]
-							}),
-							a("details", {
-								style: {
-									marginBottom: "8px",
-									fontSize: "11.5px",
-									lineHeight: 1.5,
-									cursor: "pointer"
-								},
-								children: [a("summary", {
-									style: {
-										fontWeight: 700,
-										color: "var(--toki-text-sub)"
-									},
-									children: "GitHub Personal Access Token (classic) 발급 방법"
-								}), a("ol", {
-									style: {
-										paddingLeft: "18px",
-										margin: "6px 0",
-										color: "var(--toki-text-sub)",
-										fontSize: "11px"
-									},
-									children: [a("li", { children: "GitHub Settings → Developer settings → Personal access tokens → Tokens (classic)" }), a("li", { children: [
-										"Generate new token → ",
-										a("b", { children: "gist" }),
-										" 권한 체크 후 발급된 토큰 입력"
-									] })]
-								})]
-							}),
-							a("div", {
-								className: "toki-gist-controls",
-								children: [a("input", {
-									ref: tokenInputRef,
-									type: "password",
-									className: "toki-sync-input toki-token-field",
-									placeholder: tokenPlaceholder,
-									value: tokenInput,
-									disabled: isSecMode,
-									autocomplete: "off",
-									spellcheck: false,
-									onInput: (e) => setTokenInput(e.currentTarget.value),
-									onKeyDown: (e) => {
-										if (e.key === "Enter") {
-											e.preventDefault();
-											if (!isSync) handleToggleOrConnect();
-											else handleManualPull();
-										}
-									}
-								}), a("div", {
-									className: "toki-gist-action-group",
-									children: isSync ? a($, { children: [a("button", {
-										type: "button",
-										className: "toki-sync-btn primary",
-										disabled: isSecMode || isRateLimited || isConnecting,
-										onClick: () => void handleManualPull(),
-										children: [a(IconDownload, { size: 13 }), a("span", { children: "지금 풀" })]
-									}), a("button", {
-										type: "button",
-										className: "toki-sync-btn success",
-										disabled: isSecMode || isRateLimited || isConnecting,
-										onClick: handleManualPush,
-										children: [a(IconUpload, { size: 13 }), a("span", { children: "지금 푸시" })]
-									})] }) : a("button", {
-										type: "button",
-										className: "toki-sync-btn primary",
-										disabled: isSecMode || isConnecting,
-										onClick: () => void handleToggleOrConnect(),
-										children: [a(IconLink, { size: 13 }), a("span", { children: connectBtnLabel })]
-									})
-								})]
-							}),
-							showRateBox && a("div", {
-								style: {
-									padding: "9px 12px",
-									background: "var(--toki-bg)",
-									border: "1px solid var(--toki-border)",
-									borderLeft: isRateLimited ? "3.5px solid var(--toki-brand)" : "3.5px solid var(--toki-blue)",
-									borderRadius: "8px",
-									fontSize: "11.5px"
-								},
-								children: a("div", {
-									style: {
-										display: "flex",
-										justifyContent: "space-between",
-										alignItems: "center",
-										gap: "12px",
-										flexWrap: "wrap"
-									},
-									children: [a("div", {
+									a("details", {
 										style: {
-											fontWeight: 700,
-											color: "var(--toki-text-sub)"
+											marginBottom: "8px",
+											fontSize: "11.5px",
+											lineHeight: 1.5,
+											cursor: "pointer"
 										},
-										children: [
-											"API 잔여 한도:",
-											" ",
-											a("span", {
+										children: [a("summary", {
+											style: {
+												fontWeight: 700,
+												color: "var(--toki-text-sub)"
+											},
+											children: "GitHub Personal Access Token (classic) 발급 방법"
+										}), a("ol", {
+											style: {
+												paddingLeft: "18px",
+												margin: "6px 0",
+												color: "var(--toki-text-sub)",
+												fontSize: "11px"
+											},
+											children: [a("li", { children: "GitHub Settings → Developer settings → Personal access tokens → Tokens (classic)" }), a("li", { children: [
+												"Generate new token → ",
+												a("b", { children: "gist" }),
+												" 권한 체크 후 발급된 토큰 입력"
+											] })]
+										})]
+									}),
+									a("div", {
+										className: "toki-gist-controls",
+										children: [a("input", {
+											ref: tokenInputRef,
+											type: "password",
+											className: "toki-sync-input toki-token-field",
+											placeholder: tokenPlaceholder,
+											value: tokenInput,
+											disabled: isSecMode,
+											autocomplete: "off",
+											spellcheck: false,
+											onInput: (e) => setTokenInput(e.currentTarget.value),
+											onKeyDown: (e) => {
+												if (e.key === "Enter") {
+													e.preventDefault();
+													if (!isSync) handleToggleOrConnect();
+													else handleManualPull();
+												}
+											}
+										}), a("div", {
+											className: "toki-gist-action-group",
+											children: isSync ? a($, { children: [a("button", {
+												type: "button",
+												className: "toki-sync-btn primary",
+												disabled: isSecMode || isRateLimited || isConnecting,
+												onClick: () => void handleManualPull(),
+												children: [a(IconDownload, { size: 13 }), a("span", { children: "지금 풀" })]
+											}), a("button", {
+												type: "button",
+												className: "toki-sync-btn success",
+												disabled: isSecMode || isRateLimited || isConnecting,
+												onClick: handleManualPush,
+												children: [a(IconUpload, { size: 13 }), a("span", { children: "지금 푸시" })]
+											})] }) : a("button", {
+												type: "button",
+												className: "toki-sync-btn primary",
+												disabled: isSecMode || isConnecting,
+												onClick: () => void handleToggleOrConnect(),
+												children: [a(IconLink, { size: 13 }), a("span", { children: connectBtnLabel })]
+											})
+										})]
+									}),
+									showRateBox && a("div", {
+										style: {
+											padding: "9px 12px",
+											background: "var(--toki-bg)",
+											border: "1px solid var(--toki-border)",
+											borderLeft: isRateLimited ? "3.5px solid var(--toki-brand)" : "3.5px solid var(--toki-blue)",
+											borderRadius: "8px",
+											fontSize: "11.5px"
+										},
+										children: a("div", {
+											style: {
+												display: "flex",
+												justifyContent: "space-between",
+												alignItems: "center",
+												gap: "12px",
+												flexWrap: "wrap"
+											},
+											children: [a("div", {
 												style: {
-													color: "var(--toki-text)",
-													fontWeight: 800
+													fontWeight: 700,
+													color: "var(--toki-text-sub)"
 												},
 												children: [
-													rate.remaining.toLocaleString(),
-													" / ",
-													rate.limit.toLocaleString()
+													"API 잔여 한도:",
+													" ",
+													a("span", {
+														style: {
+															color: "var(--toki-text)",
+															fontWeight: 800
+														},
+														children: [
+															rate.remaining.toLocaleString(),
+															" / ",
+															rate.limit.toLocaleString()
+														]
+													})
 												]
-											})
-										]
-									}), a("div", {
-										style: {
-											fontWeight: 700,
-											color: "var(--toki-text-sub)"
-										},
-										children: [
-											"상태:",
-											" ",
-											isRateLimited ? a($, { children: [
-												a("span", {
-													style: {
-														color: "var(--toki-brand)",
-														fontWeight: 800
-													},
-													children: ["~ ", formatCountdown(rate.reset - nowTick)]
-												}),
-												" ",
-												"(한도 초과 대기)"
-											] }) : rate.reset > nowTick ? a($, { children: [
-												a("span", {
-													style: {
-														color: "var(--toki-green)",
-														fontWeight: 800
-													},
-													children: "정상"
-												}),
-												" (리셋 ~",
-												" ",
-												formatCountdown(rate.reset - nowTick),
-												")"
-											] }) : a("span", {
+											}), a("div", {
 												style: {
-													color: "var(--toki-green)",
-													fontWeight: 800
+													fontWeight: 700,
+													color: "var(--toki-text-sub)"
 												},
-												children: "충전 완료"
-											})
-										]
-									})]
-								})
+												children: [
+													"상태:",
+													" ",
+													isRateLimited ? a($, { children: [
+														a("span", {
+															style: {
+																color: "var(--toki-brand)",
+																fontWeight: 800
+															},
+															children: ["~ ", formatCountdown(rate.reset - nowTick)]
+														}),
+														" ",
+														"(한도 초과 대기)"
+													] }) : rate.reset > nowTick ? a($, { children: [
+														a("span", {
+															style: {
+																color: "var(--toki-green)",
+																fontWeight: 800
+															},
+															children: "정상"
+														}),
+														" (리셋 ~",
+														" ",
+														formatCountdown(rate.reset - nowTick),
+														")"
+													] }) : a("span", {
+														style: {
+															color: "var(--toki-green)",
+															fontWeight: 800
+														},
+														children: "충전 완료"
+													})
+												]
+											})]
+										})
+									})
+								]
 							})
 						]
 					}),
@@ -5740,8 +5747,7 @@
 						]
 					}),
 					a("div", {
-						className: "toki-modal-btns",
-						style: { flexDirection: "column" },
+						className: "toki-modal-btns is-column",
 						children: [
 							a("button", {
 								type: "button",

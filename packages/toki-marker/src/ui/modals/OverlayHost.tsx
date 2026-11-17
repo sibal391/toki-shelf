@@ -78,7 +78,7 @@ function DialogModal() {
           <br />
           <b>덮어쓰기</b>: 기존 북마크를 모두 삭제함
         </div>
-        <div className="toki-modal-btns" style={{ flexDirection: 'column' }}>
+        <div className="toki-modal-btns is-column">
           <button
             type="button"
             className="toki-modal-btn primary"
