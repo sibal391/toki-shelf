@@ -9,12 +9,22 @@
   "scripts": {
     "build:marker": "npm run build --workspace=@tamper-viewer/toki-marker",
     "dev:marker": "npm run dev --workspace=@tamper-viewer/toki-marker",
-    "build": "npm run build --workspaces --if-present"
+    "test:marker": "npm run test --workspace=@tamper-viewer/toki-marker",
+    "typecheck:marker": "npm run typecheck --workspace=@tamper-viewer/toki-marker",
+    "build:viewer": "npm run build --workspace=@tamper-viewer/toki-viewer",
+    "dev:viewer": "npm run dev --workspace=@tamper-viewer/toki-viewer",
+    "test:viewer": "npm run test --workspace=@tamper-viewer/toki-viewer",
+    "typecheck:viewer": "npm run typecheck --workspace=@tamper-viewer/toki-viewer",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
+    "happy-dom": "^21.0.4",
     "typescript": "^5.8.2",
     "vite": "^8.3.4",
-    "vite-plugin-monkey": "^8.1.1"
+    "vite-plugin-monkey": "^8.1.1",
+    "vitest": "^5.1.0"
   }
 }
