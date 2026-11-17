@@ -72,7 +72,9 @@ export function initScanSubscriber(): void {
       }
       scanUiSignal.value = {
         phase: 'scanning',
-        label: `스캔 중... (${msg.current}/${msg.total})`
+        label: `스캔 중 (${msg.current}/${msg.total})`,
+        current: msg.current,
+        total: msg.total
       };
     } else if (msg.type === 'DONE') {
       TokiStore.state.isScanning = false;

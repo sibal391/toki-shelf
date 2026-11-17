@@ -1,8 +1,8 @@
 import { signal } from '@preact/signals';
-import type { Category } from '../../domain/constants';
+import { checkIsMobile, type Category } from '../../domain/constants';
 import type { BookmarkCollection } from '../../domain/bookmark';
 import { TokiStore } from '../../services/store';
-import { TokiPreferences } from '../../services/preferences';
+import { TokiPreferences, type DashboardViewMode } from '../../services/preferences';
 import { TokiGist } from '../../services/gist-sync';
 
 export type ThemeMode = 'light' | 'dark';
@@ -29,13 +29,27 @@ export type DialogRequest =
 export interface ScanButtonUiState {
   phase: 'idle' | 'scanning' | 'done-updated' | 'done-clean';
   label: string;
+  current?: number;
+  total?: number;
+}
+
+export function detectCompactViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (typeof window.matchMedia === 'function') {
+    const narrow = window.matchMedia('(max-width: 768px)').matches;
+    if (narrow) return true;
+    if (window.innerWidth > 768) return false;
+  }
+  return checkIsMobile();
 }
 
 export const themeSignal = signal<ThemeMode>('light');
+export const compactViewportSignal = signal<boolean>(detectCompactViewport());
 export const bookmarksSignal = signal<BookmarkCollection>(TokiStore.getBookmarks());
 export const storeRevisionSignal = signal<number>(0);
 
 export const activeTabSignal = signal<Category>(TokiPreferences.getLastTab());
+export const viewModeSignal = signal<DashboardViewMode>(TokiPreferences.getViewMode());
 export const searchQuerySignal = signal<string>('');
 export const filterModeSignal = signal<'AND' | 'OR'>('AND');
 export const selectedStatesSignal = signal<string[]>([]);
@@ -60,6 +74,7 @@ let storeSubscribed = false;
 export function syncSignalsFromStorage(): void {
   bookmarksSignal.value = TokiStore.getBookmarks();
   activeTabSignal.value = TokiPreferences.getLastTab();
+  viewModeSignal.value = TokiPreferences.getViewMode();
   sortPrefSignal.value = TokiPreferences.getSortPref();
   sortAscSignal.value = TokiPreferences.getSortAsc();
   pinUpSignal.value = TokiPreferences.getPinUp();

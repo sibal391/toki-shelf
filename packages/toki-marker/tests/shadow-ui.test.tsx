@@ -1,18 +1,30 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TokiStore } from '../src/services/store';
+import { TokiPreferences } from '../src/services/preferences';
 import { renderFavoritesList } from '../src/ui/favorites/dashboard';
-import { syncSignalsFromStorage } from '../src/ui/state/ui-signals';
+import { ensureOverlayHostMounted } from '../src/ui/modals/OverlayHost';
+import {
+  compactViewportSignal,
+  selectedGenresSignal,
+  selectedStatesSignal,
+  syncModalOpenSignal,
+  syncSignalsFromStorage
+} from '../src/ui/state/ui-signals';
 import { TOKI_VIEWER_NAVIGATE_EVENT, setupPageObserver } from '../src/core/page-observer';
 import { ID_BOOKMARKS_WRAPPER } from '../src/domain/constants';
 
-describe('Shadow DOM + Preact Dashboard Rendering & XSS Isolation', () => {
+describe('Shadow DOM + Preact Dashboard Rendering, Responsive Layout & XSS Isolation', () => {
   beforeEach(() => {
     localStorage.clear();
     TokiStore.invalidateCache();
+    selectedStatesSignal.value = [];
+    selectedGenresSignal.value = [];
+    compactViewportSignal.value = false;
+    syncModalOpenSignal.value = false;
     document.body.innerHTML = '<main class="container"></main>';
   });
 
-  it('renders bookmarks inside isolated Shadow Root and neutralizes raw HTML in titles/queries', () => {
+  it('renders bookmarks inside isolated Shadow Root, neutralizes XSS, and has zero phantom alignment spacers', () => {
     const xssTitle = '"><img src=x onerror="window.__xss=1">';
     TokiStore.saveBookmarks({
       manhwa: {
@@ -58,12 +70,118 @@ describe('Shadow DOM + Preact Dashboard Rendering & XSS Isolation', () => {
     const shadow = host!.shadowRoot!;
     const titleSpan = shadow.querySelector('.title-text');
     expect(titleSpan?.textContent).toBe(xssTitle);
-    // Ensure no injected <img onerror=...> element was created from the title
     expect(shadow.querySelectorAll('img[onerror]').length).toBe(0);
+
+    // Ensure phantom empty .chk spacers that caused +6px horizontal text offset are completely gone
+    expect(shadow.querySelectorAll('.state-toggle .chk').length).toBe(0);
 
     // Malicious javascript: URL must be sanitized to '#'
     const cardTopLink = shadow.querySelector('.toki-card-top') as HTMLAnchorElement | null;
     expect(cardTopLink?.getAttribute('href')).toBe('#');
+
+    // Delete button is a sibling of <a.toki-card-top>, never nested inside <a>
+    const delBtn = shadow.querySelector('.toki-card-del-btn');
+    expect(delBtn).not.toBeNull();
+    expect(cardTopLink?.contains(delBtn!)).toBe(false);
+  });
+
+  it('supports interactive UP/state stat chips, PC grid/list toggle, reactive mobile switch, and Escape modal close', async () => {
+    const now = Date.now();
+    TokiStore.saveBookmarks({
+      manhwa: {
+        upWork: {
+          id: 'upWork',
+          title: '업데이트된 작품',
+          author: '작가A',
+          genres: '판타지',
+          url: '/manhwa/upWork',
+          thumb: '',
+          status: 'ongoing',
+          firstEpLink: '/manhwa/upWork/1',
+          latestEp: '10화',
+          lastReadEp: '9화',
+          lastReadEpLink: '/manhwa/upWork/9',
+          lastReadAt: now - 10_000,
+          nextEp: '10화',
+          nextEpLink: '/manhwa/upWork/10',
+          addedAt: now - 50_000,
+          latestUpdatedAt: now,
+          exactUpdatedAt: now,
+          parsedUpdatedAt: now,
+          lastScannedAt: now,
+          paidEps: [],
+          paidToFreeTransitionAt: 0,
+          isMissing: false
+        },
+        clrWork: {
+          id: 'clrWork',
+          title: '정주행 완료 작품',
+          author: '작가B',
+          genres: '일상',
+          url: '/manhwa/clrWork',
+          thumb: '',
+          status: 'completed',
+          firstEpLink: '/manhwa/clrWork/1',
+          latestEp: '20화',
+          lastReadEp: '20화',
+          lastReadEpLink: '/manhwa/clrWork/20',
+          lastReadAt: now,
+          nextEp: null,
+          nextEpLink: null,
+          addedAt: now - 60_000,
+          latestUpdatedAt: now - 20_000,
+          exactUpdatedAt: now - 20_000,
+          parsedUpdatedAt: now - 20_000,
+          lastScannedAt: now,
+          paidEps: [],
+          paidToFreeTransitionAt: 0,
+          isMissing: false
+        }
+      },
+      webtoon: {},
+      novel: {}
+    });
+
+    syncSignalsFromStorage();
+    ensureOverlayHostMounted();
+    renderFavoritesList();
+
+    const shadow = document.getElementById(ID_BOOKMARKS_WRAPPER)!.shadowRoot!;
+    expect(shadow.querySelector('.toki-shadow-root')?.classList.contains('toki-pc')).toBe(true);
+    expect(shadow.querySelector('.toki-card-grid')?.classList.contains('mode-grid')).toBe(true);
+    expect(shadow.querySelectorAll('.toki-card').length).toBe(2);
+
+    // Filter by UP chip -> only upWork remains
+    const upChip = shadow.querySelector('.toki-stat-chip.chip-up') as HTMLButtonElement;
+    expect(upChip.textContent).toContain('1');
+    upChip.click();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(shadow.querySelectorAll('.toki-card').length).toBe(1);
+    expect(shadow.querySelector('.title-text')?.textContent).toBe('업데이트된 작품');
+
+    // Switch PC view mode from 2-column grid to 1-column compact list
+    const viewBtns = shadow.querySelectorAll('.toki-view-btn');
+    (viewBtns[1] as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(TokiPreferences.getViewMode()).toBe('list');
+    expect(shadow.querySelector('.toki-card-grid')?.classList.contains('mode-list')).toBe(true);
+
+    // Switch reactively to compact smartphone viewport
+    compactViewportSignal.value = true;
+    await new Promise((r) => setTimeout(r, 10));
+    expect(shadow.querySelector('.toki-shadow-root')?.classList.contains('toki-mobile')).toBe(true);
+    expect(shadow.querySelector('select.toki-sort-native')).not.toBeNull();
+
+    // Open Sync modal and close via Escape key
+    syncModalOpenSignal.value = true;
+    await new Promise((r) => setTimeout(r, 10));
+    const overlayShadow = document.getElementById('toki-overlay-host')!.shadowRoot!;
+    expect(overlayShadow.querySelector('.toki-sync-modal-box')).not.toBeNull();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(syncModalOpenSignal.value).toBe(false);
+    expect(overlayShadow.querySelector('.toki-sync-modal-box')).toBeNull();
   });
 
   it('synchronizes lastReadEp and nextEpLink on toki:viewer-navigate bridge event with zero network fetch', async () => {

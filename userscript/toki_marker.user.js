@@ -38,7 +38,7 @@
 			else (document.head || document.documentElement).appendChild(document.createElement("style")).append(c);
 		})(t);
 	};
-	_css(".my-local-fav-heart{z-index:10!important;background:#00000073!important;border-radius:50%!important;justify-content:center!important;align-items:center!important;width:38px!important;height:38px!important;padding:0!important;transition:background-color .2s,transform .2s!important;display:flex!important}@media (hover:hover){.my-local-fav-heart:hover{background:#000000a6!important;transform:scale(1.1)!important}}.my-local-fav-heart svg{transition:transform .2s,fill .2s,stroke .2s!important}.my-local-fav-heart:active svg{transform:scale(.8)!important}");
+	_css(".my-local-fav-heart{-webkit-backdrop-filter:blur(8px)!important;z-index:10!important;background:#0f1218b8!important;border:1px solid #ffffff59!important;border-radius:50%!important;justify-content:center!important;align-items:center!important;width:42px!important;height:42px!important;padding:0!important;line-height:1!important;transition:background-color .18s,transform .18s,border-color .18s,box-shadow .18s!important;display:flex!important;box-shadow:0 4px 12px #00000059!important}.my-local-fav-heart.is-marked{background:#e63946eb!important;border-color:#ffffff80!important;box-shadow:0 6px 18px #e6394673!important}@media (hover:hover){.my-local-fav-heart:hover{transform:scale(1.08)!important}}.my-local-fav-heart svg{flex-shrink:0!important;transition:transform .18s!important;display:block!important}.my-local-fav-heart:active svg{transform:scale(.84)!important}#toki-continue-cta,#my-local-btn{box-sizing:border-box!important;vertical-align:middle!important;justify-content:center!important;align-items:center!important;gap:8px!important;line-height:1!important;text-decoration:none!important;display:inline-flex!important}#toki-continue-cta .ic,#my-local-btn .ic{justify-content:center!important;align-items:center!important;line-height:1!important;display:inline-flex!important}#toki-continue-cta svg,#my-local-btn svg,#toki-go-bookmark svg,#toki-novel-bookmark-btn svg{flex-shrink:0!important;display:block!important}#toki-continue-cta .t,#my-local-btn .t{line-height:1!important}#toki-continue-cta .s{justify-content:center!important;align-items:center!important;height:22px!important;padding:0 8px!important;line-height:1!important;display:inline-flex!important}.nd-actions #my-local-btn{border:1.5px solid var(--line,#e5e7eb)!important;background:var(--panel,#fff)!important;color:var(--ink-2,#4a5160)!important}.nd-actions #my-local-btn.is-on{color:#e63946!important;background:#e6394614!important;border-color:#e639468c!important}html[data-theme=dark] .nd-actions #my-local-btn.is-on{color:#ff6b78!important;background:#ff546324!important;border-color:#ff546399!important}#toki-go-bookmark{text-decoration:none!important}#toki-go-bookmark.is-bookmarked svg{color:#fbbf24!important}#toki-novel-bookmark-btn{box-sizing:border-box!important;border-radius:8px!important;justify-content:center!important;align-items:center!important;gap:6px!important;height:36px!important;padding:0 14px!important;font-weight:700!important;line-height:1!important;display:inline-flex!important}");
 	var TAB_INSTANCE_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 	var TokiStorage = {
 		tabId: TAB_INSTANCE_ID,
@@ -174,7 +174,7 @@
 		const agent = ua ?? (typeof navigator !== "undefined" ? navigator.userAgent : "");
 		return /Android|iPhone|iPad/i.test(agent);
 	}
-	var isMobile = checkIsMobile();
+	checkIsMobile();
 	var TokiDBMapper = {
 		serialize: (data) => {
 			const serialized = {
@@ -1060,6 +1060,7 @@
 	var GIST_RATE_LIMIT_KEY = "toki_rate_limit_limit";
 	var FAV_LAST_TAB_KEY = "toki_fav_last_tab";
 	var FAV_LAST_VIEWED_KEY = "toki_fav_last_viewed";
+	var FAV_VIEW_MODE_KEY = "toki_fav_view_mode";
 	var CLOCK_OFFSET_KEY = "toki_clock_offset";
 	var AUTO_SCAN_NOTICE_KEY = "toki_auto_scan_notice";
 	var SECURITY_MODE_KEY = "toki_security_mode";
@@ -1080,6 +1081,10 @@
 			return isValidCategory(saved) ? saved : "manhwa";
 		},
 		setLastTab: (tab) => TokiStorage.setItem(FAV_LAST_TAB_KEY, tab),
+		getViewMode: () => {
+			return TokiStorage.getItem("toki_fav_view_mode") === "list" ? "list" : "grid";
+		},
+		setViewMode: (mode) => TokiStorage.setItem(FAV_VIEW_MODE_KEY, mode),
 		getAutoScanNotice: () => TokiStorage.getItem(AUTO_SCAN_NOTICE_KEY) !== "false",
 		setAutoScanNotice: (enabled) => TokiStorage.setItem(AUTO_SCAN_NOTICE_KEY, enabled ? "true" : "false")
 	};
@@ -3701,10 +3706,20 @@
 	function M() {
 		if (1 === g.push(this)) (n$1.requestAnimationFrame || A)(F);
 	}
+	function detectCompactViewport() {
+		if (typeof window === "undefined") return false;
+		if (typeof window.matchMedia === "function") {
+			if (window.matchMedia("(max-width: 768px)").matches) return true;
+			if (window.innerWidth > 768) return false;
+		}
+		return checkIsMobile();
+	}
 	var themeSignal = y$1("light");
+	var compactViewportSignal = y$1(detectCompactViewport());
 	var bookmarksSignal = y$1(TokiStore.getBookmarks());
 	var storeRevisionSignal = y$1(0);
 	var activeTabSignal = y$1(TokiPreferences.getLastTab());
+	var viewModeSignal = y$1(TokiPreferences.getViewMode());
 	var searchQuerySignal = y$1("");
 	var filterModeSignal = y$1("AND");
 	var selectedStatesSignal = y$1([]);
@@ -3727,6 +3742,7 @@
 	function syncSignalsFromStorage() {
 		bookmarksSignal.value = TokiStore.getBookmarks();
 		activeTabSignal.value = TokiPreferences.getLastTab();
+		viewModeSignal.value = TokiPreferences.getViewMode();
 		sortPrefSignal.value = TokiPreferences.getSortPref();
 		sortAscSignal.value = TokiPreferences.getSortAsc();
 		pinUpSignal.value = TokiPreferences.getPinUp();
@@ -3922,12 +3938,12 @@
 			});
 			if (siteBookmarkBtn && siteBookmarkBtn.style.display !== "none") siteBookmarkBtn.style.display = "none";
 			let favLink = botActions.querySelector(`#${ID_VIEWER_UI}`);
+			const isBookmarked = Boolean(TokiStore.getBookmarks()[category]?.[workId]);
 			if (!favLink) {
 				favLink = document.createElement("a");
 				favLink.className = "vw-act";
 				favLink.id = ID_VIEWER_UI;
 				favLink.href = "/favorites";
-				favLink.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>북마크</span>`;
 				if (siteBookmarkBtn && siteBookmarkBtn.parentNode === botActions) botActions.insertBefore(favLink, siteBookmarkBtn.nextSibling);
 				else {
 					const listBtn = Array.from(botActions.children).find((el) => {
@@ -3940,6 +3956,8 @@
 					else botActions.appendChild(favLink);
 				}
 			}
+			favLink.classList.toggle("is-bookmarked", isBookmarked);
+			favLink.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="${isBookmarked ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>북마크</span>`;
 			return;
 		}
 		const legacyNavs = document.querySelectorAll(".theme-viewer-nav");
@@ -4079,6 +4097,10 @@
 		input.click();
 	}
 	var ID_CONTINUE_CTA = "toki-continue-cta";
+	var SVG_PLAY = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>`;
+	function renderStarSvg(filled, size = 18, strokeColor = "currentColor") {
+		return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${filled ? "currentColor" : "none"}" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+	}
 	function injectManhwaButton() {
 		const route = parseDetailRoute(location.pathname);
 		if (!route) return;
@@ -4097,13 +4119,8 @@
 				localBtn = document.createElement("button");
 				localBtn.id = ID_MANHWA_BTN;
 				localBtn.type = "button";
-				if (isLegacyTheme) {
-					localBtn.className = "btn btn-white btn-sm";
-					localBtn.style.marginRight = "4px";
-				} else {
-					localBtn.className = "cta cta-fav";
-					localBtn.style.border = isNovel ? "1px solid var(--toki-border)" : "none";
-				}
+				localBtn.className = isLegacyTheme ? "btn btn-white btn-sm" : "cta cta-fav";
+				if (isLegacyTheme) localBtn.style.marginRight = "4px";
 				localBtn.style.cursor = "pointer";
 				if (isLegacyTheme && hostMainCta) actionBox.insertBefore(localBtn, hostMainCta);
 				else actionBox.appendChild(localBtn);
@@ -4124,10 +4141,10 @@
 					continueCta.href = targetLink;
 					if (isLegacyTheme) {
 						continueCta.className = "btn btn-blue btn-sm";
-						continueCta.innerHTML = `<i class="fa fa-play"></i> 이어보기 (${escapeHtml(epText)})`;
+						continueCta.innerHTML = `<span class="ic">${SVG_PLAY}</span><span class="t">이어보기 (${escapeHtml(epText)})</span>`;
 					} else {
-						continueCta.className = isNovel ? "cta nd-primary" : "cta cta-primary";
-						continueCta.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${escapeHtml(epText)}</span>`;
+						continueCta.className = isNovel ? "cta cta-primary nd-primary" : "cta cta-primary";
+						continueCta.innerHTML = `<span class="ic">${SVG_PLAY}</span><span class="t">이어보기</span><span class="s">${escapeHtml(epText)}</span>`;
 					}
 				} else {
 					if (continueCta) continueCta.remove();
@@ -4145,8 +4162,8 @@
 			thumbBtn.id = ID_THUMB_BTN;
 			thumbBtn.type = "button";
 			thumbBtn.className = "fav-heart my-local-fav-heart";
-			thumbBtn.style.border = "none";
 			thumbBtn.style.cursor = "pointer";
+			thumbBtn.setAttribute("aria-label", "로컬 북마크 토글");
 			if (isNovel || isLegacyTheme) {
 				thumbBtn.style.position = "absolute";
 				thumbBtn.style.bottom = "10px";
@@ -4161,37 +4178,16 @@
 			if (localBtn) {
 				if (isLegacyTheme) {
 					localBtn.className = isMarked ? "btn btn-danger btn-sm" : "btn btn-white btn-sm";
-					localBtn.innerHTML = `<i class="fa fa-bookmark"></i> <span>${isMarked ? "북마크 취소" : "북마크 추가"}</span>`;
-				} else if (isNovel) {
-					localBtn.className = "cta cta-fav";
-					localBtn.innerHTML = `
-          <span class="ic">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="${isMarked ? "#ff4757" : "none"}" stroke="${isMarked ? "#ff4757" : "currentColor"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-            </svg>
-          </span>
-          <span class="t">${isMarked ? "북마크 완료" : "북마크"}</span>
-        `;
-					localBtn.style.color = isMarked ? "#ff4757" : "inherit";
-					localBtn.style.backgroundColor = isMarked ? "rgba(255, 71, 87, 0.05)" : "transparent";
-					localBtn.style.border = isMarked ? "1px solid #ff4757" : "1px solid var(--toki-border)";
+					localBtn.innerHTML = `<span class="ic">${renderStarSvg(isMarked, 15)}</span><span class="t">${isMarked ? "북마크됨" : "북마크 추가"}</span>`;
 				} else {
-					localBtn.className = isMarked ? "cta cta-primary" : "cta cta-ghost";
-					localBtn.innerHTML = `<span class="ic">${isMarked ? "⭐" : "☆"}</span><span class="t">${isMarked ? "북마크 취소" : "북마크 추가"}</span>`;
-					localBtn.style.backgroundColor = isMarked ? "#ff4757" : "";
-					localBtn.style.color = isMarked ? "#ffffff" : "";
-					localBtn.style.border = isMarked ? "none" : "";
+					localBtn.className = isMarked ? "cta cta-fav is-on" : "cta cta-fav";
+					localBtn.innerHTML = `<span class="ic">${renderStarSvg(isMarked, 18)}</span><span class="t">${isMarked ? "북마크됨" : "북마크 추가"}</span>`;
 				}
 			}
-			if (thumbBtn) thumbBtn.innerHTML = isMarked ? `
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffd700" stroke="#ffd700" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-          </svg>
-        ` : `
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-          </svg>
-        `;
+			if (thumbBtn) {
+				thumbBtn.classList.toggle("is-marked", isMarked);
+				thumbBtn.innerHTML = isMarked ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="#ffffff" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>` : `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+			}
 		};
 		updateAllButtonsUI();
 		const toggleBookmark = async () => {
@@ -4245,7 +4241,7 @@
 		if (localBtn) localBtn.onclick = () => void toggleBookmark();
 		if (thumbBtn) thumbBtn.onclick = () => void toggleBookmark();
 	}
-	var marker_default = ":host,.toki-shadow-root,[data-theme=light]{--toki-bg:#fff;--toki-bg-sub:#f8f9fa;--toki-bg-input:#fff;--toki-border:#e9ecef;--toki-border-light:#eee;--toki-border-dashed:#dcdde1;--toki-text:#2d3436;--toki-text-sub:#636e72;--toki-text-muted:#a4b0be;--toki-text-label:#b2bec3;--toki-card-shadow:0 1px 3px #0000000a;--toki-highlight-bg:#ffebeb;--toki-highlight-border:#fcc;--toki-empty-bg:#f8f9fa;--toki-delete-bg:#f1f2f6;--toki-clr-pin-bg:#f1f2f6;--toki-clr-pin-border:#dfe6e9;--toki-clr-pin-hover:#e2e6e9;--toki-clr-card-bg:#f1f5f9;--toki-clr-card-border:#cbd5e1;--toki-pin-bg:#ffebeb;--toki-pin-hover:#ffe3e3;--toki-genre-bg:#f8f9fa;--toki-genre-border:#e9ecef;--toki-genre-hover:#e2e6e9;--toki-filter-bg:#fff;--toki-filter-border:#dcdde1;--toki-filter-hover:#f1f2f6;--toki-dropdown-bg:white;--toki-dropdown-shadow:0 4px 12px #00000026;--toki-done-bg:#64748b;--toki-done-text:#fff;--toki-modal-bg:#fff;--toki-modal-cancel:#dfe6e9;--toki-missing-bg:#ff6b811a;--toki-missing-border:#ff4757}.toki-shadow-root[data-theme=dark],[data-theme=dark]{--toki-bg:#1e1e2e;--toki-bg-sub:#181825;--toki-bg-input:#11111b;--toki-border:#313244;--toki-border-light:#313244;--toki-border-dashed:#45475a;--toki-text:#cdd6f4;--toki-text-sub:#a6adc8;--toki-text-muted:#6c7086;--toki-text-label:#585b70;--toki-card-shadow:0 1px 3px #0000004d;--toki-highlight-bg:#3b1c2a;--toki-highlight-border:#5a3040;--toki-empty-bg:#181825;--toki-delete-bg:#313244;--toki-clr-pin-bg:#313244;--toki-clr-pin-border:#45475a;--toki-clr-pin-hover:#45475a;--toki-clr-card-bg:#1e293b;--toki-clr-card-border:#334155;--toki-pin-bg:#3b1c2a;--toki-pin-hover:#3a2030;--toki-genre-bg:#181825;--toki-genre-border:#313244;--toki-genre-hover:#45475a;--toki-filter-bg:#1e1e2e;--toki-filter-border:#45475a;--toki-filter-hover:#313244;--toki-dropdown-bg:#1e1e2e;--toki-dropdown-shadow:0 4px 12px #00000080;--toki-done-bg:#475569;--toki-done-text:#f8fafc;--toki-modal-bg:#1e1e2e;--toki-modal-cancel:#313244;--toki-missing-bg:#ff475724;--toki-missing-border:#ff4757}.toki-shadow-root,.toki-shadow-root *,.toki-shadow-root :before,.toki-shadow-root :after{box-sizing:border-box}.toki-shadow-root{color:var(--toki-text);font-family:-apple-system,BlinkMacSystemFont,Pretendard,Noto Sans KR,Malgun Gothic,Segoe UI,Roboto,sans-serif;line-height:1.4}.toki-shadow-root button,.toki-shadow-root input,.toki-shadow-root select,.toki-shadow-root textarea{font-family:inherit}@keyframes pulseUP{0%{transform:scale(1);box-shadow:0 0 #ff4757b3}70%{transform:scale(1.05);box-shadow:0 0 0 4px #ff475700}to{transform:scale(1);box-shadow:0 0 #ff475700}}@keyframes toastFadeIn{0%{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}@keyframes modalFadeIn{0%{opacity:0}to{opacity:1}}@keyframes modalSlideIn{0%{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}@keyframes sheetSlideUp{0%{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}@keyframes alertPulse{0%{border-color:#ff475766;box-shadow:0 0 #ff475733}50%{border-color:#ff4757;box-shadow:0 0 0 4px #ff475700}to{border-color:#ff475766;box-shadow:0 0 #ff475700}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes toki-spin{to{transform:rotate(360deg)}}.toki-up-badge{color:#fff;white-space:nowrap;background-color:#ff4757;border-radius:4px;flex-shrink:0;justify-content:center;align-items:center;height:18px;padding:0 5px;font-size:11px;font-weight:900;line-height:1;animation:2s infinite pulseUP;display:inline-flex}.toki-clr-badge{background-color:var(--toki-done-bg);color:var(--toki-done-text);white-space:nowrap;border-radius:4px;flex-shrink:0;justify-content:center;align-items:center;height:18px;padding:0 5px;font-size:11px;font-weight:900;line-height:1;display:inline-flex}.toki-missing-badge{color:#fff;white-space:nowrap;background-color:#ff4757;border-radius:4px;flex-shrink:0;justify-content:center;align-items:center;height:18px;margin-right:6px;padding:0 5px;font-size:11px;font-weight:900;line-height:1;display:inline-flex}.toki-card{background:var(--toki-bg);border:1px solid var(--toki-border-light);box-shadow:var(--toki-card-shadow);border-radius:8px;flex-direction:column;gap:12px;margin-bottom:12px;padding:12px;display:flex}.toki-card.has-up{background:var(--toki-highlight-bg);border-color:var(--toki-highlight-border)}.toki-card.is-clr{background:var(--toki-clr-card-bg);border-color:var(--toki-clr-card-border)}.toki-card.is-missing{background:var(--toki-missing-bg);border-color:var(--toki-missing-border);animation:2.5s infinite alertPulse}.toki-recovery-modal{background:var(--toki-modal-bg);text-align:left;border-radius:12px;width:400px;max-width:90%;padding:24px;animation:.3s forwards modalSlideIn;box-shadow:0 10px 25px #0003}.toki-recovery-modal .toki-spinner{border:4px solid var(--toki-border);border-top-color:#ff4757;border-radius:50%;width:40px;height:40px;margin:20px auto;animation:1s linear infinite spin}.toki-recovery-item{border:1px solid var(--toki-border);cursor:pointer;background:var(--toki-bg-sub);border-radius:8px;align-items:center;gap:12px;margin-bottom:8px;padding:12px;transition:all .2s;display:flex}@media (hover:hover){.toki-recovery-item:hover{background:#ff47570d;border-color:#ff4757;transform:translateY(-2px)}}.toki-control-bar{background:var(--toki-bg-sub);border:1px solid var(--toki-border);box-shadow:var(--toki-card-shadow);border-radius:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin:15px 0 25px;padding:12px 16px;display:flex}.toki-card-top{color:inherit;align-items:center;text-decoration:none;display:flex}.toki-thumb{background:var(--toki-delete-bg);border-radius:6px;flex-shrink:0;width:80px;height:100px;overflow:hidden}.toki-thumb img{object-fit:cover;width:100%;height:100%}.toki-info{flex-direction:column;justify-content:center;width:100%;padding-left:15px;display:flex}.toki-title{color:var(--toki-text);word-break:keep-all;align-items:center;gap:6px;margin-bottom:4px;font-size:16px;font-weight:800;line-height:1.4;display:flex}.toki-title .title-text{flex:1}.toki-genre{color:var(--toki-text-muted);margin-bottom:4px;font-size:11.5px;font-weight:500}.toki-author{color:var(--toki-text-sub);margin-bottom:4px;font-size:12px;font-weight:600}.toki-meta-box{flex-direction:column;gap:4px;display:flex}.toki-meta-row{color:var(--toki-text-sub);align-items:center;font-size:13px;display:flex}.toki-date-sub{color:var(--toki-text-muted);margin-left:6px;font-size:11px}.toki-actions{gap:8px;width:100%;display:flex}.toki-btn{text-align:center;cursor:pointer;border:none;border-radius:6px;justify-content:center;align-items:center;padding:10px 0;font-size:13px;font-weight:700;text-decoration:none;transition:filter .2s;display:flex}@media (hover:hover){.toki-btn:hover{filter:brightness(.95);color:#fff}}.toki-toast-container{z-index:2147483646;pointer-events:none;flex-direction:column-reverse;align-items:center;gap:10px;display:flex;position:fixed;bottom:20px;left:50%;transform:translate(-50%)}.toki-toast{color:#fff;pointer-events:none;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);white-space:nowrap;text-align:center;background:#2d3436f2;border:1px solid #ffffff1a;border-radius:50px;width:max-content;min-width:160px;padding:12px 24px;font-size:14px;font-weight:700;transition:opacity .2s,transform .2s;animation:.3s ease-out toastFadeIn;box-shadow:0 4px 15px #0003}.toki-toast.success{background:#00b894f2}.toki-toast.error{background:#ff4757f2}.toki-toast.hiding{opacity:0;transform:translateY(10px)}.toki-modal-backdrop{z-index:2147483645;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);background:#00000080;justify-content:center;align-items:center;width:100%;height:100%;animation:.2s modalFadeIn;display:flex;position:fixed;top:0;left:0}.toki-modal{background:var(--toki-modal-bg);text-align:center;border-radius:12px;width:320px;max-width:90%;padding:24px;animation:.3s forwards modalSlideIn;box-shadow:0 10px 25px #0003}.toki-modal-title{color:var(--toki-text);margin-bottom:10px;font-size:18px;font-weight:800}.toki-modal-desc{color:var(--toki-text-sub);white-space:pre-line;margin-bottom:20px;font-size:14px;line-height:1.5}.toki-modal-btns{justify-content:center;gap:10px;display:flex}.toki-modal-btn{cursor:pointer;border:none;border-radius:8px;flex:1;padding:10px;font-size:14px;font-weight:700}.toki-modal-btn.cancel{color:#2d3436;background:#dfe6e9}@media (hover:hover){.toki-modal-btn.cancel:hover{background:#b2bec3}}.toki-modal-btn.confirm{color:#fff;background:#ff4757}.toki-modal-btn.primary{color:#fff;background:#0984e3}.toki-filter-bar{flex-wrap:wrap;align-items:center;gap:8px;display:flex}.toki-filter-btn{cursor:pointer;border:1px solid var(--toki-filter-border);background:var(--toki-filter-bg);color:var(--toki-text-sub);-webkit-user-select:none;user-select:none;border-radius:20px;align-items:center;gap:6px;padding:6px 12px;font-size:13px;font-weight:700;transition:all .2s;display:flex}@media (hover:hover){.toki-filter-btn:hover{background:var(--toki-filter-hover)}}.toki-filter-btn.active{color:#fff;background:#0984e3;border-color:#0984e3}.toki-filter-btn.reset{color:#fff;background:#ff7675;border-color:#ff7675}@media (hover:hover){.toki-filter-btn.reset:hover{background:#d63031}}.toki-dropdown{position:relative}.toki-dropdown-menu{background:var(--toki-dropdown-bg);border:1px solid var(--toki-filter-border);box-shadow:var(--toki-dropdown-shadow);z-index:100;border-radius:8px;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;width:600px;max-width:90vw;max-height:400px;margin-top:5px;padding:12px;display:none;position:absolute;top:100%;left:0;overflow-y:auto}.toki-dropdown-menu.show{display:grid}.toki-genre-item{cursor:pointer;background:var(--toki-genre-bg);border:1px solid var(--toki-genre-border);color:var(--toki-text-sub);border-radius:6px;justify-content:center;align-items:center;gap:4px;padding:6px 8px;font-size:12px;font-weight:700;transition:all .15s;display:flex}@media (hover:hover){.toki-genre-item:hover{background:var(--toki-genre-hover)}}.toki-genre-item.active{color:#fff;background:#0984e3;border-color:#0984e3}.toki-genre-item.active .chk{display:inline-block}.toki-genre-item .chk{margin-right:2px;display:none}.toki-mode-btn{cursor:pointer;color:#fff;-webkit-user-select:none;user-select:none;background:#2d3436;border:1px solid #2d3436;border-radius:20px;align-items:center;gap:6px;padding:6px 12px;font-size:13px;font-weight:900;transition:all .2s;display:flex}@media (hover:hover){.toki-mode-btn:hover{background:#636e72;border-color:#636e72}}.toki-mode-btn.or-mode{background:#00b894;border-color:#00b894}@media (hover:hover){.toki-mode-btn.or-mode:hover{background:#55efc4;border-color:#55efc4}}.toki-pin-toggle{color:#ff4757;cursor:pointer;background:var(--toki-pin-bg);border:1px solid var(--toki-highlight-border);-webkit-user-select:none;user-select:none;border-radius:6px;align-items:center;gap:4px;padding:6px 10px;font-size:13px;font-weight:800;transition:all .2s;display:flex}@media (hover:hover){.toki-pin-toggle:hover{background:var(--toki-pin-hover)}}.toki-pin-toggle input{cursor:pointer;margin:0}.toki-pin-toggle.clr-pin{color:var(--toki-text-sub);background:var(--toki-clr-pin-bg);border-color:var(--toki-clr-pin-border)}@media (hover:hover){.toki-pin-toggle.clr-pin:hover{background:var(--toki-clr-pin-hover)}}.toki-pin-toggle:has(input:checked){background:#ff47570d;border-color:#ff4757}.toki-pin-toggle.clr-pin:has(input:checked){background:#00b8940d;border-color:#00b894}.toki-sync-modal-bg{z-index:2147483644;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:#0009;justify-content:center;align-items:center;width:100%;height:100%;animation:.2s modalFadeIn;display:flex;position:fixed;top:0;left:0}.toki-sync-modal-box{background:var(--toki-modal-bg);border-radius:16px;width:380px;max-width:90%;padding:28px;animation:.3s forwards modalSlideIn;position:relative;box-shadow:0 15px 35px #0000004d}.toki-unified-sync-modal{text-align:left;width:500px;max-width:94%;max-height:92vh;padding:22px;overflow-y:auto}.toki-sync-title{color:var(--toki-text);flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:19px;font-weight:900;display:flex}.status-toggle{color:#636e72;cursor:pointer;-webkit-user-select:none;user-select:none;white-space:nowrap;background:#dfe6e9;border:1px solid #b2bec3;border-radius:20px;padding:4px 12px;font-size:11px;font-weight:800;transition:all .2s}@media (hover:hover){.status-toggle:hover{color:#2d3436;background:#b2bec3}}.status-toggle.on{color:#fff;background:#00b894;border-color:#00b894}@media (hover:hover){.status-toggle.on:hover{background:#00a383}}.toki-sync-section{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:12px;margin-bottom:12px;padding:14px;transition:opacity .2s}.toki-sync-section-header{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;display:flex}.toki-sync-section-title{color:var(--toki-text);font-size:13.5px;font-weight:900}.toki-sync-section-sub{color:var(--toki-text-sub);font-size:11px;font-weight:600}.toki-sync-input{border:1px solid var(--toki-filter-border);background:var(--toki-bg-input);width:100%;color:var(--toki-text);border-radius:8px;margin-bottom:20px;padding:12px;font-family:monospace;font-size:13px}.toki-sync-btn{cursor:pointer;background:var(--toki-bg);color:var(--toki-text);border:1px solid var(--toki-filter-border);border-radius:8px;padding:12px 5px;font-size:12.5px;font-weight:800;transition:all .2s}.toki-sync-btn.primary{color:#fff;background:#0984e3;border-color:#0984e3}.toki-sync-btn.success{color:#fff;background:#00b894;border-color:#00b894}.toki-sync-btn.cancel{background:var(--toki-modal-cancel);color:var(--toki-text);border:1px solid var(--toki-border)}@media (hover:hover){.toki-sync-btn:hover{opacity:.92;transform:translateY(-1px)}}.toki-sync-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}.toki-sec-banner{background:var(--toki-bg-sub);border:1px solid var(--toki-border);text-align:left;border-radius:10px;margin-bottom:14px;padding:9px 12px;transition:all .2s}.toki-sec-banner.active{background:#e67e2214;border-color:#e67e22}.toki-transfer-field{margin-bottom:8px}.toki-transfer-label-row{justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;display:flex}.toki-transfer-label{color:var(--toki-text);margin:0;font-size:12px;font-weight:800;display:block}.toki-transfer-hint{color:var(--toki-text-sub);margin-top:6px;font-size:11.5px;line-height:1.4}.toki-transfer-textarea{border:1px solid var(--toki-filter-border);background:var(--toki-bg-input);width:100%;height:88px;color:var(--toki-text);resize:vertical;word-break:break-all;border-radius:8px;margin-bottom:0;padding:10px;font-family:monospace;font-size:12px}.toki-transfer-textarea:focus{border-color:#0984e3;outline:none}.toki-transfer-stats{color:#00b894;background:#00b89414;border:1px solid #00b8944d;border-radius:6px;margin-bottom:10px;padding:8px 10px;font-size:12px;line-height:1.4}.toki-transfer-btn-row{gap:8px;margin-top:4px;display:flex}.toki-transfer-btn-row .btn-merge{flex:1.4;padding:9px 8px}.toki-transfer-btn-row .btn-sub{flex:.8;padding:9px 6px}.toki-transfer-check{color:var(--toki-text-sub);cursor:pointer;-webkit-user-select:none;user-select:none;align-items:center;gap:6px;margin:4px 0 8px;font-size:12px;font-weight:700;display:flex}.toki-mini-btn{border:1px solid var(--toki-filter-border);background:var(--toki-bg);color:var(--toki-text);cursor:pointer;border-radius:6px;padding:4px 10px;font-size:11.5px;font-weight:800}@media (hover:hover){.toki-mini-btn:hover{color:#0984e3;border-color:#0984e3}}.toki-sheet-handle{display:none}.toki-export-controls{align-items:center;gap:8px;display:flex}.toki-export-select{flex:1;min-width:0;margin-bottom:0;padding:8px 10px;font-family:inherit;font-size:12.5px;font-weight:700}.toki-export-btn-group{flex-shrink:0;gap:8px;display:flex}.toki-export-btn-group .toki-sync-btn{white-space:nowrap;padding:8px 12px}.toki-gist-controls{align-items:center;gap:8px;margin-bottom:8px;display:flex}.toki-gist-controls .toki-token-field{flex:1;min-width:0;margin-bottom:0;padding:9px 10px}.toki-gist-action-group{flex-shrink:0;gap:8px;display:flex}.toki-gist-action-group .toki-sync-btn{white-space:nowrap;padding:9px 12px}.toki-sync-footer{justify-content:space-between;align-items:center;gap:10px;padding-top:4px;display:flex}.toki-sync-footer .toki-close-btn{padding:9px 24px}.toki-stats-grid{grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:15px;padding:0 5px;display:grid}.toki-stat-item{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:10px;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:10px 5px;display:flex}.toki-stat-item .label{color:var(--toki-text-muted);font-size:11px;font-weight:800}.toki-stat-item .value{color:var(--toki-text);font-size:15px;font-weight:900}.toki-pc .toki-card{border-radius:8px;transition:all .2s}@media (hover:hover){.toki-pc .toki-card:hover{border-color:#0984e3;transform:translateY(-2px);box-shadow:0 4px 12px #0000001a}}.toki-pc .toki-actions{gap:10px;width:100%;margin-top:5px;display:flex}.toki-pc .toki-btn-main,.toki-pc .toki-btn-sub{flex:1}.toki-pc .toki-btn-del{background:var(--toki-delete-bg);color:var(--toki-text-sub);flex:0 0 85px}.toki-pc .toki-title .title-text{flex:none}.toki-mobile .toki-category-tabs{border-radius:10px;gap:6px;margin-bottom:12px;padding:4px}.toki-mobile .toki-tab-btn{border-radius:8px;gap:4px;padding:10px 4px;font-size:13px}.toki-mobile .tab-badge.has-up{padding:1px 4px;font-size:9.5px}.toki-mobile .toki-stats-grid{grid-template-columns:repeat(4,1fr)}.toki-mobile .toki-stat-item.total{flex-direction:row;grid-column:span 4;justify-content:space-between;padding:12px 20px}.toki-mobile .toki-control-bar{border-radius:12px;flex-direction:column;align-items:stretch;gap:12px;margin:10px 0;padding:14px}.toki-mobile .toki-filter-bar{grid-template-columns:repeat(4,1fr);gap:8px;display:grid}.toki-mobile .toki-filter-btn,.toki-mobile .toki-mode-btn,.toki-mobile .toki-dropdown{justify-content:center;width:100%;padding:10px 0;font-size:12px}.toki-mobile .toki-dropdown{grid-column:span 2}.toki-mobile .state-toggle{grid-column:span 1}.toki-mobile .toki-sort-row{border-top:1px dashed var(--toki-border);flex-direction:column;gap:10px;padding-top:5px;display:flex}.toki-mobile .toki-sort-main{align-items:center;gap:8px;display:flex}.toki-mobile .toki-sort-select{border:1px solid var(--toki-filter-border);background:var(--toki-bg-input);height:44px;color:var(--toki-text);border-radius:6px;flex:1;padding:0 10px;font-weight:700}.toki-mobile .toki-sort-dir-btn{background:var(--toki-bg);border:1px solid var(--toki-filter-border);width:100px;height:44px;color:var(--toki-text)}.toki-mobile .toki-pin-group{grid-template-columns:1fr 1fr;gap:8px;display:grid}.toki-mobile .toki-pin-toggle{border-width:2px;justify-content:center;height:48px;padding:12px;font-size:12px}.toki-mobile .toki-pin-toggle input{width:18px;height:18px}.toki-mobile .toki-sync-group{flex-direction:column;gap:8px;display:flex}.toki-mobile .toki-action-row{grid-template-columns:1fr 1fr;gap:8px;display:grid}.toki-mobile .toki-action-row button{color:#fff;cursor:pointer;border:none;border-radius:8px;width:100%;height:48px;margin:0;font-size:13px;font-weight:800}.toki-mobile button,.toki-mobile .toki-btn,.toki-mobile .toki-pin-toggle,.toki-mobile select{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .2s cubic-bezier(.25,1,.5,1),opacity .2s}@media (hover:none){.toki-mobile button:active,.toki-mobile .toki-btn:active,.toki-mobile .toki-pin-toggle:active{opacity:.7;transition:transform 50ms,opacity 50ms;transform:scale(.95)}.toki-scan-btn:active{opacity:1;transform:none}}.toki-scan-btn{will-change:transform;-webkit-user-select:none;user-select:none;touch-action:manipulation;background-color:#0984e3;transition:transform .4s cubic-bezier(.25,1,.5,1),background-color .4s;box-shadow:0 2px 5px #0984e34d}.toki-scan-btn.pressing{background-color:#0652dd;transform:scale(.95)}.toki-scan-btn .scan-icon{transition:transform 1s linear;display:inline-block}.toki-scan-btn.pressing .scan-icon{transform:rotate(360deg)}.toki-scan-btn.scanning .scan-icon{animation:1s linear infinite toki-spin}.toki-scan-btn .btn-text{transition:opacity .2s;display:inline-block}.toki-mobile .toki-card{border-radius:12px;padding:12px}.toki-mobile .toki-thumb{width:75px;height:100px}.toki-mobile .toki-title{font-size:16px;line-height:1.4}.toki-mobile .toki-actions{align-items:stretch;gap:8px;margin-top:12px;display:flex}.toki-mobile .toki-actions .toki-btn{border-radius:10px;height:52px;margin:0;padding:14px 0;font-size:12px}.toki-mobile .toki-actions .toki-btn-main,.toki-mobile .toki-actions .toki-btn-sub{flex:1}.toki-mobile .toki-actions .toki-btn-del{background:var(--toki-delete-bg);border:1px solid var(--toki-border);color:var(--toki-text-sub);flex:0 0 75px;font-weight:700}.toki-mobile .toki-dropdown-menu{z-index:2147483643;border-radius:24px;grid-template-columns:repeat(2,1fr);gap:12px;width:90%;max-width:420px;max-height:85vh;padding:24px;position:fixed;top:50%;left:50%;overflow-y:auto;transform:translate(-50%,-50%);box-shadow:0 0 0 9999px #000000bf,0 25px 50px #00000080}.toki-mobile .toki-genre-item{border-radius:10px;padding:14px 8px;font-size:14px}.toki-mobile-close{color:#fff;text-align:center;cursor:pointer;background:#2d3436;border-radius:12px;grid-column:1/-1;margin-top:15px;padding:16px;font-size:15px;font-weight:800;box-shadow:0 4px 10px #0003}.toki-mobile .toki-sync-modal-bg{align-items:flex-end}.toki-mobile .toki-unified-sync-modal{width:100%;max-width:100%;max-height:90vh;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px)) 16px;overscroll-behavior:contain;border-radius:20px 20px 0 0;animation:.25s cubic-bezier(.22,1,.36,1) forwards sheetSlideUp}.toki-mobile .toki-sheet-handle{background:var(--toki-border-dashed);border-radius:999px;width:42px;height:4px;margin:0 auto 12px;display:block}.toki-mobile .toki-sync-title{margin-bottom:10px;font-size:17px}.toki-mobile .toki-sync-title .toki-pin-toggle{border-width:1.5px;border-radius:19px;height:38px;padding:0 12px;font-size:12px}.toki-mobile .toki-sync-section{border-radius:14px;margin-bottom:12px;padding:14px}.toki-mobile .toki-export-controls{flex-direction:column;align-items:stretch;gap:8px}.toki-mobile .toki-export-select{border-radius:10px;width:100%;height:46px;padding:0 12px;font-size:13.5px}.toki-mobile .toki-export-btn-group{grid-template-columns:1.35fr 1fr;gap:8px;width:100%;display:grid}.toki-mobile .toki-export-btn-group .toki-sync-btn{border-radius:10px;height:46px;padding:0 10px;font-size:13px}.toki-mobile .toki-mini-btn{border-radius:8px;min-height:36px;padding:6px 12px;font-size:12px}.toki-mobile .toki-transfer-textarea{border-radius:10px;height:92px;padding:10px 12px;font-size:13px}.toki-mobile .toki-transfer-check{min-height:38px;padding:4px 2px;font-size:12.5px}.toki-mobile .toki-transfer-check input{width:18px;height:18px}.toki-mobile .toki-transfer-btn-row{grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;display:grid}.toki-mobile .toki-transfer-btn-row .btn-merge{border-radius:10px;grid-column:1/-1;height:48px;padding:0 12px;font-size:14px}.toki-mobile .toki-transfer-btn-row .btn-sub{border-radius:10px;height:44px;padding:0 10px;font-size:13px}.toki-mobile .status-toggle{border-radius:17px;align-items:center;min-height:34px;padding:0 12px;font-size:11.5px;display:inline-flex}.toki-mobile .toki-gist-controls{flex-direction:column;align-items:stretch;gap:8px}.toki-mobile .toki-gist-controls .toki-token-field{border-radius:10px;width:100%;height:46px;padding:0 12px;font-size:13.5px}.toki-mobile .toki-gist-action-group{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;width:100%;display:grid}.toki-mobile .toki-gist-action-group .toki-sync-btn{border-radius:10px;height:46px;padding:0 12px;font-size:13.5px}.toki-mobile .toki-sync-footer{grid-template-columns:1.35fr 1fr;gap:8px;padding-top:6px;display:grid}.toki-mobile .toki-sync-footer .toki-pin-toggle{border-width:1.5px;border-radius:10px;justify-content:center;height:46px;padding:0 10px;font-size:12.5px}.toki-mobile .toki-sync-footer .toki-close-btn{border-radius:10px;width:100%;height:46px;padding:0;font-size:14px}.toki-mobile .toki-modal{border-radius:16px;width:340px;max-width:92%;padding:22px 18px}.toki-mobile .toki-modal-btn{border-radius:10px;min-height:46px;font-size:14px}.toki-sort-item{cursor:pointer;color:var(--toki-text-sub);border-radius:6px;padding:10px 15px;font-size:13px;font-weight:700;transition:all .2s}@media (hover:hover){.toki-sort-item:hover{background:var(--toki-bg-sub);color:#0984e3}}.toki-sort-item.active{color:#fff;background:#0984e3}.toki-search-wrap{background:var(--toki-bg-input);border:1px solid var(--toki-filter-border);border-radius:6px;align-items:center;height:34px;padding:0 10px;transition:border-color .2s,box-shadow .2s;display:flex;position:relative}.toki-search-wrap:focus-within{border-color:#0984e3;box-shadow:0 0 0 3px #0984e326}.toki-search-icon{color:var(--toki-text-muted);-webkit-user-select:none;user-select:none;margin-right:8px;font-size:13px}.toki-search-input{color:var(--toki-text);background:0 0;border:none;outline:none;width:180px;height:100%;padding:0;font-size:13px;font-weight:600}.toki-search-input::placeholder{color:var(--toki-text-muted);font-weight:500}.toki-search-clear{color:var(--toki-text-muted);cursor:pointer;background:0 0;border:none;justify-content:center;align-items:center;margin-left:6px;padding:0 4px;font-size:12px;font-weight:700;transition:color .2s;display:flex}@media (hover:hover){.toki-search-clear:hover{color:#ff4757}}.toki-mobile .toki-search-wrap{border-radius:8px;width:100%;height:44px;margin-bottom:8px}.toki-mobile .toki-search-input{width:100%;font-size:14px}.toki-mobile .toki-search-icon{font-size:15px}.toki-mobile .toki-search-clear{padding:0 8px;font-size:14px}.toki-category-tabs{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:12px;gap:12px;margin-bottom:20px;padding:6px;display:flex}.toki-tab-btn{color:var(--toki-text-sub);cursor:pointer;background:0 0;border:none;border-radius:9px;flex:1;justify-content:center;align-items:center;gap:8px;padding:12px 16px;font-size:14.5px;font-weight:800;transition:all .25s cubic-bezier(.4,0,.2,1);display:flex}@media (hover:hover){.toki-tab-btn:hover{background:var(--toki-bg);color:var(--toki-text);transform:translateY(-1px)}}.toki-tab-btn.active{color:#0984e3;background:#0984e31f;border:1px solid #0984e366;box-shadow:0 4px 12px #0984e333}.tab-badge{background:var(--toki-border);color:var(--toki-text-muted);border-radius:10px;padding:2px 6px;font-size:10px;font-weight:900;display:none}.tab-badge.has-up{color:#fff;background:#ff4757;border-radius:10px;justify-content:center;align-items:center;font-size:10.5px;animation:2s infinite pulseUP;display:inline-flex;box-shadow:0 2px 6px #ff475766}";
+	var marker_default = ":host,.toki-shadow-root,[data-theme=light]{--toki-bg:#fff;--toki-bg-sub:#f4f6f8;--toki-bg-elevated:#fff;--toki-bg-input:#fff;--toki-bg-muted-btn:#f1f3f6;--toki-bg-muted-btn-hover:#e5e9ef;--toki-border:#e5e7eb;--toki-border-strong:#d1d5db;--toki-border-dashed:#cbd5e1;--toki-text:#1f232b;--toki-text-sub:#4b5563;--toki-text-muted:#8b93a3;--toki-brand:#e63946;--toki-brand-hover:#d62839;--toki-brand-soft:#e6394614;--toki-brand-border:#e6394647;--toki-blue:#2563eb;--toki-blue-hover:#1d4ed8;--toki-blue-soft:#2563eb17;--toki-blue-border:#2563eb47;--toki-green:#10b981;--toki-green-hover:#059669;--toki-green-soft:#10b9811a;--toki-amber:#d97706;--toki-amber-soft:#d977061a;--toki-card-shadow:0 1px 2px #0f172a0a, 0 4px 12px #0f172a08;--toki-card-hover-shadow:0 8px 22px #0f172a14;--toki-up-card-bg:linear-gradient(90deg, #e639460e 0%, #fff 38%);--toki-up-card-border:#e6394657;--toki-clr-card-bg:#f8fafc;--toki-clr-card-border:#e2e8f0;--toki-done-bg:#eef2f6;--toki-done-text:#64748b;--toki-dropdown-bg:#fff;--toki-dropdown-shadow:0 12px 32px #0f172a24, 0 2px 6px #0f172a0f;--toki-modal-bg:#fff;--toki-modal-cancel:#eef2f6;--toki-missing-bg:#e639460f;--toki-missing-border:#e63946}.toki-shadow-root[data-theme=dark],[data-theme=dark]{--toki-bg:#1b1e26;--toki-bg-sub:#14171f;--toki-bg-elevated:#232733;--toki-bg-input:#12151c;--toki-bg-muted-btn:#262b38;--toki-bg-muted-btn-hover:#303646;--toki-border:#2c3242;--toki-border-strong:#3b4256;--toki-border-dashed:#3b4256;--toki-text:#f1f5f9;--toki-text-sub:#94a3b8;--toki-text-muted:#64748b;--toki-brand:#ff5463;--toki-brand-hover:#ff3b4d;--toki-brand-soft:#ff546324;--toki-brand-border:#ff54635c;--toki-blue:#3b82f6;--toki-blue-hover:#60a5fa;--toki-blue-soft:#3b82f629;--toki-blue-border:#3b82f661;--toki-green:#10b981;--toki-green-hover:#34d399;--toki-green-soft:#10b98129;--toki-amber:#f59e0b;--toki-amber-soft:#f59e0b29;--toki-card-shadow:0 2px 8px #00000047;--toki-card-hover-shadow:0 10px 26px #0000006b;--toki-up-card-bg:linear-gradient(90deg, #ff54631f 0%, #1b1e26 45%);--toki-up-card-border:#ff54636b;--toki-clr-card-bg:#161922;--toki-clr-card-border:#252a37;--toki-done-bg:#252a37;--toki-done-text:#94a3b8;--toki-dropdown-bg:#212530;--toki-dropdown-shadow:0 16px 38px #0000008c;--toki-modal-bg:#1e222d;--toki-modal-cancel:#2a3040;--toki-missing-bg:#ff54631f;--toki-missing-border:#ff5463}.toki-shadow-root,.toki-shadow-root *,.toki-shadow-root :before,.toki-shadow-root :after{box-sizing:border-box}.toki-shadow-root{color:var(--toki-text);letter-spacing:-.015em;-webkit-font-smoothing:antialiased;text-rendering:optimizelegibility;font-family:Pretendard Variable,Pretendard,-apple-system,BlinkMacSystemFont,Apple SD Gothic Neo,Noto Sans KR,Malgun Gothic,Segoe UI,sans-serif;line-height:1.4}.toki-shadow-root svg{flex-shrink:0;display:block}.toki-shadow-root button,.toki-shadow-root input,.toki-shadow-root select,.toki-shadow-root textarea{letter-spacing:inherit;margin:0;font-family:inherit}.toki-shadow-root button{appearance:none;vertical-align:middle;justify-content:center;align-items:center;line-height:1;display:inline-flex}@keyframes pulseUP{0%{box-shadow:0 0 #e6394673}70%{box-shadow:0 0 0 5px #e6394600}to{box-shadow:0 0 #e6394600}}@keyframes toastFadeIn{0%{opacity:0;transform:translateY(14px)scale(.97)}to{opacity:1;transform:translateY(0)scale(1)}}@keyframes modalFadeIn{0%{opacity:0}to{opacity:1}}@keyframes modalSlideIn{0%{opacity:0;transform:translateY(-12px)scale(.98)}to{opacity:1;transform:translateY(0)scale(1)}}@keyframes sheetSlideUp{0%{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}@keyframes alertPulse{0%,to{border-color:#e6394673}50%{border-color:#e63946}}@keyframes toki-spin{to{transform:rotate(360deg)}}.toki-dashboard-shell{width:100%;max-width:1240px;margin:0 auto}.toki-top-bar{justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;display:flex}.toki-category-tabs{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:12px;align-items:center;gap:4px;min-width:0;padding:4px;display:inline-flex}.toki-tab-btn{height:38px;color:var(--toki-text-sub);cursor:pointer;white-space:nowrap;background:0 0;border:1px solid #0000;border-radius:9px;gap:7px;padding:0 16px;font-size:14px;font-weight:700;transition:background-color .16s,color .16s,box-shadow .16s,border-color .16s}@media (hover:hover){.toki-tab-btn:hover:not(.active){color:var(--toki-text);background:#80808012}}.toki-tab-btn.active{background:var(--toki-bg-elevated);color:var(--toki-text);border-color:var(--toki-border);font-weight:800;box-shadow:0 2px 8px #0f172a12}.toki-tab-btn.active .toki-tab-icon{color:var(--toki-brand)}.tab-count{background:var(--toki-bg-muted-btn);height:19px;color:var(--toki-text-muted);border-radius:999px;justify-content:center;align-items:center;padding:0 6px;font-size:11px;font-weight:700;line-height:1;display:inline-flex}.toki-tab-btn.active .tab-count{background:var(--toki-blue-soft);color:var(--toki-blue)}.tab-badge.has-up{background:var(--toki-brand);color:#fff;border-radius:999px;justify-content:center;align-items:center;min-width:20px;height:19px;padding:0 6px;font-size:11px;font-weight:800;line-height:1;animation:2.2s infinite pulseUP;display:inline-flex}.toki-utility-group{flex-shrink:0;align-items:center;gap:8px;display:flex}.toki-util-btn{cursor:pointer;border:1px solid var(--toki-border);background:var(--toki-bg);height:38px;color:var(--toki-text);white-space:nowrap;border-radius:10px;gap:7px;padding:0 14px;font-size:13px;font-weight:700;transition:background-color .16s,border-color .16s,transform .12s;box-shadow:0 1px 2px #0f172a0a}@media (hover:hover){.toki-util-btn:hover{background:var(--toki-bg-sub);border-color:var(--toki-border-strong)}}.toki-util-btn.sec-mode{background:var(--toki-amber-soft);color:var(--toki-amber);border-color:#d9770673}.toki-status-dot{background:var(--toki-text-muted);border-radius:50%;flex-shrink:0;width:7px;height:7px}.toki-status-dot.online{background:var(--toki-green);box-shadow:0 0 0 3px var(--toki-green-soft)}.toki-status-dot.sec{background:var(--toki-amber)}.toki-scan-split{border-radius:10px;align-items:stretch;height:38px;display:inline-flex;position:relative;overflow:hidden;box-shadow:0 2px 8px #2563eb3d}.toki-scan-btn{background:var(--toki-blue);color:#fff;cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none;touch-action:manipulation;border:none;gap:7px;height:100%;padding:0 14px;font-size:13px;font-weight:700;transition:background-color .18s,transform .15s;position:relative}@media (hover:hover){.toki-scan-btn:hover:not(:disabled){background:var(--toki-blue-hover)}}.toki-scan-btn.pressing{background:#1e40af}.toki-scan-btn.done-updated{background:var(--toki-green)}.toki-scan-btn.scanning{cursor:default;background:#475569}.toki-scan-btn .scan-icon{justify-content:center;align-items:center;display:inline-flex}.toki-scan-btn.scanning .scan-icon svg{animation:.9s linear infinite toki-spin}.toki-scan-force-btn{background:var(--toki-blue);color:#ffffffeb;cursor:pointer;border:none;border-left:1px solid #ffffff38;width:34px;height:100%;padding:0;transition:background-color .18s}@media (hover:hover){.toki-scan-force-btn:hover:not(:disabled){color:#fff;background:#1e40af}}.toki-scan-force-btn:disabled{opacity:.65;cursor:default;background:#475569}.toki-scan-progress-track{pointer-events:none;background:#ffffff38;height:3px;position:absolute;bottom:0;left:0;right:0}.toki-scan-progress-fill{background:#38bdf8;height:100%;transition:width .2s}.toki-toolbar-card{background:var(--toki-bg);border:1px solid var(--toki-border);box-shadow:var(--toki-card-shadow);border-radius:14px;flex-direction:column;gap:10px;margin-bottom:16px;padding:12px 14px;display:flex}.toki-toolbar-tier{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;display:flex}.toki-toolbar-divider{background:var(--toki-border);opacity:.7;height:1px}.toki-stat-chips{flex-wrap:wrap;align-items:center;gap:6px;min-width:0;display:flex}.toki-stat-chip{border:1px solid var(--toki-border);background:var(--toki-bg-sub);height:34px;color:var(--toki-text-sub);cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none;border-radius:999px;gap:6px;padding:0 11px;font-size:12.5px;font-weight:700;transition:all .15s}@media (hover:hover){.toki-stat-chip:hover:not(.active){border-color:var(--toki-border-strong);background:var(--toki-bg-muted-btn);color:var(--toki-text)}}.toki-stat-chip .chip-num{font-variant-numeric:tabular-nums;color:var(--toki-text);font-weight:800}.toki-stat-chip.chip-up .chip-num{color:var(--toki-brand)}.toki-stat-chip.chip-reading .chip-num{color:var(--toki-green)}.toki-stat-chip.chip-ongoing .chip-num{color:var(--toki-blue)}.toki-stat-chip.chip-completed .chip-num{color:var(--toki-amber)}.toki-stat-chip.active{background:var(--toki-text);border-color:var(--toki-text);color:var(--toki-bg)}.toki-stat-chip.active .chip-num{color:var(--toki-bg);opacity:.9}.toki-stat-chip.chip-up.active{background:var(--toki-brand);border-color:var(--toki-brand);color:#fff}.toki-stat-chip.chip-up.active .chip-num{color:#fff}.toki-search-wrap{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:9px;align-items:center;gap:7px;width:240px;height:34px;padding:0 10px;transition:border-color .16s,box-shadow .16s,background-color .16s;display:flex;position:relative}.toki-search-wrap:focus-within{background:var(--toki-bg-input);border-color:var(--toki-blue);box-shadow:0 0 0 3px var(--toki-blue-soft)}.toki-search-icon{color:var(--toki-text-muted);align-items:center;display:inline-flex}.toki-search-input{color:var(--toki-text);background:0 0;border:none;outline:none;flex:1;min-width:0;height:100%;padding:0;font-size:13px;font-weight:600}.toki-search-input::placeholder{color:var(--toki-text-muted);font-weight:500}.toki-search-clear{background:var(--toki-bg-muted-btn);width:20px;height:20px;color:var(--toki-text-sub);cursor:pointer;border:none;border-radius:50%;flex-shrink:0;padding:0}@media (hover:hover){.toki-search-clear:hover{background:var(--toki-brand);color:#fff}}.toki-refine-left,.toki-refine-right{flex-wrap:wrap;align-items:center;gap:7px;display:flex}.toki-ctrl-btn{cursor:pointer;border:1px solid var(--toki-border);background:var(--toki-bg);height:34px;color:var(--toki-text-sub);white-space:nowrap;-webkit-user-select:none;user-select:none;border-radius:8px;gap:6px;padding:0 11px;font-size:12.5px;font-weight:700;transition:all .15s}@media (hover:hover){.toki-ctrl-btn:hover{background:var(--toki-bg-sub);color:var(--toki-text);border-color:var(--toki-border-strong)}}.toki-ctrl-btn.active{background:var(--toki-blue-soft);border-color:var(--toki-blue-border);color:var(--toki-blue)}.toki-ctrl-btn.pin-up.active{background:var(--toki-brand-soft);border-color:var(--toki-brand-border);color:var(--toki-brand)}.toki-ctrl-btn.pin-clr.active{background:var(--toki-green-soft);color:var(--toki-green);border-color:#10b98159}.toki-ctrl-btn.mode-toggle{background:var(--toki-bg-sub);color:var(--toki-text);font-weight:800}.toki-ctrl-btn.mode-toggle.or-mode{background:var(--toki-green-soft);color:var(--toki-green);border-color:#10b98159}.toki-ctrl-btn.reset-btn{color:var(--toki-brand);border-color:var(--toki-brand-border);background:var(--toki-brand-soft)}@media (hover:hover){.toki-ctrl-btn.reset-btn:hover{background:var(--toki-brand);color:#fff}}.toki-result-summary{color:var(--toki-text-muted);font-variant-numeric:tabular-nums;padding:0 4px;font-size:12px;font-weight:700}.toki-view-switch{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:8px;align-items:center;height:34px;padding:2px;display:inline-flex}.toki-view-btn{height:28px;color:var(--toki-text-muted);cursor:pointer;background:0 0;border:none;border-radius:6px;gap:5px;padding:0 9px;font-size:12px;font-weight:700;transition:all .14s}.toki-view-btn.active{background:var(--toki-bg-elevated);color:var(--toki-text);box-shadow:0 1px 3px #00000014}.toki-dropdown{display:inline-flex;position:relative}.toki-select-trigger{justify-content:space-between;min-width:136px}.toki-dropdown-menu{background:var(--toki-dropdown-bg);border:1px solid var(--toki-border);box-shadow:var(--toki-dropdown-shadow);z-index:120;border-radius:12px;padding:12px;display:none;position:absolute;top:calc(100% + 6px);left:0}.toki-dropdown-menu.show{display:grid}.toki-genre-popover{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px;width:540px;max-width:90vw;max-height:360px;overflow-y:auto}.toki-sort-popover{grid-template-columns:1fr;gap:2px;width:164px;padding:6px;left:auto;right:0}.toki-genre-item{cursor:pointer;background:var(--toki-bg-sub);border:1px solid var(--toki-border);height:32px;color:var(--toki-text-sub);white-space:nowrap;text-overflow:ellipsis;border-radius:7px;justify-content:center;align-items:center;gap:5px;padding:0 8px;font-size:12px;font-weight:700;transition:all .14s;display:inline-flex;overflow:hidden}@media (hover:hover){.toki-genre-item:hover:not(.active){background:var(--toki-bg-muted-btn);color:var(--toki-text)}}.toki-genre-item.active{background:var(--toki-blue);border-color:var(--toki-blue);color:#fff}.toki-sort-item{cursor:pointer;height:34px;color:var(--toki-text-sub);border-radius:7px;justify-content:space-between;align-items:center;padding:0 10px;font-size:12.5px;font-weight:700;transition:background-color .14s,color .14s;display:flex}@media (hover:hover){.toki-sort-item:hover:not(.active){background:var(--toki-bg-sub);color:var(--toki-text)}}.toki-sort-item.active{background:var(--toki-blue-soft);color:var(--toki-blue)}.toki-card-grid{grid-template-columns:1fr;gap:12px;display:grid}.toki-pc .toki-card-grid.mode-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media (width<=960px){.toki-pc .toki-card-grid.mode-grid{grid-template-columns:1fr}}.toki-card{background:var(--toki-bg);border:1px solid var(--toki-border);box-shadow:var(--toki-card-shadow);border-radius:14px;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;padding:14px;transition:border-color .18s,box-shadow .18s,transform .18s;display:flex;position:relative}@media (hover:hover){.toki-pc .toki-card:hover{border-color:var(--toki-border-strong);box-shadow:var(--toki-card-hover-shadow);transform:translateY(-1px)}}.toki-card.has-up{background:var(--toki-up-card-bg);border-color:var(--toki-up-card-border);border-left:3.5px solid var(--toki-brand)}.toki-card.is-clr{background:var(--toki-clr-card-bg);border-color:var(--toki-clr-card-border)}.toki-card.is-missing{background:var(--toki-missing-bg);border-color:var(--toki-missing-border);animation:2.5s infinite alertPulse}.toki-pc .toki-card-grid.mode-list .toki-card{flex-direction:row;align-items:center;gap:18px;padding:12px 16px}.toki-pc .toki-card-grid.mode-list .toki-card-head{flex:1;min-width:0;padding-right:0}.toki-pc .toki-card-grid.mode-list .toki-meta-box{flex-flow:wrap;gap:6px 16px}.toki-pc .toki-card-grid.mode-list .toki-actions{flex:none;align-items:center;width:auto}.toki-pc .toki-card-grid.mode-list .toki-actions .toki-btn{flex:none;min-width:146px;padding:0 16px}.toki-card-head{align-items:flex-start;gap:10px;min-width:0;display:flex;position:relative}.toki-card-top{min-width:0;color:inherit;flex:1;align-items:flex-start;gap:13px;text-decoration:none;display:flex}.toki-thumb{background:var(--toki-bg-muted-btn);border:1px solid var(--toki-border);width:74px;height:98px;color:var(--toki-text-muted);border-radius:8px;flex-shrink:0;justify-content:center;align-items:center;display:flex;overflow:hidden}.toki-thumb img{object-fit:cover;width:100%;height:100%;display:block}.toki-info{flex-direction:column;flex:1;gap:4px;min-width:0;display:flex}.toki-title-row{flex-wrap:wrap;align-items:center;gap:6px;min-width:0;display:flex}.toki-title{color:var(--toki-text);align-items:center;gap:6px;min-width:0;font-size:15.5px;font-weight:800;line-height:1.35;display:flex}.toki-title .title-text{word-break:keep-all;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-width:0;display:-webkit-box;overflow:hidden}@media (hover:hover){.toki-card-top:hover .title-text{color:var(--toki-brand)}}.toki-badge{white-space:nowrap;border-radius:5px;flex-shrink:0;justify-content:center;align-items:center;height:20px;padding:0 6px;font-size:11px;font-weight:800;line-height:1;display:inline-flex}.toki-badge.status-ongoing{background:var(--toki-blue-soft);color:var(--toki-blue)}.toki-badge.status-completed{background:var(--toki-amber-soft);color:var(--toki-amber)}.toki-up-badge{background:var(--toki-brand);color:#fff;white-space:nowrap;border-radius:5px;flex-shrink:0;justify-content:center;align-items:center;height:20px;padding:0 6px;font-size:10.5px;font-weight:900;line-height:1;display:inline-flex}.toki-clr-badge{background:var(--toki-done-bg);height:20px;color:var(--toki-done-text);white-space:nowrap;border-radius:5px;flex-shrink:0;justify-content:center;align-items:center;padding:0 6px;font-size:10.5px;font-weight:800;line-height:1;display:inline-flex}.toki-missing-badge{background:var(--toki-brand);color:#fff;white-space:nowrap;border-radius:5px;flex-shrink:0;justify-content:center;align-items:center;height:20px;padding:0 6px;font-size:10.5px;font-weight:800;line-height:1;display:inline-flex}.toki-submeta-row{color:var(--toki-text-sub);flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;line-height:1.3;display:flex}.toki-author{color:var(--toki-text-sub);font-weight:700}.toki-genre{color:var(--toki-text-muted);text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-size:11.5px;font-weight:500;overflow:hidden}.toki-paid-pill{background:var(--toki-brand-soft);height:19px;color:var(--toki-brand);border-radius:4px;align-items:center;gap:3px;padding:0 6px;font-size:11px;font-weight:700;line-height:1;display:inline-flex}.toki-meta-box{flex-direction:column;gap:3px;margin-top:2px;display:flex}.toki-meta-row{color:var(--toki-text-sub);white-space:nowrap;text-overflow:ellipsis;align-items:center;gap:5px;font-size:12.5px;line-height:1.3;display:flex;overflow:hidden}.toki-meta-label{color:var(--toki-text-muted);font-size:12px;font-weight:600}.toki-ep-latest{color:var(--toki-brand);font-weight:800}.toki-ep-read{color:var(--toki-green);font-weight:800}.toki-date-sub{color:var(--toki-text-muted);font-variant-numeric:tabular-nums;font-size:11px}.toki-card-del-btn{width:32px;height:32px;color:var(--toki-text-muted);cursor:pointer;background:0 0;border:1px solid #0000;border-radius:8px;flex-shrink:0;padding:0;transition:background-color .15s,color .15s,border-color .15s}@media (hover:hover){.toki-card-del-btn:hover{background:var(--toki-brand-soft);border-color:var(--toki-brand-border);color:var(--toki-brand)}}.toki-actions{align-items:center;gap:8px;width:100%;display:flex}.toki-btn{text-align:center;cursor:pointer;white-space:nowrap;border:1px solid #0000;border-radius:9px;justify-content:center;align-items:center;gap:6px;min-width:0;height:38px;padding:0 14px;font-size:13px;font-weight:700;line-height:1;text-decoration:none;transition:background-color .16s,border-color .16s,color .16s,filter .16s,transform .12s;display:inline-flex}.toki-btn .btn-label{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.toki-btn-secondary{background:var(--toki-bg-muted-btn);border-color:var(--toki-border);color:var(--toki-text);flex:1}@media (hover:hover){.toki-btn-secondary:hover{background:var(--toki-bg-muted-btn-hover);border-color:var(--toki-border-strong)}}.toki-btn-primary{background:var(--toki-brand);color:#fff;flex:1.25;box-shadow:0 2px 8px #e6394638}@media (hover:hover){.toki-btn-primary:hover{background:var(--toki-brand-hover);color:#fff}}.toki-btn-start{background:var(--toki-blue);color:#fff;flex:1;box-shadow:0 2px 8px #2563eb33}@media (hover:hover){.toki-btn-start:hover{background:var(--toki-blue-hover);color:#fff}}.toki-btn-done{background:var(--toki-done-bg);color:var(--toki-done-text);cursor:default;flex:1}.toki-empty-box{text-align:center;background:var(--toki-bg);border:1px dashed var(--toki-border-dashed);border-radius:14px;flex-direction:column;align-items:center;gap:10px;padding:68px 20px;display:flex}.toki-empty-icon{background:var(--toki-bg-sub);width:52px;height:52px;color:var(--toki-text-muted);border-radius:14px;justify-content:center;align-items:center;display:flex}.toki-empty-title{color:var(--toki-text);font-size:16px;font-weight:800}.toki-empty-sub{color:var(--toki-text-muted);font-size:13px}.toki-toast-container{bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:2147483646;pointer-events:none;flex-direction:column-reverse;align-items:center;gap:8px;max-width:92vw;display:flex;position:fixed;left:50%;transform:translate(-50%)}.toki-toast{color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);text-align:center;background:#181c24f0;border:1px solid #ffffff1a;border-radius:999px;max-width:90vw;padding:11px 20px;font-size:13.5px;font-weight:700;line-height:1.3;transition:opacity .2s,transform .2s;animation:.22s ease-out toastFadeIn;box-shadow:0 8px 24px #0000003d}.toki-toast.success{background:#10b981f2}.toki-toast.error{background:#e63946f2}.toki-toast.hiding{opacity:0;transform:translateY(10px)}.toki-modal-backdrop,.toki-sync-modal-bg{z-index:2147483645;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);background:#0f121a94;justify-content:center;align-items:center;padding:16px;animation:.18s ease-out modalFadeIn;display:flex;position:fixed;inset:0}.toki-sync-modal-bg{z-index:2147483644}.toki-modal{background:var(--toki-modal-bg);border:1px solid var(--toki-border);text-align:center;border-radius:16px;width:340px;max-width:100%;padding:22px;animation:.22s ease-out forwards modalSlideIn;box-shadow:0 20px 45px #00000047}.toki-modal-title{color:var(--toki-text);margin-bottom:8px;font-size:17px;font-weight:800}.toki-modal-desc{color:var(--toki-text-sub);white-space:pre-line;margin-bottom:18px;font-size:13.5px;line-height:1.55}.toki-modal-btns{justify-content:center;gap:8px;display:flex}.toki-modal-btn{cursor:pointer;border:none;border-radius:10px;flex:1;gap:6px;height:40px;padding:0 14px;font-size:13.5px;font-weight:700}.toki-modal-btn.cancel{background:var(--toki-modal-cancel);color:var(--toki-text)}.toki-modal-btn.confirm{background:var(--toki-brand);color:#fff}.toki-modal-btn.primary{background:var(--toki-blue);color:#fff}.toki-recovery-modal{background:var(--toki-modal-bg);border:1px solid var(--toki-border);text-align:left;border-radius:16px;width:440px;max-width:100%;padding:22px;animation:.22s ease-out forwards modalSlideIn;box-shadow:0 20px 45px #00000047}.toki-modal-head-row{justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;display:flex}.toki-icon-close-btn{background:var(--toki-bg-sub);width:32px;height:32px;color:var(--toki-text-sub);cursor:pointer;border:1px solid #0000;border-radius:8px;flex-shrink:0;padding:0}@media (hover:hover){.toki-icon-close-btn:hover{background:var(--toki-bg-muted-btn-hover);color:var(--toki-text)}}.toki-recovery-modal .toki-spinner{border:3.5px solid var(--toki-border);border-top-color:var(--toki-brand);border-radius:50%;width:36px;height:36px;margin:22px auto;animation:.9s linear infinite toki-spin}.toki-recovery-item{border:1px solid var(--toki-border);cursor:pointer;background:var(--toki-bg-sub);border-radius:10px;align-items:center;gap:12px;margin-bottom:8px;padding:11px;transition:border-color .16s,background-color .16s,transform .16s;display:flex}@media (hover:hover){.toki-recovery-item:hover{border-color:var(--toki-brand);background:var(--toki-brand-soft);transform:translateY(-1px)}}.toki-sync-modal-box{background:var(--toki-modal-bg);border:1px solid var(--toki-border);text-align:left;border-radius:18px;width:510px;max-width:100%;max-height:90vh;padding:20px 22px;animation:.22s ease-out forwards modalSlideIn;position:relative;overflow-y:auto;box-shadow:0 20px 50px #00000052}.toki-sheet-handle{display:none}.toki-sync-title{color:var(--toki-text);justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:17.5px;font-weight:800;display:flex}.toki-sync-title-left{align-items:center;gap:8px;min-width:0;display:flex}.toki-sync-title-right{flex-shrink:0;align-items:center;gap:6px;display:flex}.toki-sec-banner{background:var(--toki-bg-sub);border:1px solid var(--toki-border);color:var(--toki-text-sub);border-radius:10px;margin-bottom:12px;padding:10px 12px;font-size:12px;line-height:1.5}.toki-sec-banner.active{background:var(--toki-amber-soft);color:var(--toki-amber);border-color:#d9770673;font-weight:600}.toki-sync-section{background:var(--toki-bg-sub);border:1px solid var(--toki-border);border-radius:12px;margin-bottom:12px;padding:14px;transition:opacity .2s}.toki-sync-section-header{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;display:flex}.toki-sync-section-title{color:var(--toki-text);align-items:center;gap:6px;font-size:13.5px;font-weight:800;display:inline-flex}.toki-sync-section-sub{color:var(--toki-text-muted);font-size:11px;font-weight:600}.toki-sync-input{border:1px solid var(--toki-border-strong);background:var(--toki-bg-input);width:100%;height:38px;color:var(--toki-text);border-radius:8px;padding:0 12px;font-size:13px}.toki-sync-btn{cursor:pointer;background:var(--toki-bg);height:38px;color:var(--toki-text);border:1px solid var(--toki-border-strong);white-space:nowrap;border-radius:8px;gap:6px;padding:0 12px;font-size:12.5px;font-weight:700;transition:all .15s}.toki-sync-btn.primary{background:var(--toki-blue);color:#fff;border-color:var(--toki-blue)}.toki-sync-btn.success{background:var(--toki-green);color:#fff;border-color:var(--toki-green)}.toki-sync-btn.cancel{background:var(--toki-modal-cancel);color:var(--toki-text);border-color:var(--toki-border)}@media (hover:hover){.toki-sync-btn:hover:not(:disabled){filter:brightness(.96)}}.toki-sync-btn:disabled{opacity:.5;cursor:not-allowed}.status-toggle{background:var(--toki-bg-muted-btn);height:28px;color:var(--toki-text-sub);border:1px solid var(--toki-border-strong);cursor:pointer;white-space:nowrap;border-radius:999px;padding:0 11px;font-size:11.5px;font-weight:700}.status-toggle.on{background:var(--toki-green-soft);color:var(--toki-green);border-color:#10b98166}.toki-transfer-field{margin-bottom:8px}.toki-transfer-label-row{justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;display:flex}.toki-transfer-label{color:var(--toki-text);font-size:12px;font-weight:700}.toki-transfer-hint{color:var(--toki-text-sub);margin-top:6px;font-size:11.5px;line-height:1.45}.toki-transfer-textarea{border:1px solid var(--toki-border-strong);background:var(--toki-bg-input);width:100%;height:86px;color:var(--toki-text);resize:vertical;word-break:break-all;border-radius:8px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}.toki-transfer-textarea:focus{border-color:var(--toki-blue);outline:none}.toki-transfer-stats{color:var(--toki-green);background:var(--toki-green-soft);border:1px solid #10b9814d;border-radius:8px;margin-bottom:10px;padding:8px 10px;font-size:12px}.toki-transfer-btn-row{gap:8px;margin-top:6px;display:flex}.toki-transfer-btn-row .btn-merge{flex:1.4}.toki-transfer-btn-row .btn-sub{flex:.85}.toki-transfer-check{color:var(--toki-text-sub);cursor:pointer;-webkit-user-select:none;user-select:none;align-items:center;gap:7px;margin:4px 0 6px;font-size:12px;font-weight:600;display:inline-flex}.toki-mini-btn{border:1px solid var(--toki-border-strong);background:var(--toki-bg);height:28px;color:var(--toki-text-sub);cursor:pointer;border-radius:6px;gap:5px;padding:0 10px;font-size:11.5px;font-weight:700}@media (hover:hover){.toki-mini-btn:hover{border-color:var(--toki-blue);color:var(--toki-blue)}}.toki-export-controls,.toki-gist-controls{align-items:center;gap:8px;display:flex}.toki-export-select{flex:1;min-width:0;font-weight:600}.toki-export-btn-group,.toki-gist-action-group{flex-shrink:0;gap:6px;display:flex}.toki-gist-controls{margin-bottom:8px}.toki-gist-controls .toki-token-field{flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.toki-sync-footer{justify-content:space-between;align-items:center;gap:10px;padding-top:4px;display:flex}.toki-sync-footer .toki-close-btn{padding:0 22px}.toki-mobile button,.toki-mobile .toki-btn,.toki-mobile select{-webkit-tap-highlight-color:transparent;touch-action:manipulation}@media (hover:none){.toki-mobile .toki-btn:active,.toki-mobile .toki-ctrl-btn:active,.toki-mobile .toki-stat-chip:active,.toki-mobile .toki-util-btn:active{opacity:.85;transform:scale(.97)}}.toki-mobile .toki-top-bar{flex-direction:column;align-items:stretch;gap:8px;margin-bottom:10px}.toki-mobile .toki-category-tabs{width:100%;display:flex}.toki-mobile .toki-tab-btn{flex:1;gap:5px;height:42px;padding:0 6px;font-size:13.5px}.toki-mobile .toki-utility-group{grid-template-columns:1fr 1.15fr;gap:8px;width:100%;display:grid}.toki-mobile .toki-util-btn,.toki-mobile .toki-scan-split{width:100%;height:42px}.toki-mobile .toki-scan-btn{flex:1}.toki-mobile .toki-scan-force-btn{width:40px}.toki-mobile .toki-toolbar-card{border-radius:12px;gap:8px;margin-bottom:12px;padding:10px 12px}.toki-mobile .toki-search-wrap{border-radius:9px;width:100%;height:40px}.toki-mobile .toki-search-input{font-size:14px}.toki-mobile .toki-stat-chips{-webkit-overflow-scrolling:touch;scrollbar-width:none;flex-wrap:nowrap;margin:0 -4px;padding:0 4px 2px;overflow-x:auto}.toki-mobile .toki-stat-chips::-webkit-scrollbar{display:none}.toki-mobile .toki-stat-chip{flex-shrink:0;height:36px;padding:0 12px;font-size:12.5px}.toki-mobile .toki-mobile-controls-grid{flex-direction:column;gap:7px;width:100%;display:flex}.toki-mobile .toki-mobile-ctrl-row{align-items:center;gap:6px;width:100%;display:flex}.toki-mobile .toki-sort-native{border:1px solid var(--toki-border);background:var(--toki-bg-sub);min-width:0;height:38px;color:var(--toki-text);border-radius:8px;flex:1.25;padding:0 10px;font-size:12.5px;font-weight:700}.toki-mobile .toki-mobile-ctrl-row .toki-ctrl-btn{height:38px}.toki-mobile .toki-mobile-genre-btn{flex:1;justify-content:space-between;min-width:0}.toki-mobile .toki-mobile-pin-row{align-items:center;gap:6px;width:100%;display:flex}.toki-mobile .toki-mobile-pin-row .toki-ctrl-btn{flex:1;height:36px;padding:0 8px;font-size:12px}.toki-mobile .toki-card{border-radius:13px;gap:10px;padding:12px}.toki-mobile .toki-thumb{width:72px;height:96px}.toki-mobile .toki-title{font-size:15px}.toki-mobile .toki-card-del-btn{background:var(--toki-bg-sub);width:34px;height:34px}.toki-mobile .toki-actions{gap:8px}.toki-mobile .toki-actions .toki-btn{border-radius:10px;height:44px;font-size:13px}.toki-genre-sheet-backdrop{z-index:2147483644;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);background:#0f121a94;justify-content:center;align-items:flex-end;animation:.16s ease-out modalFadeIn;display:flex;position:fixed;inset:0}.toki-genre-sheet{background:var(--toki-modal-bg);width:100%;max-height:82vh;padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain;border-radius:20px 20px 0 0;flex-direction:column;gap:12px;animation:.22s cubic-bezier(.22,1,.36,1) forwards sheetSlideUp;display:flex}.toki-genre-sheet-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:2px 0;display:grid;overflow-y:auto}.toki-genre-sheet-grid .toki-genre-item{border-radius:9px;height:40px;font-size:13px}.toki-mobile .toki-sync-modal-bg{align-items:flex-end;padding:0}.toki-mobile .toki-sync-modal-box{width:100%;max-width:100%;max-height:90vh;padding:12px 16px calc(18px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain;border-bottom:none;border-radius:20px 20px 0 0;animation:.24s cubic-bezier(.22,1,.36,1) forwards sheetSlideUp}.toki-mobile .toki-sheet-handle{background:var(--toki-border-strong);border-radius:999px;flex-shrink:0;width:40px;height:4px;margin:0 auto 10px;display:block}.toki-mobile .toki-export-controls,.toki-mobile .toki-gist-controls{flex-direction:column;align-items:stretch}.toki-mobile .toki-sync-input{height:44px;font-size:13.5px}.toki-mobile .toki-export-btn-group{grid-template-columns:1.3fr 1fr;gap:8px;display:grid}.toki-mobile .toki-gist-action-group{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;display:grid}.toki-mobile .toki-sync-btn{height:44px;font-size:13px}.toki-mobile .toki-transfer-btn-row{grid-template-columns:1fr 1fr;gap:8px;display:grid}.toki-mobile .toki-transfer-btn-row .btn-merge{grid-column:1/-1;height:46px}.toki-mobile .toki-sync-footer{grid-template-columns:1.35fr 1fr;gap:8px;display:grid}.toki-mobile .toki-sync-footer .toki-ctrl-btn,.toki-mobile .toki-sync-footer .toki-close-btn{width:100%;height:44px}";
 	var f = Symbol.for("pv");
 	var o = 0;
 	Array.isArray;
@@ -4281,6 +4277,7 @@
 		if (themeObserverBound || typeof document === "undefined") return;
 		themeObserverBound = true;
 		themeSignal.value = detectHostTheme();
+		compactViewportSignal.value = detectCompactViewport();
 		new MutationObserver(() => {
 			const next = detectHostTheme();
 			if (themeSignal.value !== next) themeSignal.value = next;
@@ -4288,11 +4285,20 @@
 			attributes: true,
 			attributeFilter: ["data-theme", "class"]
 		});
+		if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+			const mq = window.matchMedia("(max-width: 768px)");
+			const syncViewport = () => {
+				const nextCompact = detectCompactViewport();
+				if (compactViewportSignal.value !== nextCompact) compactViewportSignal.value = nextCompact;
+			};
+			if (typeof mq.addEventListener === "function") mq.addEventListener("change", syncViewport);
+			window.addEventListener("resize", syncViewport, { passive: true });
+		}
 	}
 	function ShadowShell(props) {
 		const theme = themeSignal.value;
 		return a("div", {
-			className: `toki-shadow-root ${isMobile ? "toki-mobile" : "toki-pc"}`,
+			className: `toki-shadow-root ${compactViewportSignal.value ? "toki-mobile" : "toki-pc"}`,
 			"data-theme": theme,
 			children: [a("style", { children: marker_default }), props.children]
 		});
@@ -4301,6 +4307,481 @@
 		const shadow = hostElement.shadowRoot ?? hostElement.attachShadow({ mode: "open" });
 		Q(a(ShadowShell, { children: vnode }), shadow);
 		return shadow;
+	}
+	function IconSearch({ size = 15, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.2",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [a("circle", {
+				cx: "11",
+				cy: "11",
+				r: "8"
+			}), a("path", { d: "m21 21-4.3-4.3" })]
+		});
+	}
+	function IconX({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.4",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [a("path", { d: "M18 6 6 18" }), a("path", { d: "m6 6 12 12" })]
+		});
+	}
+	function IconCheck({ size = 13, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.6",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: a("path", { d: "M20 6 9 17l-5-5" })
+		});
+	}
+	function IconChevronDown({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.3",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: a("path", { d: "m6 9 6 6 6-6" })
+		});
+	}
+	function IconRefresh({ size = 15, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.2",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [
+				a("path", { d: "M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" }),
+				a("path", { d: "M3 3v5h5" }),
+				a("path", { d: "M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" }),
+				a("path", { d: "M16 16h5v5" })
+			]
+		});
+	}
+	function IconZap({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "currentColor",
+			stroke: "currentColor",
+			strokeWidth: "1.6",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: a("polygon", { points: "13 2 3 14 12 14 11 22 21 10 12 10 13 2" })
+		});
+	}
+	function IconCloud({ size = 15, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: a("path", { d: "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" })
+		});
+	}
+	function IconShield({ size = 15, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [a("path", { d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" }), a("path", { d: "m9 12 2 2 4-4" })]
+		});
+	}
+	function IconRotateCcw({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.2",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [a("path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" }), a("path", { d: "M3 3v5h5" })]
+		});
+	}
+	function IconArrowDown({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.3",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [a("path", { d: "M12 5v14" }), a("path", { d: "m19 12-7 7-7-7" })]
+		});
+	}
+	function IconArrowUp({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.3",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [a("path", { d: "M12 19V5" }), a("path", { d: "m5 12 7-7 7 7" })]
+		});
+	}
+	function IconPin({ size = 13, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.2",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [a("path", { d: "M12 17v5" }), a("path", { d: "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" })]
+		});
+	}
+	function IconTrash({ size = 15, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [
+				a("path", { d: "M3 6h18" }),
+				a("path", { d: "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" }),
+				a("path", { d: "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" })
+			]
+		});
+	}
+	function IconPlay({ size = 13, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "currentColor",
+			stroke: "currentColor",
+			strokeWidth: "1.5",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: a("polygon", { points: "6 4 20 12 6 20 6 4" })
+		});
+	}
+	function IconGrid({ size = 15, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [
+				a("rect", {
+					width: "7",
+					height: "7",
+					x: "3",
+					y: "3",
+					rx: "1.5"
+				}),
+				a("rect", {
+					width: "7",
+					height: "7",
+					x: "14",
+					y: "3",
+					rx: "1.5"
+				}),
+				a("rect", {
+					width: "7",
+					height: "7",
+					x: "14",
+					y: "14",
+					rx: "1.5"
+				}),
+				a("rect", {
+					width: "7",
+					height: "7",
+					x: "3",
+					y: "14",
+					rx: "1.5"
+				})
+			]
+		});
+	}
+	function IconList({ size = 15, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [
+				a("path", { d: "M8 6h13" }),
+				a("path", { d: "M8 12h13" }),
+				a("path", { d: "M8 18h13" }),
+				a("path", { d: "M3 6h.01" }),
+				a("path", { d: "M3 12h.01" }),
+				a("path", { d: "M3 18h.01" })
+			]
+		});
+	}
+	function IconBookOpen({ size = 15, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [a("path", { d: "M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" }), a("path", { d: "M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" })]
+		});
+	}
+	function IconFeather({ size = 15, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [
+				a("path", { d: "M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z" }),
+				a("path", { d: "M16 8 2 22" }),
+				a("path", { d: "M17.5 15H9" })
+			]
+		});
+	}
+	function IconFilter({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: a("polygon", { points: "22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" })
+		});
+	}
+	function IconCopy({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [a("rect", {
+				width: "14",
+				height: "14",
+				x: "8",
+				y: "8",
+				rx: "2",
+				ry: "2"
+			}), a("path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" })]
+		});
+	}
+	function IconDownload({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [
+				a("path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }),
+				a("polyline", { points: "7 10 12 15 17 10" }),
+				a("line", {
+					x1: "12",
+					x2: "12",
+					y1: "15",
+					y2: "3"
+				})
+			]
+		});
+	}
+	function IconUpload({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [
+				a("path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }),
+				a("polyline", { points: "17 8 12 3 7 8" }),
+				a("line", {
+					x1: "12",
+					x2: "12",
+					y1: "3",
+					y2: "15"
+				})
+			]
+		});
+	}
+	function IconFolder({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: a("path", { d: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" })
+		});
+	}
+	function IconBell({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [a("path", { d: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" }), a("path", { d: "M10.3 21a1.94 1.94 0 0 0 3.4 0" })]
+		});
+	}
+	function IconLink({ size = 14, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [a("path", { d: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" }), a("path", { d: "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" })]
+		});
+	}
+	function IconLock({ size = 13, className }) {
+		return a("svg", {
+			className,
+			width: size,
+			height: size,
+			viewBox: "0 0 24 24",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "2.1",
+			strokeLinecap: "round",
+			strokeLinejoin: "round",
+			"aria-hidden": "true",
+			children: [a("rect", {
+				width: "18",
+				height: "11",
+				x: "3",
+				y: "11",
+				rx: "2",
+				ry: "2"
+			}), a("path", { d: "M7 11V7a5 5 0 0 1 10 0v4" })]
+		});
 	}
 	function formatCountdown(ms) {
 		const totalSecs = Math.max(0, Math.floor(ms / 1e3));
@@ -4312,10 +4793,10 @@
 	}
 	function resolveGistErrorMessage(err) {
 		const errObj = err && typeof err === "object" ? err : {};
-		if (errObj.status === 401) return "❌ 인증 실패: 유효하지 않거나 만료된 GitHub 토큰입니다.";
-		if (errObj.status === 403) return TokiGist.isRateLimited() ? "⚠️ GitHub API 호출 한도가 일시 소진되었습니다. 잠시 후 다시 시도하세요." : "❌ 권한 거부(403): 토큰에 gist 권한(Scope)이 체크되어 있는지 확인하세요.";
-		if (errObj.status === 429) return "⚠️ 요청이 너무 많습니다(429). 잠시 후 다시 시도하세요.";
-		return `❌ 연결 오류: ${errObj.message || "토큰 권한 또는 네트워크 상태를 확인하세요."}`;
+		if (errObj.status === 401) return "인증 실패: 유효하지 않거나 만료된 GitHub 토큰입니다.";
+		if (errObj.status === 403) return TokiGist.isRateLimited() ? "GitHub API 호출 한도가 일시 소진되었습니다. 잠시 후 다시 시도하세요." : "권한 거부(403): 토큰에 gist 권한(Scope)이 체크되어 있는지 확인하세요.";
+		if (errObj.status === 429) return "요청이 너무 많습니다(429). 잠시 후 다시 시도하세요.";
+		return `연결 오류: ${errObj.message || "토큰 권한 또는 네트워크 상태를 확인하세요."}`;
 	}
 	async function copyTextToClipboard(text) {
 		if (navigator.clipboard?.writeText) try {
@@ -4334,6 +4815,7 @@
 	}
 	function SyncCenterModalBody(props) {
 		storeRevisionSignal.value;
+		const isCompact = compactViewportSignal.value;
 		const isSecMode = securityModeSignal.value;
 		const isSync = syncEnabledSignal.value;
 		const [scope, setScope] = d$2("delta_auto");
@@ -4357,13 +4839,13 @@
 			e.stopPropagation();
 		};
 		const anchorTs = getLastSyncAnchorTimestamp();
-		const anchorText = anchorTs > 0 ? formatDateTime(anchorTs) : "기록 없음 (전체 내보내기로 자동 전환)";
+		const anchorText = anchorTs > 0 ? formatDateTime(anchorTs) : "기록 없음 (전체 내보내기 자동 전환)";
 		const { isDelta, sinceTimestamp, workCount, deletedCount } = buildSyncPayload(scope)._meta;
 		const rate = TokiGist.getRateLimit();
 		const showRateBox = isSync && TokiGist.hasToken() && rate.remaining !== -1;
 		const isRateLimited = TokiGist.isRateLimited();
 		const tokenPlaceholder = TokiGist.hasToken() ? `저장된 토큰 (${TokiGist.getMaskedToken()}) — 변경 시 새 토큰 입력` : "GitHub Access Token (ghp_...)";
-		const connectBtnLabel = isConnecting ? "⏳ 연결 확인 중..." : isMobile ? "🔗 토큰 검증 및 Gist 동기화 연결" : "🔗 토큰 연결";
+		const connectBtnLabel = isConnecting ? "연결 확인 중..." : isCompact ? "토큰 검증 및 Gist 동기화 연결" : "토큰 연결";
 		const handleGenerateCode = async () => {
 			try {
 				const res = await exportSyncText(scope);
@@ -4373,9 +4855,9 @@
 					textareaRef.current?.focus();
 					textareaRef.current?.select();
 				});
-				showToast(await copyTextToClipboard(res.code) ? `📋 압축 텍스트 코드(${res.compressedLength.toLocaleString()}자)가 클립보드에 복사되었습니다!` : "📋 압축 코드가 생성되었습니다. 텍스트를 복사해 전달하세요.", "success");
+				showToast(await copyTextToClipboard(res.code) ? `압축 텍스트 코드(${res.compressedLength.toLocaleString()}자)가 클립보드에 복사되었습니다.` : "압축 코드가 생성되었습니다. 텍스트를 복사해 전달하세요.", "success");
 			} catch (err) {
-				showToast(`❌ 코드 생성 실패: ${err instanceof Error ? err.message : "오류"}`, "error");
+				showToast(`코드 생성 실패: ${err instanceof Error ? err.message : "오류"}`, "error");
 			}
 		};
 		const handlePasteClipboard = async () => {
@@ -4391,7 +4873,7 @@
 					return;
 				}
 				setSyncText(clipText.trim());
-				showToast("📋 클립보드에서 코드를 붙여넣었습니다.", "success");
+				showToast("클립보드에서 코드를 붙여넣었습니다.", "success");
 			} catch {
 				showToast("클립보드 읽기 권한이 거부되었습니다. 직접 붙여넣어 주세요.", "error");
 				textareaRef.current?.focus();
@@ -4405,7 +4887,7 @@
 				return;
 			}
 			if (mode === "overwrite") {
-				if (!await showConfirm("⚠️ 덮어쓰기 확인", "전체 데이터 코드는 기존 북마크를 덮어쓰며, 변경분(Delta) 코드는 충돌 항목을 가져온 코드 기준으로 강제 덮어씁니다. 계속하시겠습니까?")) return;
+				if (!await showConfirm("덮어쓰기 확인", "전체 데이터 코드는 기존 북마크를 덮어쓰며, 변경분(Delta) 코드는 충돌 항목을 가져온 코드 기준으로 강제 덮어씁니다. 계속하시겠습니까?")) return;
 			}
 			try {
 				const res = await importSyncText(raw, mode);
@@ -4413,20 +4895,22 @@
 				if (autoPushAfterImport && TokiGist.getMode() && !TokiGist.isSecurityMode()) TokiGist.push(true);
 				const deltaTag = res.isDelta ? "변경분 " : "";
 				const delTag = res.deletedAppliedCount > 0 ? `, 삭제 ${res.deletedAppliedCount}건 반영` : "";
-				showToast(mode === "smart_merge" ? `✅ ${deltaTag}스마트 병합 완료! (작품 ${res.importedWorkCount}건 병합${delTag} / 총 ${res.totalWorkCount}개)` : `✅ ${deltaTag}덮어쓰기 복원 완료! (총 ${res.totalWorkCount}개 작품)`, "success");
+				showToast(mode === "smart_merge" ? `${deltaTag}스마트 병합 완료! (작품 ${res.importedWorkCount}건 병합${delTag} / 총 ${res.totalWorkCount}개)` : `${deltaTag}덮어쓰기 복원 완료! (총 ${res.totalWorkCount}개 작품)`, "success");
 			} catch (err) {
-				showToast(`❌ 코드 복원 실패: ${err instanceof Error ? err.message : "데이터 형식을 확인하세요."}`, "error");
+				showToast(`코드 복원 실패: ${err instanceof Error ? err.message : "데이터 형식을 확인하세요."}`, "error");
 			}
 		};
-		const handleSecurityToggle = (enabled) => {
-			TokiGist.setSecurityMode(enabled);
+		const handleSecurityToggle = () => {
+			const next = !isSecMode;
+			TokiGist.setSecurityMode(next);
 			syncSignalsFromStorage();
-			showToast(enabled ? "🔒 보안 시설 모드가 활성화되었습니다. 모든 외부 Gist API 통신이 차단됩니다." : "🔓 보안 시설 모드가 해제되었습니다.", "success");
+			showToast(next ? "보안 시설 모드가 활성화되었습니다. 모든 외부 Gist API 통신이 차단됩니다." : "보안 시설 모드가 해제되었습니다.", "success");
 		};
-		const handleAutoNoticeToggle = (checked) => {
-			setAutoNotice(checked);
-			TokiPreferences.setAutoScanNotice(checked);
-			showToast(checked ? "🔔 자동 스캔 알림이 활성화되었습니다." : "🔕 자동 스캔 알림이 비활성화되었습니다.", "success");
+		const handleAutoNoticeToggle = () => {
+			const next = !autoNotice;
+			setAutoNotice(next);
+			TokiPreferences.setAutoScanNotice(next);
+			showToast(next ? "자동 스캔 알림이 활성화되었습니다." : "자동 스캔 알림이 비활성화되었습니다.", "success");
 		};
 		const applyInitialSync = async (opts) => {
 			TokiGist.setCredentials(opts.token, opts.gistId);
@@ -4439,7 +4923,7 @@
 				TokiGist.disable();
 				setIsConnecting(false);
 				syncSignalsFromStorage();
-				showToast("❌ 초기 동기화 실패: 네트워크 또는 토큰 권한을 확인하세요.", "error");
+				showToast("초기 동기화 실패: 네트워크 또는 토큰 권한을 확인하세요.", "error");
 				return;
 			}
 			if (opts.mode !== "overwrite") TokiGist.push(true);
@@ -4456,7 +4940,7 @@
 		const handleToggleOrConnect = async () => {
 			if (isSecMode || isConnecting) return;
 			if (TokiGist.getMode()) {
-				if (await showConfirm("⚠️ 동기화 해제", "연결을 해제하시겠습니까? 토큰 정보가 삭제됩니다.")) {
+				if (await showConfirm("동기화 해제", "연결을 해제하시겠습니까? 저장된 토큰 정보가 제거됩니다.")) {
 					TokiGist.disable();
 					setTokenInput("");
 					syncSignalsFromStorage();
@@ -4505,12 +4989,12 @@
 				TokiGist.setCredentials(typed, void 0);
 				setTokenInput("");
 			}
-			showToast("☁️ 서버에서 데이터를 가져오는 중...");
+			showToast("서버에서 데이터를 가져오는 중...");
 			const success = await TokiGist.pull({ waitLock: true });
 			setNowTick(TokiGist.getNow());
 			syncSignalsFromStorage();
-			if (success) showToast("✅ 다운로드 완료!", "success");
-			else showToast("❌ 다운로드 실패: 토큰 권한 또는 네트워크 확인", "error");
+			if (success) showToast("다운로드 완료!", "success");
+			else showToast("다운로드 실패: 토큰 권한 또는 네트워크 확인", "error");
 		};
 		const handleManualPush = () => {
 			const typed = TokiGist.sanitizeToken(tokenInput);
@@ -4530,56 +5014,49 @@
 				if (e.target === e.currentTarget) props.onClose();
 			},
 			children: a("div", {
-				className: "toki-sync-modal-box toki-unified-sync-modal",
+				className: "toki-sync-modal-box",
 				onKeyDown: stopHostKeys,
 				onKeyUp: stopHostKeys,
 				children: [
 					a("div", { className: "toki-sheet-handle" }),
 					a("div", {
 						className: "toki-sync-title",
-						style: { marginBottom: "8px" },
-						children: [a("span", { children: "☁️ 동기화 및 백업 센터" }), a("label", {
-							className: `toki-pin-toggle ${isSecMode ? "sec-active" : ""}`,
-							style: {
-								padding: "5px 10px",
-								borderRadius: "20px",
-								fontSize: "12px",
-								margin: 0,
-								flexShrink: 0,
-								borderColor: isSecMode ? "#e67e22" : "var(--toki-border)",
-								background: isSecMode ? "rgba(230, 126, 34, 0.14)" : "var(--toki-bg-sub)",
-								color: isSecMode ? "#e67e22" : "var(--toki-text-sub)"
-							},
-							children: [
-								a("input", {
-									type: "checkbox",
-									checked: isSecMode,
-									onChange: (e) => handleSecurityToggle(e.currentTarget.checked)
-								}),
-								" ",
-								"🔒 보안 시설 모드"
-							]
+						children: [a("div", {
+							className: "toki-sync-title-left",
+							children: [a(IconCloud, { size: 19 }), a("span", { children: "동기화 및 백업 센터" })]
+						}), a("div", {
+							className: "toki-sync-title-right",
+							children: [a("button", {
+								type: "button",
+								className: `toki-ctrl-btn ${isSecMode ? "active" : ""}`,
+								style: {
+									height: "32px",
+									padding: "0 10px",
+									borderRadius: "999px",
+									fontSize: "12px",
+									borderColor: isSecMode ? "rgba(217, 119, 6, 0.5)" : void 0,
+									background: isSecMode ? "var(--toki-amber-soft)" : void 0,
+									color: isSecMode ? "var(--toki-amber)" : void 0
+								},
+								"aria-pressed": isSecMode,
+								onClick: handleSecurityToggle,
+								children: [a(IconShield, { size: 13 }), a("span", { children: "보안 모드" })]
+							}), a("button", {
+								type: "button",
+								className: "toki-icon-close-btn",
+								"aria-label": "닫기",
+								onClick: props.onClose,
+								children: a(IconX, { size: 15 })
+							})]
 						})]
 					}),
 					a("div", {
 						className: `toki-sec-banner ${isSecMode ? "active" : ""}`,
-						children: a("div", {
-							style: {
-								fontSize: "11.5px",
-								color: isSecMode ? "#d35400" : "var(--toki-text-sub)",
-								fontWeight: isSecMode ? 700 : 500,
-								lineHeight: 1.45
-							},
-							children: isSecMode ? a($, { children: [
-								"🔒 ",
-								a("b", { children: "보안 시설 모드 작동 중" }),
-								" — 반도체 FAB 등 DLP 감시 환경을 위해 외부 Gist API 통신을 0패킷으로 완벽 차단합니다. 아래 압축 텍스트 브릿지를 사용하세요."
-							] }) : a($, { children: [
-								"💡 파일 업로드가 제한된 보안 PC(FAB 등)에서는 우측 상단 ",
-								a("b", { children: "🔒 보안 시설 모드" }),
-								"를 켜고 아래 압축 텍스트 코드로 안전하게 동기화하세요."
-							] })
-						})
+						children: isSecMode ? a($, { children: [a("b", { children: "보안 시설 모드 작동 중" }), " — DLP 감시 환경을 위해 외부 Gist API 통신을 0패킷으로 차단합니다. 아래 압축 텍스트 브릿지를 사용하세요."] }) : a($, { children: [
+							"파일 업로드가 제한된 환경에서는 우측 상단 ",
+							a("b", { children: "보안 모드" }),
+							"를 켜고 아래 압축 텍스트 코드로 안전하게 기기 간 동기화하세요."
+						] })
 					}),
 					a("div", {
 						className: "toki-sync-section",
@@ -4588,7 +5065,7 @@
 								className: "toki-sync-section-header",
 								children: [a("span", {
 									className: "toki-sync-section-title",
-									children: "📋 무파일 압축 텍스트 브릿지 & 파일 백업"
+									children: [a(IconCopy, { size: 14 }), a("span", { children: "압축 텍스트 브릿지 & 파일 백업" })]
 								}), a("span", {
 									className: "toki-sync-section-sub",
 									children: ["기준: ", anchorText]
@@ -4605,23 +5082,23 @@
 										children: [
 											a("option", {
 												value: "delta_auto",
-												children: "⚡ 변경분만 (마지막 동기화 이후 · 권장)"
+												children: "변경분만 (마지막 동기화 이후 · 권장)"
 											}),
 											a("option", {
 												value: "delta_12h",
-												children: "🕒 최근 12시간 이내 변경분"
+												children: "최근 12시간 이내 변경분"
 											}),
 											a("option", {
 												value: "delta_24h",
-												children: "📅 최근 24시간 이내 변경분"
+												children: "최근 24시간 이내 변경분"
 											}),
 											a("option", {
 												value: "delta_7d",
-												children: "🗓️ 최근 7일 이내 변경분"
+												children: "최근 7일 이내 변경분"
 											}),
 											a("option", {
 												value: "full",
-												children: "📦 전체 북마크 데이터 (Full)"
+												children: "전체 북마크 데이터 (Full)"
 											})
 										]
 									}), a("div", {
@@ -4630,13 +5107,13 @@
 											type: "button",
 											className: "toki-sync-btn primary",
 											onClick: () => void handleGenerateCode(),
-											children: "📋 코드 생성·복사"
+											children: [a(IconCopy, { size: 13 }), a("span", { children: "코드 생성·복사" })]
 										}), a("button", {
 											type: "button",
 											className: "toki-sync-btn",
 											title: "JSON 파일로 기기에 저장",
 											onClick: () => downloadBackupFile(),
-											children: "💾 파일 저장"
+											children: [a(IconDownload, { size: 13 }), a("span", { children: "파일 저장" })]
 										})]
 									})]
 								}), a("div", {
@@ -4666,7 +5143,6 @@
 							exportStats && a("div", {
 								className: "toki-transfer-stats",
 								children: [
-									"✅ ",
 									a("b", { children: "압축 완료:" }),
 									" 작품 ",
 									a("b", { children: [exportStats.workCount, "개"] }),
@@ -4697,14 +5173,14 @@
 										type: "button",
 										className: "toki-mini-btn",
 										onClick: () => void handlePasteClipboard(),
-										children: "📋 클립보드 붙여넣기"
+										children: [a(IconCopy, { size: 12 }), a("span", { children: "붙여넣기" })]
 									})]
 								}), a("textarea", {
 									ref: textareaRef,
 									className: "toki-transfer-textarea",
 									value: syncText,
 									onInput: (e) => setSyncText(e.currentTarget.value),
-									placeholder: "위 [📋 코드 생성·복사]를 누르면 압축 코드가 생성됩니다.\n다른 기기에서 가져올 때는 여기에 TM1:... 코드나 JSON을 붙여넣고 아래 복원 버튼을 누르세요."
+									placeholder: "위 [코드 생성·복사]를 누르면 압축 코드가 생성됩니다.\n다른 기기에서 가져올 때는 여기에 TM1:... 코드나 JSON을 붙여넣고 아래 복원 버튼을 누르세요."
 								})]
 							}),
 							isSync && !isSecMode && a("label", {
@@ -4722,20 +5198,20 @@
 										type: "button",
 										className: "toki-sync-btn success btn-merge",
 										onClick: () => void handleImportCode("smart_merge"),
-										children: "✨ 스마트 병합 복원 (권장)"
+										children: [a(IconCheck, { size: 14 }), a("span", { children: "스마트 병합 복원 (권장)" })]
 									}),
 									a("button", {
 										type: "button",
 										className: "toki-sync-btn btn-sub",
 										onClick: () => void handleImportCode("overwrite"),
-										children: "⚠️ 덮어쓰기"
+										children: a("span", { children: "덮어쓰기" })
 									}),
 									a("button", {
 										type: "button",
 										className: "toki-sync-btn btn-sub",
 										title: "백업 파일(.json/.txt)에서 불러오기",
 										onClick: () => openBackupFileImport(),
-										children: "📂 파일 열기"
+										children: [a(IconFolder, { size: 13 }), a("span", { children: "파일 열기" })]
 									})
 								]
 							})
@@ -4754,12 +5230,13 @@
 								style: { marginBottom: "8px" },
 								children: [a("span", {
 									className: "toki-sync-section-title",
-									children: "☁️ GitHub Gist 자동 웹 동기화"
-								}), a("span", {
+									children: [a(IconCloud, { size: 14 }), a("span", { children: "GitHub Gist 자동 웹 동기화" })]
+								}), a("button", {
+									type: "button",
 									className: `status-toggle ${isSync ? "on" : ""}`,
 									title: "클릭하여 연결 상태 전환",
 									onClick: () => void handleToggleOrConnect(),
-									children: isSecMode ? "🔒 보안 차단됨" : isConnecting ? "연결 확인 중..." : isSync ? "연결됨 (클릭 시 해제)" : "미연결 (클릭 시 연결)"
+									children: isSecMode ? "보안 차단됨" : isConnecting ? "연결 확인 중..." : isSync ? "연결됨 (해제)" : "미연결 (연결)"
 								})]
 							}),
 							a("details", {
@@ -4771,10 +5248,10 @@
 								},
 								children: [a("summary", {
 									style: {
-										fontWeight: "bold",
+										fontWeight: 700,
 										color: "var(--toki-text-sub)"
 									},
-									children: "📖 GitHub Personal Access Token (classic) 발급 방법"
+									children: "GitHub Personal Access Token (classic) 발급 방법"
 								}), a("ol", {
 									style: {
 										paddingLeft: "18px",
@@ -4785,7 +5262,7 @@
 									children: [a("li", { children: "GitHub Settings → Developer settings → Personal access tokens → Tokens (classic)" }), a("li", { children: [
 										"Generate new token → ",
 										a("b", { children: "gist" }),
-										" 권한 체크 ✅ 후 발급된 토큰 입력"
+										" 권한 체크 후 발급된 토큰 입력"
 									] })]
 								})]
 							}),
@@ -4815,19 +5292,19 @@
 										className: "toki-sync-btn primary",
 										disabled: isSecMode || isRateLimited || isConnecting,
 										onClick: () => void handleManualPull(),
-										children: "⬇️ 지금 풀"
+										children: [a(IconDownload, { size: 13 }), a("span", { children: "지금 풀" })]
 									}), a("button", {
 										type: "button",
 										className: "toki-sync-btn success",
 										disabled: isSecMode || isRateLimited || isConnecting,
 										onClick: handleManualPush,
-										children: "⬆️ 지금 푸시"
+										children: [a(IconUpload, { size: 13 }), a("span", { children: "지금 푸시" })]
 									})] }) : a("button", {
 										type: "button",
 										className: "toki-sync-btn primary",
 										disabled: isSecMode || isConnecting,
 										onClick: () => void handleToggleOrConnect(),
-										children: connectBtnLabel
+										children: [a(IconLink, { size: 13 }), a("span", { children: connectBtnLabel })]
 									})
 								})]
 							}),
@@ -4836,7 +5313,7 @@
 									padding: "9px 12px",
 									background: "var(--toki-bg)",
 									border: "1px solid var(--toki-border)",
-									borderLeft: isRateLimited ? "4px solid #ff4757" : "4px solid #0984e3",
+									borderLeft: isRateLimited ? "3.5px solid var(--toki-brand)" : "3.5px solid var(--toki-blue)",
 									borderRadius: "8px",
 									fontSize: "11.5px"
 								},
@@ -4850,7 +5327,7 @@
 									},
 									children: [a("div", {
 										style: {
-											fontWeight: "bold",
+											fontWeight: 700,
 											color: "var(--toki-text-sub)"
 										},
 										children: [
@@ -4859,7 +5336,7 @@
 											a("span", {
 												style: {
 													color: "var(--toki-text)",
-													fontWeight: 900
+													fontWeight: 800
 												},
 												children: [
 													rate.remaining.toLocaleString(),
@@ -4870,7 +5347,7 @@
 										]
 									}), a("div", {
 										style: {
-											fontWeight: "bold",
+											fontWeight: 700,
 											color: "var(--toki-text-sub)"
 										},
 										children: [
@@ -4879,31 +5356,31 @@
 											isRateLimited ? a($, { children: [
 												a("span", {
 													style: {
-														color: "#ff4757",
-														fontWeight: 900
+														color: "var(--toki-brand)",
+														fontWeight: 800
 													},
-													children: ["⌛ ~ ", formatCountdown(rate.reset - nowTick)]
+													children: ["~ ", formatCountdown(rate.reset - nowTick)]
 												}),
 												" ",
 												"(한도 초과 대기)"
 											] }) : rate.reset > nowTick ? a($, { children: [
 												a("span", {
 													style: {
-														color: "#2ed573",
-														fontWeight: 900
+														color: "var(--toki-green)",
+														fontWeight: 800
 													},
-													children: "✅ 정상"
+													children: "정상"
 												}),
-												" (리셋 ⌛ ~",
+												" (리셋 ~",
 												" ",
 												formatCountdown(rate.reset - nowTick),
 												")"
 											] }) : a("span", {
 												style: {
-													color: "#2ed573",
-													fontWeight: 900
+													color: "var(--toki-green)",
+													fontWeight: 800
 												},
-												children: "✅ 충전 완료"
+												children: "충전 완료"
 											})
 										]
 									})]
@@ -4913,31 +5390,17 @@
 					}),
 					a("div", {
 						className: "toki-sync-footer",
-						children: [a("label", {
-							className: "toki-pin-toggle",
-							style: {
-								padding: "6px 10px",
-								borderRadius: "6px",
-								fontSize: "12px",
-								margin: 0,
-								color: "var(--toki-text-sub)",
-								background: "var(--toki-bg-sub)",
-								borderColor: "var(--toki-border)"
-							},
-							children: [
-								a("input", {
-									type: "checkbox",
-									checked: autoNotice,
-									onChange: (e) => handleAutoNoticeToggle(e.currentTarget.checked)
-								}),
-								" ",
-								"🔔 백그라운드 스캔 알림"
-							]
+						children: [a("button", {
+							type: "button",
+							className: `toki-ctrl-btn ${autoNotice ? "active" : ""}`,
+							"aria-pressed": autoNotice,
+							onClick: handleAutoNoticeToggle,
+							children: [a(IconBell, { size: 13 }), a("span", { children: ["백그라운드 스캔 알림 ", autoNotice ? "ON" : "OFF"] })]
 						}), a("button", {
 							type: "button",
 							className: "toki-sync-btn cancel toki-close-btn",
 							onClick: props.onClose,
-							children: "닫기"
+							children: a("span", { children: "닫기" })
 						})]
 					})
 				]
@@ -5032,23 +5495,35 @@
 				className: "toki-recovery-modal",
 				children: [
 					a("div", {
-						className: "toki-modal-title",
-						children: "주소 복구 (데이터 승계)"
+						className: "toki-modal-head-row",
+						children: [a("div", {
+							className: "toki-modal-title",
+							style: { marginBottom: 0 },
+							children: "주소 복구 (데이터 승계)"
+						}), a("button", {
+							type: "button",
+							className: "toki-icon-close-btn",
+							"aria-label": "닫기",
+							disabled: status === "migrating",
+							onClick: props.onClose,
+							children: a(IconX, { size: 15 })
+						})]
 					}),
 					a("div", {
 						className: "toki-modal-desc",
+						style: { marginBottom: "14px" },
 						children: [
 							a("strong", { children: bookmark.title }),
 							a("br", {}),
-							"승계할 작품을 선택해주세요."
+							"승계할 작품을 선택해 주세요."
 						]
 					}),
 					a("div", {
 						style: {
-							maxHeight: "300px",
+							maxHeight: "320px",
 							overflowY: "auto",
 							overflowX: "hidden",
-							marginBottom: "20px",
+							marginBottom: "16px",
 							padding: "2px"
 						},
 						children: [
@@ -5064,10 +5539,10 @@
 							status === "error" && a("div", {
 								style: {
 									textAlign: "center",
-									color: "#ff4757",
+									color: "var(--toki-brand)",
 									padding: "20px"
 								},
-								children: "처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요."
+								children: "처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."
 							}),
 							status === "ready" && results.length === 0 && a("div", {
 								style: {
@@ -5078,7 +5553,7 @@
 								children: [
 									"검색 결과가 없습니다.",
 									a("br", {}),
-									"제목이 완전히 변경된 경우 새로 북마크해주세요."
+									"제목이 완전히 변경된 경우 새로 북마크해 주세요."
 								]
 							}),
 							status === "ready" && results.map((r) => {
@@ -5088,13 +5563,17 @@
 									onClick: () => void handleSelectCandidate(r.url),
 									children: [a("div", {
 										style: {
-											width: "65px",
-											height: "90px",
-											borderRadius: "6px",
+											width: "64px",
+											height: "88px",
+											borderRadius: "7px",
 											overflow: "hidden",
 											flexShrink: 0,
-											background: "var(--toki-border)",
-											boxShadow: "0 2px 4px rgba(0,0,0,0.15)"
+											background: "var(--toki-bg-muted-btn)",
+											border: "1px solid var(--toki-border)",
+											display: "flex",
+											alignItems: "center",
+											justifyContent: "center",
+											color: "var(--toki-text-muted)"
 										},
 										children: safeThumb ? a("img", {
 											src: safeThumb,
@@ -5105,90 +5584,64 @@
 												height: "100%",
 												objectFit: "cover"
 											}
-										}) : null
+										}) : a(IconBookOpen, { size: 20 })
 									}), a("div", {
 										style: {
 											display: "flex",
 											flexDirection: "column",
-											justifyContent: "center",
-											flexGrow: 1
+											gap: "4px",
+											flex: 1,
+											minWidth: 0
 										},
 										children: [
 											a("div", {
 												style: {
-													fontWeight: "bold",
-													fontSize: "15px",
-													color: "var(--toki-text)",
-													marginBottom: "6px",
-													lineHeight: 1.4
+													display: "flex",
+													alignItems: "center",
+													gap: "6px",
+													flexWrap: "wrap"
 												},
 												children: [r.kind ? a("span", {
-													style: {
-														fontSize: "10px",
-														background: "#0984e3",
-														color: "white",
-														borderRadius: "4px",
-														padding: "2px 5px",
-														marginRight: "6px",
-														fontWeight: 800,
-														display: "inline-block",
-														verticalAlign: "middle",
-														lineHeight: 1
-													},
+													className: "toki-badge status-ongoing",
 													children: r.kind
-												}) : null, a("span", {
-													style: {
-														wordBreak: "keep-all",
-														verticalAlign: "middle"
-													},
-													children: r.title
-												})]
+												}) : null, r.paidEpsLength && r.paidEpsLength > 0 ? a("span", {
+													className: "toki-paid-pill",
+													children: [a(IconLock, { size: 11 }), a("span", { children: ["유료 ", r.paidEpsLength] })]
+												}) : null]
+											}),
+											a("div", {
+												style: {
+													fontWeight: 800,
+													fontSize: "14.5px",
+													color: "var(--toki-text)",
+													lineHeight: 1.35,
+													wordBreak: "keep-all"
+												},
+												children: r.title
 											}),
 											r.genre ? a("div", {
 												style: {
-													fontSize: "11px",
-													color: "var(--toki-text-sub)",
-													marginBottom: "4px",
-													wordBreak: "keep-all"
+													fontSize: "11.5px",
+													color: "var(--toki-text-muted)"
 												},
 												children: r.genre
 											}) : null,
-											r.paidEpsLength && r.paidEpsLength > 0 ? a("div", {
+											r.ep ? a("div", {
 												style: {
-													fontSize: "11px",
-													color: "#ff7675",
-													fontWeight: "bold",
-													marginBottom: "4px"
+													fontSize: "12px",
+													color: "var(--toki-brand)",
+													fontWeight: 800
 												},
-												children: [
-													"[🔒 유료 대기: ",
-													r.paidEpsLength,
-													"개]"
-												]
+												children: ["최신: ", r.ep]
 											}) : null,
 											a("div", {
 												style: {
-													display: "flex",
-													alignItems: "center",
-													marginBottom: "8px",
-													flexWrap: "wrap",
-													gap: "4px"
-												},
-												children: r.ep ? a("strong", {
-													style: {
-														fontSize: "11px",
-														color: "#ff4757"
-													},
-													children: ["📡 업데이트: ", r.ep]
-												}) : null
-											}),
-											a("div", {
-												style: {
 													fontSize: "12px",
-													color: "#ff4757",
-													fontWeight: "bold"
+													color: "var(--toki-blue)",
+													fontWeight: 700,
+													marginTop: "2px"
 												},
-												children: "↳ 이 작품으로 데이터 승계 ➔"
+												children: "이 작품으로 데이터 승계 →"
 											})
 										]
 									})]
@@ -5203,7 +5656,7 @@
 							className: "toki-modal-btn cancel",
 							disabled: status === "migrating",
 							onClick: props.onClose,
-							children: "닫기"
+							children: a("span", { children: "닫기" })
 						})
 					})
 				]
@@ -5220,6 +5673,12 @@
 		};
 		if (active.kind === "confirm") return a("div", {
 			className: "toki-modal-backdrop",
+			onClick: (e) => {
+				if (e.target === e.currentTarget) {
+					popActive();
+					active.resolve(false);
+				}
+			},
 			children: a("div", {
 				className: "toki-modal",
 				children: [
@@ -5240,7 +5699,7 @@
 								popActive();
 								active.resolve(false);
 							},
-							children: "취소"
+							children: a("span", { children: "취소" })
 						}), a("button", {
 							type: "button",
 							className: "toki-modal-btn confirm",
@@ -5248,7 +5707,7 @@
 								popActive();
 								active.resolve(true);
 							},
-							children: "확인"
+							children: a("span", { children: "확인" })
 						})]
 					})
 				]
@@ -5256,6 +5715,12 @@
 		});
 		return a("div", {
 			className: "toki-modal-backdrop",
+			onClick: (e) => {
+				if (e.target === e.currentTarget) {
+					popActive();
+					active.resolve(null);
+				}
+			},
 			children: a("div", {
 				className: "toki-modal",
 				style: { width: "360px" },
@@ -5285,7 +5750,7 @@
 									popActive();
 									active.resolve("merge");
 								},
-								children: "기존 데이터에 병합"
+								children: a("span", { children: "기존 데이터에 병합" })
 							}),
 							a("button", {
 								type: "button",
@@ -5294,7 +5759,7 @@
 									popActive();
 									active.resolve("overwrite");
 								},
-								children: "기존 데이터 덮어쓰기"
+								children: a("span", { children: "기존 데이터 덮어쓰기" })
 							}),
 							a("button", {
 								type: "button",
@@ -5303,7 +5768,7 @@
 									popActive();
 									active.resolve(null);
 								},
-								children: "취소"
+								children: a("span", { children: "취소" })
 							})
 						]
 					})
@@ -5323,6 +5788,25 @@
 		});
 	}
 	function OverlayRootApp() {
+		A$1(() => {
+			const onKeyDown = (e) => {
+				if (e.key !== "Escape") return;
+				if (dialogQueueSignal.value.length > 0) {
+					const top = dialogQueueSignal.value[0];
+					dialogQueueSignal.value = dialogQueueSignal.value.slice(1);
+					if (top.kind === "confirm") top.resolve(false);
+					else top.resolve(null);
+					return;
+				}
+				if (recoveryTargetSignal.value) {
+					recoveryTargetSignal.value = null;
+					return;
+				}
+				if (syncModalOpenSignal.value) syncModalOpenSignal.value = false;
+			};
+			window.addEventListener("keydown", onKeyDown);
+			return () => window.removeEventListener("keydown", onKeyDown);
+		}, []);
 		return a($, { children: [
 			a(SyncCenterModal, {}),
 			a(RecoveryModal, {}),
@@ -5366,6 +5850,7 @@
 		const isReading = Boolean(item.lastReadEp);
 		const isUnread = !isReading;
 		if (filter.type === "state") {
+			if (filter.val === "up") return Boolean(item.hasNewUp);
 			if (filter.val === "unread") return isUnread;
 			if (filter.val === "reading") return isReading;
 			if (filter.val === "ongoing") return !isCompleted;
@@ -5375,7 +5860,9 @@
 	}
 	function DashboardApp() {
 		const allMarks = bookmarksSignal.value;
+		const isCompact = compactViewportSignal.value;
 		const activeTab = activeTabSignal.value;
+		const viewMode = viewModeSignal.value;
 		const searchQuery = searchQuerySignal.value;
 		const filterMode = filterModeSignal.value;
 		const selectedStates = selectedStatesSignal.value;
@@ -5385,6 +5872,7 @@
 		const pinUpMode = pinUpSignal.value;
 		const pinClrMode = pinClrSignal.value;
 		const isSecMode = securityModeSignal.value;
+		const isSyncEnabled = syncEnabledSignal.value;
 		const scanUi = scanUiSignal.value;
 		const [genreOpen, setGenreOpen] = d$2(false);
 		const [sortOpen, setSortOpen] = d$2(false);
@@ -5400,9 +5888,25 @@
 				if (pressTimerRef.current) clearTimeout(pressTimerRef.current);
 			};
 		}, []);
+		A$1(() => {
+			if (!genreOpen && !sortOpen) return;
+			const onKeyDown = (e) => {
+				if (e.key === "Escape") {
+					setGenreOpen(false);
+					setSortOpen(false);
+				}
+			};
+			window.addEventListener("keydown", onKeyDown);
+			return () => window.removeEventListener("keydown", onKeyDown);
+		}, [genreOpen, sortOpen]);
 		const lastFavViewAt = parseInt(TokiStorage.getItem("toki_fav_last_viewed") || "0", 10) || 0;
-		const { markList, upCounts, stats, sortedGenres } = w$2(() => {
+		const { markList, totalByCat, upCounts, stats, sortedGenres } = w$2(() => {
 			const upCnt = {
+				manhwa: 0,
+				webtoon: 0,
+				novel: 0
+			};
+			const totCnt = {
 				manhwa: 0,
 				webtoon: 0,
 				novel: 0
@@ -5415,6 +5919,7 @@
 			const now = Date.now();
 			for (const cat of CATEGORIES) {
 				const list = Object.values(allMarks[cat] || {});
+				totCnt[cat] = list.length;
 				for (const m of list) {
 					const item = {
 						...m,
@@ -5462,12 +5967,14 @@
 			const genreSet = new Set();
 			const st = {
 				total: activeList.length,
+				up: 0,
 				ongoing: 0,
 				completed: 0,
 				unread: 0,
 				reading: 0
 			};
 			for (const m of activeList) {
+				if (m.hasNewUp) st.up++;
 				if (m.status === "completed") st.completed++;
 				else st.ongoing++;
 				if (m.lastReadEp) st.reading++;
@@ -5478,6 +5985,7 @@
 			}
 			return {
 				markList: activeList,
+				totalByCat: totCnt,
 				upCounts: upCnt,
 				stats: st,
 				sortedGenres: Array.from(genreSet).sort()
@@ -5522,16 +6030,21 @@
 			selectedStates,
 			selectedGenres
 		]);
+		const hasActiveFilter = selectedStates.length > 0 || selectedGenres.length > 0 || searchQuery.trim().length > 0;
 		const handleRootClick = (e) => {
 			const target = e.target;
 			if (!target) return;
-			if (genreOpen && genreDropdownRef.current && !genreDropdownRef.current.contains(target)) setGenreOpen(false);
+			if (!isCompact && genreOpen && genreDropdownRef.current && !genreDropdownRef.current.contains(target)) setGenreOpen(false);
 			if (sortOpen && sortDropdownRef.current && !sortDropdownRef.current.contains(target)) setSortOpen(false);
 		};
 		const handleSelectTab = (cat) => {
 			activeTabSignal.value = cat;
 			TokiStore.state.activeTab = cat;
 			TokiPreferences.setLastTab(cat);
+		};
+		const handleSetViewMode = (mode) => {
+			viewModeSignal.value = mode;
+			TokiPreferences.setViewMode(mode);
 		};
 		const toggleStateFilter = (val) => {
 			const current = selectedStatesSignal.value;
@@ -5555,6 +6068,16 @@
 			const next = !sortAscSignal.value;
 			sortAscSignal.value = next;
 			TokiPreferences.setSortAsc(next);
+		};
+		const togglePinUp = () => {
+			const next = !pinUpSignal.value;
+			pinUpSignal.value = next;
+			TokiPreferences.setPinUp(next);
+		};
+		const togglePinClr = () => {
+			const next = !pinClrSignal.value;
+			pinClrSignal.value = next;
+			TokiPreferences.setPinClr(next);
 		};
 		const handleDeleteBookmark = async (id, category) => {
 			if (!await showConfirm("북마크 삭제", "해당 작품을 로컬 북마크에서 완전히 삭제합니다.")) return;
@@ -5587,7 +6110,7 @@
 					phase: "idle",
 					label: "스캔"
 				};
-			}, 600);
+			}, 450);
 		};
 		const handleScanPointerDown = (e) => {
 			if (e.type === "mousedown" && e.button !== 0) return;
@@ -5598,8 +6121,8 @@
 			setIsPressingScan(true);
 			pressTimerRef.current = setTimeout(() => {
 				isLongPressRef.current = true;
-				startManualScan("force", "포스 모드 실행");
-			}, 1e3);
+				startManualScan("force", "전체 강제 스캔 중...");
+			}, 950);
 		};
 		const handleScanPointerCancel = () => {
 			if (!isPressedRef.current) return;
@@ -5612,25 +6135,25 @@
 				isLongPressRef.current = false;
 				return;
 			}
-			if (e.shiftKey) startManualScan("force", "포스 모드 실행");
-			else startManualScan("smart", "스마트 모드 실행");
+			if (e.shiftKey) startManualScan("force", "전체 강제 스캔 중...");
+			else startManualScan("smart", "스마트 스캔 중...");
 		};
 		const stopHostKeys = (e) => {
 			e.stopPropagation();
 		};
-		const scanBtnBg = scanUi.phase === "scanning" ? "#b2bec3" : scanUi.phase === "done-updated" ? "#00b894" : "#0984e3";
+		const scanProgressPct = scanUi.phase === "scanning" && scanUi.total && scanUi.total > 0 ? Math.min(100, Math.max(4, Math.round((scanUi.current || 0) / scanUi.total * 100))) : 0;
 		const renderSearchBox = () => a("div", {
 			className: "toki-search-wrap",
 			children: [
 				a("span", {
 					className: "toki-search-icon",
-					children: "🔍"
+					children: a(IconSearch, { size: 14 })
 				}),
 				a("input", {
 					ref: searchInputRef,
 					type: "text",
 					className: "toki-search-input",
-					placeholder: "제목/작가 검색...",
+					placeholder: "제목 · 작가 검색...",
 					value: searchQuery,
 					autocomplete: "off",
 					onKeyDown: (e) => {
@@ -5647,458 +6170,552 @@
 				searchQuery ? a("button", {
 					type: "button",
 					className: "toki-search-clear",
+					"aria-label": "검색어 지우기",
 					onClick: (e) => {
 						e.preventDefault();
 						searchQuerySignal.value = "";
-						if (!isMobile) searchInputRef.current?.focus();
+						if (!isCompact) searchInputRef.current?.focus();
 					},
-					children: "✕"
+					children: a(IconX, { size: 11 })
 				}) : null
 			]
 		});
-		const renderFilterButtons = () => a("div", {
-			className: "toki-filter-bar",
-			children: [
-				a("button", {
+		const renderStatFilterChips = () => a("div", {
+			className: "toki-stat-chips",
+			role: "group",
+			"aria-label": "상태 필터 및 통계",
+			children: [a("button", {
+				type: "button",
+				className: `toki-stat-chip ${!hasActiveFilter ? "active" : ""}`,
+				onClick: resetFilters,
+				children: [a("span", { children: "전체" }), a("span", {
+					className: "chip-num",
+					children: stats.total
+				})]
+			}), [
+				[
+					"up",
+					"UP 신작",
+					stats.up,
+					"chip-up"
+				],
+				[
+					"reading",
+					"읽는중",
+					stats.reading,
+					"chip-reading"
+				],
+				[
+					"unread",
+					"안읽음",
+					stats.unread,
+					"chip-unread"
+				],
+				[
+					"ongoing",
+					"연재",
+					stats.ongoing,
+					"chip-ongoing"
+				],
+				[
+					"completed",
+					"완결",
+					stats.completed,
+					"chip-completed"
+				]
+			].map(([val, label, count, colorClass]) => {
+				const active = selectedStates.includes(val);
+				return a("button", {
 					type: "button",
-					className: "toki-filter-btn reset",
-					onClick: resetFilters,
-					children: "↺ 초기화"
-				}),
-				a("button", {
-					type: "button",
-					className: `toki-mode-btn ${filterMode === "OR" ? "or-mode" : ""}`,
-					onClick: () => {
-						filterModeSignal.value = filterMode === "AND" ? "OR" : "AND";
-					},
-					children: [filterMode, " 🔄"]
-				}),
-				a("div", {
-					className: "toki-dropdown",
-					ref: genreDropdownRef,
-					children: [a("button", {
+					className: `toki-stat-chip state-toggle ${colorClass} ${active ? "active" : ""}`,
+					"aria-pressed": active,
+					onClick: () => toggleStateFilter(val),
+					children: [a("span", { children: label }), a("span", {
+						className: "chip-num",
+						children: count
+					})]
+				}, val);
+			})]
+		});
+		const renderScanControl = () => {
+			const scanPhaseClass = scanUi.phase === "scanning" ? "scanning" : scanUi.phase === "done-updated" ? "done-updated" : "";
+			return a("div", {
+				className: "toki-scan-split",
+				children: [
+					a("button", {
 						type: "button",
-						className: `toki-filter-btn ${selectedGenres.length > 0 ? "active" : ""}`,
+						id: "checkUpdatesBtn",
+						disabled: scanUi.phase !== "idle",
+						className: `toki-scan-btn ${isPressingScan ? "pressing" : ""} ${scanPhaseClass}`,
+						title: "클릭: 스마트 스캔 · 길게 누르기 또는 우측 번개: 전체 강제 스캔",
+						onMouseDown: handleScanPointerDown,
+						onTouchStart: handleScanPointerDown,
+						onMouseUp: handleScanPointerCancel,
+						onMouseLeave: handleScanPointerCancel,
+						onTouchEnd: handleScanPointerCancel,
+						onTouchCancel: handleScanPointerCancel,
+						onClick: handleScanClick,
+						onContextMenu: (e) => e.preventDefault(),
+						children: [a("span", {
+							className: "scan-icon",
+							children: a(IconRefresh, { size: 14 })
+						}), a("span", {
+							className: "btn-text",
+							children: scanUi.label
+						})]
+					}),
+					a("button", {
+						type: "button",
+						className: "toki-scan-force-btn",
+						disabled: scanUi.phase !== "idle",
+						title: "전체 강제 스캔 (모든 북마크 재검사)",
+						"aria-label": "전체 강제 스캔",
 						onClick: (e) => {
 							e.stopPropagation();
-							setGenreOpen((prev) => !prev);
+							startManualScan("force", "전체 강제 스캔 중...");
 						},
-						children: selectedGenres.length > 0 ? `장르 선택 (${selectedGenres.length}) ▾` : "장르 선택 ▾"
-					}), a("div", {
-						className: `toki-dropdown-menu ${genreOpen ? "show" : ""}`,
-						children: [sortedGenres.filter((g) => availableGenres.has(g)).map((g) => {
-							return a("div", {
-								className: `toki-genre-item ${selectedGenres.includes(g) ? "active" : ""}`,
-								onClick: (e) => {
-									e.stopPropagation();
-									toggleGenreFilter(g);
-								},
-								children: [
-									a("span", {
-										className: "chk",
-										children: "✓"
-									}),
-									" ",
-									g
-								]
-							}, g);
-						}), isMobile && a("div", {
-							className: "toki-mobile-close",
-							onClick: (e) => {
-								e.preventDefault();
-								e.stopPropagation();
-								setGenreOpen(false);
-							},
-							children: "선택 완료 및 닫기"
-						})]
-					})]
-				}),
-				[
-					["unread", "안읽음"],
-					["reading", "읽는중"],
-					["ongoing", "연재"],
-					["completed", "완결"]
-				].map(([val, label]) => a("button", {
-					type: "button",
-					className: `toki-filter-btn state-toggle ${selectedStates.includes(val) ? "active" : ""}`,
-					onClick: () => toggleStateFilter(val),
-					children: [a("div", { className: "chk" }), label]
-				}, val))
-			]
-		});
-		const renderScanButton = (extraStyle) => a("button", {
-			type: "button",
-			id: "checkUpdatesBtn",
-			disabled: scanUi.phase !== "idle",
-			className: `toki-scan-btn ${isPressingScan ? "pressing" : ""} ${scanUi.phase === "scanning" ? "scanning" : ""}`,
-			style: {
-				backgroundColor: scanBtnBg,
-				color: "white",
-				border: "none",
-				borderRadius: "6px",
-				fontWeight: "bold",
-				cursor: scanUi.phase === "idle" ? "pointer" : "default",
-				...extraStyle
-			},
-			onMouseDown: handleScanPointerDown,
-			onTouchStart: handleScanPointerDown,
-			onMouseUp: handleScanPointerCancel,
-			onMouseLeave: handleScanPointerCancel,
-			onTouchEnd: handleScanPointerCancel,
-			onTouchCancel: handleScanPointerCancel,
-			onClick: handleScanClick,
-			onContextMenu: (e) => e.preventDefault(),
-			children: [
-				a("span", {
-					className: "scan-icon",
-					children: "🔄"
-				}),
-				" ",
-				a("span", {
-					className: "btn-text",
-					children: scanUi.label
-				})
-			]
-		});
+						children: a(IconZap, { size: 13 })
+					}),
+					scanUi.phase === "scanning" && scanProgressPct > 0 ? a("div", {
+						className: "toki-scan-progress-track",
+						children: a("div", {
+							className: "toki-scan-progress-fill",
+							style: { width: `${scanProgressPct}%` }
+						})
+					}) : null
+				]
+			});
+		};
+		const visibleGenreList = sortedGenres.filter((g) => availableGenres.has(g));
 		return a("div", {
-			style: { maxWidth: isMobile ? "100%" : "1200px" },
+			className: "toki-dashboard-shell",
 			onClick: handleRootClick,
 			onContextMenu: (e) => {
-				if (!isMobile) return;
+				if (!isCompact) return;
 				const target = e.target;
-				if (target?.closest("button") || target?.closest(".toki-pin-toggle") || target?.closest(".toki-btn") || target?.closest("select")) e.preventDefault();
+				if (target?.closest("button") || target?.closest(".toki-btn") || target?.closest("select")) e.preventDefault();
 			},
 			children: [
 				a("div", {
-					className: "toki-stats-grid",
-					children: [
-						a("div", {
-							className: "toki-stat-item total",
-							children: [a("span", {
-								className: "label",
-								children: "📚 전체"
-							}), a("span", {
-								className: "value",
-								children: stats.total
-							})]
-						}),
-						a("div", {
-							className: "toki-stat-item ongoing",
-							children: [a("span", {
-								className: "label",
-								children: "▶ 연재중"
-							}), a("span", {
-								className: "value",
-								style: { color: "#0984e3" },
-								children: stats.ongoing
-							})]
-						}),
-						a("div", {
-							className: "toki-stat-item completed",
-							children: [a("span", {
-								className: "label",
-								children: "🏁 완결"
-							}), a("span", {
-								className: "value",
-								style: { color: "#e1b12c" },
-								children: stats.completed
-							})]
-						}),
-						a("div", {
-							className: "toki-stat-item reading",
-							children: [a("span", {
-								className: "label",
-								children: "📖 읽는중"
-							}), a("span", {
-								className: "value",
-								style: { color: "#00b894" },
-								children: stats.reading
-							})]
-						}),
-						a("div", {
-							className: "toki-stat-item unread",
-							children: [a("span", {
-								className: "label",
-								children: "📦 안읽음"
-							}), a("span", {
-								className: "value",
-								style: { color: "#ff7675" },
-								children: stats.unread
-							})]
-						})
-					]
+					className: "toki-top-bar",
+					children: [a("div", {
+						className: "toki-category-tabs",
+						role: "tablist",
+						children: [
+							[
+								"manhwa",
+								"만화",
+								a(IconBookOpen, {
+									size: 15,
+									className: "toki-tab-icon"
+								})
+							],
+							[
+								"webtoon",
+								"웹툰",
+								a(IconZap, {
+									size: 14,
+									className: "toki-tab-icon"
+								})
+							],
+							[
+								"novel",
+								"소설",
+								a(IconFeather, {
+									size: 14,
+									className: "toki-tab-icon"
+								})
+							]
+						].map(([cat, label, icon]) => a("button", {
+							type: "button",
+							role: "tab",
+							"aria-selected": activeTab === cat,
+							className: `toki-tab-btn ${activeTab === cat ? "active" : ""}`,
+							onClick: () => handleSelectTab(cat),
+							children: [
+								icon,
+								a("span", { children: label }),
+								a("span", {
+									className: "tab-count",
+									children: totalByCat[cat]
+								}),
+								upCounts[cat] > 0 ? a("span", {
+									className: "tab-badge has-up",
+									children: ["+", upCounts[cat]]
+								}) : null
+							]
+						}, cat))
+					}), a("div", {
+						className: "toki-utility-group",
+						children: [a("button", {
+							type: "button",
+							className: `toki-util-btn ${isSecMode ? "sec-mode" : ""}`,
+							onClick: () => showGistSettingsModal(),
+							children: [
+								isSecMode ? a(IconShield, { size: 15 }) : a(IconCloud, { size: 15 }),
+								a("span", { children: isSecMode ? "보안 브릿지" : "동기화 · 백업" }),
+								a("span", {
+									className: `toki-status-dot ${isSecMode ? "sec" : isSyncEnabled ? "online" : ""}`,
+									title: isSecMode ? "보안 시설 모드 (외부 통신 차단)" : isSyncEnabled ? "GitHub Gist 동기화 연결됨" : "로컬 저장 전용"
+								})
+							]
+						}), renderScanControl()]
+					})]
 				}),
 				a("div", {
-					className: "toki-category-tabs",
-					children: [
-						["manhwa", "🌸 만화"],
-						["webtoon", "⚡ 웹툰"],
-						["novel", "✍️ 소설"]
-					].map(([cat, label]) => a("button", {
-						type: "button",
-						className: `toki-tab-btn ${activeTab === cat ? "active" : ""}`,
-						onClick: () => handleSelectTab(cat),
-						children: [
-							label,
-							" ",
-							upCounts[cat] > 0 ? a("span", {
-								className: "tab-badge has-up",
-								children: upCounts[cat]
-							}) : null
-						]
-					}, cat))
-				}),
-				isMobile ? a("div", {
-					className: "toki-control-bar",
-					style: { marginBottom: "10px" },
-					children: [
+					className: "toki-toolbar-card",
+					children: isCompact ? a($, { children: [
 						renderSearchBox(),
-						renderFilterButtons(),
+						renderStatFilterChips(),
 						a("div", {
-							className: "toki-sort-row",
+							className: "toki-mobile-controls-grid",
 							children: [a("div", {
-								className: "toki-sort-main",
-								children: [a("select", {
-									className: "toki-sort-select",
-									value: currentSort,
-									onChange: (e) => handleSortChange(e.currentTarget.value),
-									children: [
-										a("option", {
-											value: "siteUpdateDesc",
-											children: "최근 업데이트순"
-										}),
-										a("option", {
-											value: "readDesc",
-											children: "최근 열람순"
-										}),
-										a("option", {
-											value: "addedDesc",
-											children: "최근 등록순"
-										}),
-										a("option", {
-											value: "titleAsc",
-											children: "가나다순"
-										})
-									]
+								className: "toki-mobile-ctrl-row",
+								children: [
+									a("button", {
+										type: "button",
+										className: `toki-ctrl-btn toki-mobile-genre-btn ${selectedGenres.length > 0 ? "active" : ""}`,
+										onClick: (e) => {
+											e.stopPropagation();
+											setGenreOpen(true);
+										},
+										children: [a("span", {
+											style: {
+												display: "inline-flex",
+												alignItems: "center",
+												gap: "5px",
+												minWidth: 0
+											},
+											children: [a(IconFilter, { size: 13 }), a("span", { children: selectedGenres.length > 0 ? `장르 (${selectedGenres.length})` : "장르 선택" })]
+										}), a(IconChevronDown, { size: 13 })]
+									}),
+									a("select", {
+										className: "toki-sort-native",
+										value: currentSort,
+										"aria-label": "정렬 기준",
+										onChange: (e) => handleSortChange(e.currentTarget.value),
+										children: [
+											a("option", {
+												value: "siteUpdateDesc",
+												children: "최근 업데이트순"
+											}),
+											a("option", {
+												value: "readDesc",
+												children: "최근 열람순"
+											}),
+											a("option", {
+												value: "addedDesc",
+												children: "최근 등록순"
+											}),
+											a("option", {
+												value: "titleAsc",
+												children: "가나다순"
+											})
+										]
+									}),
+									a("button", {
+										type: "button",
+										className: "toki-ctrl-btn",
+										style: {
+											width: "38px",
+											padding: 0,
+											flexShrink: 0
+										},
+										title: sortAsc ? "오름차순 정렬 중" : "내림차순 정렬 중",
+										"aria-label": sortAsc ? "오름차순" : "내림차순",
+										onClick: toggleSortDir,
+										children: sortAsc ? a(IconArrowUp, { size: 15 }) : a(IconArrowDown, { size: 15 })
+									})
+								]
+							}), a("div", {
+								className: "toki-mobile-pin-row",
+								children: [
+									a("button", {
+										type: "button",
+										className: `toki-ctrl-btn pin-up ${pinUpMode ? "active" : ""}`,
+										"aria-pressed": pinUpMode,
+										onClick: togglePinUp,
+										children: [a(IconPin, { size: 13 }), a("span", { children: "UP 상단" })]
+									}),
+									a("button", {
+										type: "button",
+										className: `toki-ctrl-btn pin-clr ${pinClrMode ? "active" : ""}`,
+										"aria-pressed": pinClrMode,
+										onClick: togglePinClr,
+										children: [a(IconCheck, { size: 13 }), a("span", { children: "완독 하단" })]
+									}),
+									selectedStates.length + selectedGenres.length >= 2 ? a("button", {
+										type: "button",
+										className: `toki-ctrl-btn mode-toggle ${filterMode === "OR" ? "or-mode" : ""}`,
+										style: {
+											flex: "0 0 auto",
+											padding: "0 10px"
+										},
+										onClick: () => {
+											filterModeSignal.value = filterMode === "AND" ? "OR" : "AND";
+										},
+										children: a("span", { children: filterMode })
+									}) : null,
+									hasActiveFilter ? a("button", {
+										type: "button",
+										className: "toki-ctrl-btn reset-btn",
+										style: {
+											flex: "0 0 auto",
+											padding: "0 10px"
+										},
+										onClick: resetFilters,
+										children: [a(IconRotateCcw, { size: 13 }), a("span", { children: "초기화" })]
+									}) : null
+								]
+							})]
+						})
+					] }) : a($, { children: [
+						a("div", {
+							className: "toki-toolbar-tier",
+							children: [renderStatFilterChips(), renderSearchBox()]
+						}),
+						a("div", { className: "toki-toolbar-divider" }),
+						a("div", {
+							className: "toki-toolbar-tier",
+							children: [a("div", {
+								className: "toki-refine-left",
+								children: [
+									a("div", {
+										className: "toki-dropdown",
+										ref: genreDropdownRef,
+										children: [a("button", {
+											type: "button",
+											className: `toki-ctrl-btn ${selectedGenres.length > 0 ? "active" : ""}`,
+											onClick: (e) => {
+												e.stopPropagation();
+												setGenreOpen((prev) => !prev);
+											},
+											children: [
+												a(IconFilter, { size: 13 }),
+												a("span", { children: selectedGenres.length > 0 ? `장르 선택 (${selectedGenres.length})` : "장르 선택" }),
+												a(IconChevronDown, { size: 13 })
+											]
+										}), a("div", {
+											className: `toki-dropdown-menu toki-genre-popover ${genreOpen ? "show" : ""}`,
+											children: visibleGenreList.length === 0 ? a("div", {
+												style: {
+													gridColumn: "1 / -1",
+													textAlign: "center",
+													padding: "18px 8px",
+													fontSize: "12.5px",
+													color: "var(--toki-text-muted)"
+												},
+												children: "선택 가능한 장르 태그가 없습니다."
+											}) : visibleGenreList.map((g) => {
+												const active = selectedGenres.includes(g);
+												return a("button", {
+													type: "button",
+													className: `toki-genre-item ${active ? "active" : ""}`,
+													onClick: (e) => {
+														e.stopPropagation();
+														toggleGenreFilter(g);
+													},
+													children: [active ? a(IconCheck, { size: 12 }) : null, a("span", { children: g })]
+												}, g);
+											})
+										})]
+									}),
+									a("button", {
+										type: "button",
+										className: `toki-ctrl-btn mode-toggle ${filterMode === "OR" ? "or-mode" : ""}`,
+										title: filterMode === "AND" ? "현재 교집합(AND): 선택한 조건을 모두 만족하는 작품만 표시" : "현재 합집합(OR): 선택한 조건 중 하나라도 만족하면 표시",
+										onClick: () => {
+											filterModeSignal.value = filterMode === "AND" ? "OR" : "AND";
+										},
+										children: a("span", { children: filterMode === "AND" ? "AND 교집합" : "OR 합집합" })
+									}),
+									hasActiveFilter ? a($, { children: [a("button", {
+										type: "button",
+										className: "toki-ctrl-btn reset-btn",
+										onClick: resetFilters,
+										children: [a(IconRotateCcw, { size: 13 }), a("span", { children: "필터 초기화" })]
+									}), a("span", {
+										className: "toki-result-summary",
+										children: [
+											visibleItems.length,
+											" / ",
+											stats.total,
+											"건"
+										]
+									})] }) : null
+								]
+							}), a("div", {
+								className: "toki-refine-right",
+								children: [
+									a("div", {
+										className: "toki-dropdown",
+										ref: sortDropdownRef,
+										children: [a("button", {
+											type: "button",
+											className: "toki-ctrl-btn toki-select-trigger",
+											onClick: (e) => {
+												e.stopPropagation();
+												setSortOpen((prev) => !prev);
+											},
+											children: [a("span", { children: SORT_LABELS[currentSort] || "최근 업데이트순" }), a(IconChevronDown, { size: 13 })]
+										}), a("div", {
+											className: `toki-dropdown-menu toki-sort-popover ${sortOpen ? "show" : ""}`,
+											children: Object.entries(SORT_LABELS).map(([val, label]) => a("div", {
+												className: `toki-sort-item ${currentSort === val ? "active" : ""}`,
+												onClick: () => handleSortChange(val),
+												children: [a("span", { children: label }), currentSort === val ? a(IconCheck, { size: 13 }) : null]
+											}, val))
+										})]
+									}),
+									a("button", {
+										type: "button",
+										className: "toki-ctrl-btn",
+										onClick: toggleSortDir,
+										children: [sortAsc ? a(IconArrowUp, { size: 13 }) : a(IconArrowDown, { size: 13 }), a("span", { children: sortAsc ? "오름차순" : "내림차순" })]
+									}),
+									a("button", {
+										type: "button",
+										className: `toki-ctrl-btn pin-up ${pinUpMode ? "active" : ""}`,
+										"aria-pressed": pinUpMode,
+										title: "새 회차(UP)가 있는 작품을 목록 최상단에 고정",
+										onClick: togglePinUp,
+										children: [a(IconPin, { size: 13 }), a("span", { children: "UP 상단" })]
+									}),
+									a("button", {
+										type: "button",
+										className: `toki-ctrl-btn pin-clr ${pinClrMode ? "active" : ""}`,
+										"aria-pressed": pinClrMode,
+										title: "최신화까지 모두 읽은(완독) 작품을 목록 하단으로 이동",
+										onClick: togglePinClr,
+										children: [a(IconCheck, { size: 13 }), a("span", { children: "완독 하단" })]
+									}),
+									a("div", {
+										className: "toki-view-switch",
+										role: "group",
+										"aria-label": "카드 보기 방식",
+										children: [a("button", {
+											type: "button",
+											className: `toki-view-btn ${viewMode === "grid" ? "active" : ""}`,
+											title: "2열 카드 그리드 보기",
+											onClick: () => handleSetViewMode("grid"),
+											children: [a(IconGrid, { size: 13 }), a("span", { children: "2열" })]
+										}), a("button", {
+											type: "button",
+											className: `toki-view-btn ${viewMode === "list" ? "active" : ""}`,
+											title: "1열 컴팩트 리스트 보기",
+											onClick: () => handleSetViewMode("list"),
+											children: [a(IconList, { size: 13 }), a("span", { children: "1열" })]
+										})]
+									})
+								]
+							})]
+						})
+					] })
+				}),
+				isCompact && genreOpen ? a("div", {
+					className: "toki-genre-sheet-backdrop",
+					onClick: (e) => {
+						if (e.target === e.currentTarget) setGenreOpen(false);
+					},
+					children: a("div", {
+						className: "toki-genre-sheet",
+						children: [
+							a("div", { className: "toki-sheet-handle" }),
+							a("div", {
+								className: "toki-modal-head-row",
+								style: { marginBottom: 0 },
+								children: [a("span", {
+									style: {
+										fontSize: "16px",
+										fontWeight: 800,
+										color: "var(--toki-text)"
+									},
+									children: ["장르 필터 ", selectedGenres.length > 0 ? `(${selectedGenres.length}개 선택됨)` : ""]
 								}), a("button", {
 									type: "button",
-									className: "toki-btn toki-sort-dir-btn",
-									onClick: toggleSortDir,
-									children: sortAsc ? "🔼 오름차순" : "🔽 내림차순"
+									className: "toki-icon-close-btn",
+									"aria-label": "닫기",
+									onClick: () => setGenreOpen(false),
+									children: a(IconX, { size: 15 })
 								})]
-							}), a("div", {
-								className: "toki-pin-group",
-								children: [a("label", {
-									className: "toki-pin-toggle",
-									children: [
-										a("input", {
-											type: "checkbox",
-											checked: pinUpMode,
-											onChange: (e) => {
-												const checked = e.currentTarget.checked;
-												pinUpSignal.value = checked;
-												TokiPreferences.setPinUp(checked);
-											}
-										}),
-										" ",
-										"📌 UP 고정"
-									]
-								}), a("label", {
-									className: "toki-pin-toggle clr-pin",
-									children: [
-										a("input", {
-											type: "checkbox",
-											checked: pinClrMode,
-											onChange: (e) => {
-												const checked = e.currentTarget.checked;
-												pinClrSignal.value = checked;
-												TokiPreferences.setPinClr(checked);
-											}
-										}),
-										" ",
-										"⬇️ CLR 고정"
-									]
-								})]
-							})]
-						}),
-						a("div", {
-							className: "toki-sync-group",
-							children: a("div", {
-								className: "toki-action-row",
-								children: [a("button", {
+							}),
+							a("div", {
+								className: "toki-genre-sheet-grid",
+								children: visibleGenreList.map((g) => {
+									const active = selectedGenres.includes(g);
+									return a("button", {
+										type: "button",
+										className: `toki-genre-item ${active ? "active" : ""}`,
+										onClick: () => toggleGenreFilter(g),
+										children: [active ? a(IconCheck, { size: 12 }) : null, a("span", { children: g })]
+									}, g);
+								})
+							}),
+							a("div", {
+								className: "toki-modal-btns",
+								children: [selectedGenres.length > 0 ? a("button", {
 									type: "button",
-									style: { background: isSecMode ? "#d35400" : "#4b6584" },
-									onClick: () => showGistSettingsModal(),
-									children: isSecMode ? "🔒 보안 · 텍스트 동기화" : "☁️ 동기화 · 백업"
-								}), renderScanButton()]
+									className: "toki-modal-btn cancel",
+									onClick: () => {
+										selectedGenresSignal.value = [];
+									},
+									children: "장르 초기화"
+								}) : null, a("button", {
+									type: "button",
+									className: "toki-modal-btn primary",
+									onClick: () => setGenreOpen(false),
+									children: [
+										"적용 완료 (",
+										visibleItems.length,
+										"건)"
+									]
+								})]
 							})
-						})
-					]
-				}) : a($, { children: [a("div", {
-					className: "toki-control-bar",
-					style: { marginBottom: "10px" },
-					children: [
-						renderFilterButtons(),
-						a("div", { style: { flexGrow: 1 } }),
-						renderSearchBox()
-					]
-				}), a("div", {
-					className: "toki-control-bar",
-					style: { marginTop: 0 },
-					children: [
-						a("div", {
-							className: "toki-dropdown",
-							ref: sortDropdownRef,
-							children: [a("button", {
-								type: "button",
-								className: "toki-filter-btn",
-								style: {
-									minWidth: "140px",
-									justifyContent: "space-between"
-								},
-								onClick: (e) => {
-									e.stopPropagation();
-									setSortOpen((prev) => !prev);
-								},
-								children: [SORT_LABELS[currentSort] || "최근 업데이트순", " ▾"]
-							}), a("div", {
-								className: `toki-dropdown-menu ${sortOpen ? "show" : ""}`,
-								style: {
-									width: "160px",
-									gridTemplateColumns: "1fr"
-								},
-								children: Object.entries(SORT_LABELS).map(([val, label]) => a("div", {
-									className: `toki-sort-item ${currentSort === val ? "active" : ""}`,
-									onClick: () => handleSortChange(val),
-									children: label
-								}, val))
-							})]
-						}),
-						a("button", {
-							type: "button",
-							className: "toki-btn",
-							style: {
-								padding: "6px 10px",
-								fontSize: "12px",
-								background: "var(--toki-bg)",
-								border: "1px solid var(--toki-filter-border)",
-								color: "var(--toki-text)",
-								margin: "0 5px"
-							},
-							onClick: toggleSortDir,
-							children: sortAsc ? "🔼 오름차순" : "🔽 내림차순"
-						}),
-						a("label", {
-							className: "toki-pin-toggle",
-							style: { marginRight: "5px" },
-							children: [
-								a("input", {
-									type: "checkbox",
-									checked: pinUpMode,
-									onChange: (e) => {
-										const checked = e.currentTarget.checked;
-										pinUpSignal.value = checked;
-										TokiPreferences.setPinUp(checked);
-									}
-								}),
-								" ",
-								"📌 UP 고정"
-							]
-						}),
-						a("label", {
-							className: "toki-pin-toggle clr-pin",
-							children: [
-								a("input", {
-									type: "checkbox",
-									checked: pinClrMode,
-									onChange: (e) => {
-										const checked = e.currentTarget.checked;
-										pinClrSignal.value = checked;
-										TokiPreferences.setPinClr(checked);
-									}
-								}),
-								" ",
-								"⬇️ CLR 고정"
-							]
-						}),
-						a("div", { style: { flexGrow: 1 } }),
-						a("div", {
-							className: "toki-sync-group",
-							style: {
-								display: "flex",
-								gap: "8px"
-							},
-							children: [a("button", {
-								type: "button",
-								style: {
-									padding: "8px 14px",
-									background: isSecMode ? "#d35400" : "#4b6584",
-									color: "white",
-									border: "none",
-									borderRadius: "6px",
-									fontWeight: "bold",
-									cursor: "pointer",
-									fontSize: "12.5px"
-								},
-								onClick: () => showGistSettingsModal(),
-								children: isSecMode ? "🔒 보안 · 텍스트 동기화" : "☁️ 동기화 · 백업"
-							}), renderScanButton({ padding: "8px 16px" })]
-						})
-					]
-				})] }),
+						]
+					})
+				}) : null,
 				a("div", {
-					style: { minHeight: "85vh" },
+					style: { minHeight: "65vh" },
 					children: markList.length === 0 ? a("div", {
-						style: {
-							textAlign: "center",
-							padding: "80px 0",
-							background: "var(--toki-empty-bg)",
-							borderRadius: "12px",
-							border: "1px dashed var(--toki-border-dashed)"
-						},
-						children: [a("div", {
-							style: {
-								fontSize: "50px",
-								marginBottom: "15px",
-								opacity: .5
-							},
-							children: "📁"
-						}), a("div", {
-							style: {
-								fontSize: "18px",
-								fontWeight: "bold",
-								color: "var(--toki-text-sub)"
-							},
-							children: "표시할 북마크가 비어있습니다."
-						})]
+						className: "toki-empty-box",
+						children: [
+							a("div", {
+								className: "toki-empty-icon",
+								children: a(IconFolder, { size: 24 })
+							}),
+							a("div", {
+								className: "toki-empty-title",
+								children: "저장된 북마크가 없습니다"
+							}),
+							a("div", {
+								className: "toki-empty-sub",
+								children: "작품 상세 페이지에서 북마크 추가 버튼을 누르면 이곳에서 새 회차를 자동 추적합니다."
+							})
+						]
 					}) : visibleItems.length === 0 ? a("div", {
-						style: {
-							textAlign: "center",
-							padding: "80px 0",
-							background: "var(--toki-empty-bg)",
-							borderRadius: "12px",
-							border: "1px dashed var(--toki-border-dashed)"
-						},
-						children: [a("div", {
-							style: {
-								fontSize: "50px",
-								marginBottom: "15px",
-								opacity: .5
-							},
-							children: "🔍"
-						}), a("div", {
-							style: {
-								fontSize: "18px",
-								fontWeight: "bold",
-								color: "var(--toki-text-sub)"
-							},
-							children: "검색 결과가 없습니다."
-						})]
+						className: "toki-empty-box",
+						children: [
+							a("div", {
+								className: "toki-empty-icon",
+								children: a(IconSearch, { size: 24 })
+							}),
+							a("div", {
+								className: "toki-empty-title",
+								children: "조건에 맞는 작품이 없습니다"
+							}),
+							a("div", {
+								className: "toki-empty-sub",
+								children: "검색어나 선택한 상태·장르 필터를 조정해 보세요."
+							}),
+							a("button", {
+								type: "button",
+								className: "toki-ctrl-btn reset-btn",
+								onClick: resetFilters,
+								children: [a(IconRotateCcw, { size: 13 }), a("span", { children: "필터 초기화" })]
+							})
+						]
 					}) : a("div", {
-						style: {
-							display: "flex",
-							flexDirection: "column"
-						},
+						className: `toki-card-grid ${!isCompact && viewMode === "grid" ? "mode-grid" : "mode-list"}`,
 						children: visibleItems.map((m) => a(BookmarkCard, {
 							item: m,
 							onDelete: () => void handleDeleteBookmark(m.id, m.category),
@@ -6118,220 +6735,199 @@
 		const safeNextUrl = sanitizeHref(m.nextEpLink || m.url);
 		const safeThumb = sanitizeImageSrc(m.thumb);
 		const displayTime = m.exactUpdatedAt || m.parsedUpdatedAt;
-		const siteDateText = displayTime ? `(${formatDateTime(displayTime)})` : "";
-		const readDateText = m.lastReadAt ? `(${formatDateTime(m.lastReadAt)})` : "";
+		const siteDateText = displayTime ? formatDateTime(displayTime) : "";
+		const readDateText = m.lastReadAt ? formatDateTime(m.lastReadAt) : "";
 		return a("div", {
 			className: `toki-card ${isMissing ? "is-missing" : m.hasNewUp ? "has-up" : m.isClr ? "is-clr" : ""}`,
-			children: [a("a", {
-				className: "toki-card-top",
-				href: isMissing ? "#" : safeUrl,
-				onClick: (e) => {
-					if (isMissing) e.preventDefault();
-				},
-				children: [a("div", {
-					className: "toki-thumb",
-					children: safeThumb ? a("img", {
-						src: safeThumb,
-						alt: "thumb",
-						loading: "lazy"
-					}) : null
-				}), a("div", {
-					className: "toki-info",
-					children: [
-						a("div", {
-							className: "toki-title",
-							children: [
-								a("span", {
-									style: {
-										fontSize: "10px",
-										background: m.status === "completed" ? "#e1b12c" : "#0984e3",
-										color: "white",
-										borderRadius: "4px",
-										padding: "0 5px",
-										height: "18px",
-										display: "inline-flex",
-										alignItems: "center",
-										justifyContent: "center",
-										fontWeight: 800,
-										lineHeight: 1,
-										flexShrink: 0
-									},
-									children: m.status === "completed" ? "완결" : "연재"
-								}),
-								a("span", {
+			children: [a("div", {
+				className: "toki-card-head",
+				children: [a("a", {
+					className: "toki-card-top",
+					href: isMissing ? "#" : safeUrl,
+					onClick: (e) => {
+						if (isMissing) e.preventDefault();
+					},
+					children: [a("div", {
+						className: "toki-thumb",
+						children: safeThumb ? a("img", {
+							src: safeThumb,
+							alt: "",
+							loading: "lazy"
+						}) : a(IconBookOpen, { size: 22 })
+					}), a("div", {
+						className: "toki-info",
+						children: [
+							a("div", {
+								className: "toki-title-row",
+								children: [
+									a("span", {
+										className: `toki-badge ${m.status === "completed" ? "status-completed" : "status-ongoing"}`,
+										children: m.status === "completed" ? "완결" : "연재"
+									}),
+									isMissing ? a("span", {
+										className: "toki-missing-badge",
+										children: "주소 끊김"
+									}) : m.hasNewUp ? a("span", {
+										className: "toki-up-badge",
+										children: "UP"
+									}) : m.isClr ? a("span", {
+										className: "toki-clr-badge",
+										children: "완독"
+									}) : null,
+									m.paidEps && m.paidEps.length > 0 ? a("span", {
+										className: "toki-paid-pill",
+										children: [a(IconLock, { size: 11 }), a("span", { children: ["유료 ", m.paidEps.length] })]
+									}) : null
+								]
+							}),
+							a("div", {
+								className: "toki-title",
+								children: a("span", {
 									className: "title-text",
-									style: { wordBreak: "keep-all" },
 									children: m.title
-								}),
-								isMissing ? a("span", {
-									className: "toki-missing-badge",
-									children: "주소 끊김"
-								}) : m.hasNewUp ? a("span", {
-									className: "toki-up-badge",
-									children: "UP"
-								}) : m.isClr ? a("span", {
-									className: "toki-clr-badge",
-									children: "CLR"
-								}) : null
-							]
-						}),
-						m.genres ? a("div", {
-							className: "toki-genre",
-							children: m.genres
-						}) : null,
-						m.paidEps && m.paidEps.length > 0 ? a("div", {
-							className: "toki-genre",
-							style: {
-								color: "#ff7675",
-								fontWeight: "bold",
-								marginTop: "2px"
-							},
-							children: [
-								"[🔒 유료 대기: ",
-								m.paidEps.length,
-								"개]"
-							]
-						}) : null,
-						m.author ? a("div", {
-							className: "toki-author",
-							children: ["✍️ ", m.author]
-						}) : null,
-						a("div", {
-							className: "toki-meta-box",
-							children: [a("div", {
-								className: "toki-meta-row",
+								})
+							}),
+							m.author || m.genres ? a("div", {
+								className: "toki-submeta-row",
 								children: [
-									"📡 업데이트:",
-									" ",
-									a("strong", {
-										style: {
-											color: "#ff4757",
-											marginLeft: "5px"
-										},
-										children: m.latestEp || "없음"
-									}),
-									" ",
-									a("span", {
-										className: "toki-date-sub",
-										children: siteDateText
-									})
+									m.author ? a("span", {
+										className: "toki-author",
+										children: m.author
+									}) : null,
+									m.author && m.genres ? a("span", {
+										style: { color: "var(--toki-border-strong)" },
+										children: "·"
+									}) : null,
+									m.genres ? a("span", {
+										className: "toki-genre",
+										children: m.genres
+									}) : null
 								]
-							}), a("div", {
-								className: "toki-meta-row",
-								children: [
-									"👀 마지막 열람:",
-									" ",
-									a("strong", {
-										style: {
-											color: "#00b894",
-											marginLeft: "5px"
-										},
-										children: m.lastReadEp || "기록없음"
-									}),
-									" ",
-									a("span", {
-										className: "toki-date-sub",
-										children: readDateText
-									})
-								]
-							})]
-						})
-					]
+							}) : null,
+							a("div", {
+								className: "toki-meta-box",
+								children: [a("div", {
+									className: "toki-meta-row",
+									children: [
+										a("span", {
+											className: "toki-meta-label",
+											children: "최신"
+										}),
+										a("strong", {
+											className: "toki-ep-latest",
+											children: m.latestEp || "없음"
+										}),
+										siteDateText ? a("span", {
+											className: "toki-date-sub",
+											children: siteDateText
+										}) : null
+									]
+								}), a("div", {
+									className: "toki-meta-row",
+									children: [
+										a("span", {
+											className: "toki-meta-label",
+											children: "열람"
+										}),
+										a("strong", {
+											className: "toki-ep-read",
+											children: m.lastReadEp || "기록없음"
+										}),
+										readDateText ? a("span", {
+											className: "toki-date-sub",
+											children: readDateText
+										}) : null
+									]
+								})]
+							})
+						]
+					})]
+				}), a("button", {
+					type: "button",
+					className: "toki-card-del-btn",
+					title: "북마크 삭제",
+					"aria-label": "북마크 삭제",
+					onClick: (e) => {
+						e.preventDefault();
+						e.stopPropagation();
+						props.onDelete();
+					},
+					children: a(IconTrash, { size: 15 })
 				})]
 			}), a("div", {
 				className: "toki-actions",
-				children: [isMissing ? a("button", {
+				children: isMissing ? a("button", {
 					type: "button",
-					className: "toki-btn toki-btn-main",
-					style: {
-						background: "#ff4757",
-						color: "white",
-						border: "none",
-						width: "100%"
-					},
+					className: "toki-btn toki-btn-primary",
+					style: { flex: 1 },
 					onClick: props.onRecover,
-					children: "🔍 새 주소로 데이터 승계"
+					children: [a(IconSearch, { size: 14 }), a("span", {
+						className: "btn-label",
+						children: "새 주소로 데이터 승계"
+					})]
 				}) : !m.lastReadEpLink && !m.lastReadEp ? a("a", {
 					href: safeFirstUrl,
-					className: "toki-btn toki-btn-main",
-					style: {
-						background: "#00b894",
-						color: "white"
-					},
-					children: "첫화부터 보기"
+					className: "toki-btn toki-btn-start",
+					children: [a(IconPlay, { size: 12 }), a("span", {
+						className: "btn-label",
+						children: "첫화부터 보기"
+					})]
 				}) : m.isClr ? a($, { children: [a("a", {
 					href: safeLastReadUrl,
-					className: "toki-btn toki-btn-main",
-					style: {
-						background: "#0984e3",
-						color: "white"
-					},
-					children: [
-						"이어보기 (",
-						m.lastReadEp,
-						")"
-					]
-				}), a("a", {
-					href: "#",
-					className: "toki-btn toki-btn-sub",
-					style: {
-						background: "var(--toki-done-bg)",
-						color: "var(--toki-done-text)",
-						cursor: "default"
-					},
-					onClick: (e) => e.preventDefault(),
-					children: "정주행 완료"
+					className: "toki-btn toki-btn-secondary",
+					children: a("span", {
+						className: "btn-label",
+						children: [
+							"이어보기 (",
+							m.lastReadEp,
+							")"
+						]
+					})
+				}), a("span", {
+					className: "toki-btn toki-btn-done",
+					"aria-disabled": "true",
+					children: [a(IconCheck, { size: 13 }), a("span", {
+						className: "btn-label",
+						children: "정주행 완료"
+					})]
 				})] }) : m.nextEpLink === "#disabled" ? a($, { children: [a("a", {
 					href: safeLastReadUrl,
-					className: "toki-btn toki-btn-main",
-					style: {
-						background: "#0984e3",
-						color: "white"
-					},
-					children: [
-						"이어보기 (",
-						m.lastReadEp,
-						")"
-					]
-				}), a("a", {
-					href: "#",
-					className: "toki-btn toki-btn-sub",
-					style: {
-						background: "var(--toki-done-bg)",
-						color: "var(--toki-done-text)",
-						cursor: "not-allowed"
-					},
-					onClick: (e) => e.preventDefault(),
-					children: m.nextEp === "다음화" ? "다음화 점검 중" : `다음화 점검 중 (${m.nextEp})`
+					className: "toki-btn toki-btn-secondary",
+					children: a("span", {
+						className: "btn-label",
+						children: [
+							"이어보기 (",
+							m.lastReadEp,
+							")"
+						]
+					})
+				}), a("span", {
+					className: "toki-btn toki-btn-done",
+					style: { cursor: "not-allowed" },
+					"aria-disabled": "true",
+					children: a("span", {
+						className: "btn-label",
+						children: m.nextEp === "다음화" ? "다음화 점검 중" : `점검 중 (${m.nextEp})`
+					})
 				})] }) : a($, { children: [a("a", {
 					href: safeLastReadUrl,
-					className: "toki-btn toki-btn-main",
-					style: {
-						background: "#0984e3",
-						color: "white"
-					},
-					children: [
-						"이어보기 (",
-						m.lastReadEp,
-						")"
-					]
+					className: "toki-btn toki-btn-secondary",
+					children: a("span", {
+						className: "btn-label",
+						children: [
+							"이어보기 (",
+							m.lastReadEp,
+							")"
+						]
+					})
 				}), a("a", {
 					href: safeNextUrl,
-					className: "toki-btn toki-btn-sub",
-					style: {
-						background: "#ff4757",
-						color: "white"
-					},
-					children: m.nextEp ? m.nextEp === "다음화" ? "다음화 보기" : `다음화 보기 (${m.nextEp})` : "다음화 보기"
-				})] }), a("a", {
-					href: "#",
-					className: "toki-btn toki-btn-del",
-					onClick: (e) => {
-						e.preventDefault();
-						props.onDelete();
-					},
-					children: "삭제"
-				})]
+					className: "toki-btn toki-btn-primary",
+					children: [a(IconPlay, { size: 12 }), a("span", {
+						className: "btn-label",
+						children: m.nextEp ? m.nextEp === "다음화" ? "다음화 보기" : `다음화 보기 (${m.nextEp})` : "다음화 보기"
+					})]
+				})] })
 			})]
 		});
 	}
@@ -6381,7 +6977,9 @@
 				}
 				scanUiSignal.value = {
 					phase: "scanning",
-					label: `스캔 중... (${msg.current}/${msg.total})`
+					label: `스캔 중 (${msg.current}/${msg.total})`,
+					current: msg.current,
+					total: msg.total
 				};
 			} else if (msg.type === "DONE") {
 				TokiStore.state.isScanning = false;

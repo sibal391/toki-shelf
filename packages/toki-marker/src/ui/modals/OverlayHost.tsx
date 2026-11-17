@@ -1,4 +1,10 @@
-import { dialogQueueSignal, toastsSignal } from '../state/ui-signals';
+import { useEffect } from 'preact/hooks';
+import {
+  dialogQueueSignal,
+  recoveryTargetSignal,
+  syncModalOpenSignal,
+  toastsSignal
+} from '../state/ui-signals';
 import { mountIntoShadowHost } from '../shadow-host';
 import { SyncCenterModal } from './SyncCenterModal';
 import { RecoveryModal } from './RecoveryModal';
@@ -16,7 +22,15 @@ function DialogModal() {
 
   if (active.kind === 'confirm') {
     return (
-      <div className="toki-modal-backdrop">
+      <div
+        className="toki-modal-backdrop"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) {
+            popActive();
+            active.resolve(false);
+          }
+        }}
+      >
         <div className="toki-modal">
           <div className="toki-modal-title">{active.title}</div>
           {active.desc ? <div className="toki-modal-desc">{active.desc}</div> : null}
@@ -29,7 +43,7 @@ function DialogModal() {
                 active.resolve(false);
               }}
             >
-              취소
+              <span>취소</span>
             </button>
             <button
               type="button"
@@ -39,7 +53,7 @@ function DialogModal() {
                 active.resolve(true);
               }}
             >
-              확인
+              <span>확인</span>
             </button>
           </div>
         </div>
@@ -48,7 +62,15 @@ function DialogModal() {
   }
 
   return (
-    <div className="toki-modal-backdrop">
+    <div
+      className="toki-modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          popActive();
+          active.resolve(null);
+        }
+      }}
+    >
       <div className="toki-modal" style={{ width: '360px' }}>
         <div className="toki-modal-title">가져오기 설정</div>
         <div className="toki-modal-desc">
@@ -65,7 +87,7 @@ function DialogModal() {
               active.resolve('merge');
             }}
           >
-            기존 데이터에 병합
+            <span>기존 데이터에 병합</span>
           </button>
           <button
             type="button"
@@ -75,7 +97,7 @@ function DialogModal() {
               active.resolve('overwrite');
             }}
           >
-            기존 데이터 덮어쓰기
+            <span>기존 데이터 덮어쓰기</span>
           </button>
           <button
             type="button"
@@ -85,7 +107,7 @@ function DialogModal() {
               active.resolve(null);
             }}
           >
-            취소
+            <span>취소</span>
           </button>
         </div>
       </div>
@@ -109,6 +131,28 @@ function ToastStack() {
 }
 
 function OverlayRootApp() {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (dialogQueueSignal.value.length > 0) {
+        const top = dialogQueueSignal.value[0];
+        dialogQueueSignal.value = dialogQueueSignal.value.slice(1);
+        if (top.kind === 'confirm') top.resolve(false);
+        else top.resolve(null);
+        return;
+      }
+      if (recoveryTargetSignal.value) {
+        recoveryTargetSignal.value = null;
+        return;
+      }
+      if (syncModalOpenSignal.value) {
+        syncModalOpenSignal.value = false;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <>
       <SyncCenterModal />

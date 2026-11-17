@@ -1,7 +1,11 @@
 import { render, type ComponentChild } from 'preact';
 import markerCssText from '../styles/marker.css?inline';
-import { isMobile } from '../domain/constants';
-import { themeSignal, type ThemeMode } from './state/ui-signals';
+import {
+  compactViewportSignal,
+  detectCompactViewport,
+  themeSignal,
+  type ThemeMode
+} from './state/ui-signals';
 
 let themeObserverBound = false;
 
@@ -19,6 +23,7 @@ export function initHostThemeObserver(): void {
   if (themeObserverBound || typeof document === 'undefined') return;
   themeObserverBound = true;
   themeSignal.value = detectHostTheme();
+  compactViewportSignal.value = detectCompactViewport();
 
   const obs = new MutationObserver(() => {
     const next = detectHostTheme();
@@ -30,11 +35,26 @@ export function initHostThemeObserver(): void {
     attributes: true,
     attributeFilter: ['data-theme', 'class']
   });
+
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    const mq = window.matchMedia('(max-width: 768px)');
+    const syncViewport = () => {
+      const nextCompact = detectCompactViewport();
+      if (compactViewportSignal.value !== nextCompact) {
+        compactViewportSignal.value = nextCompact;
+      }
+    };
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', syncViewport);
+    }
+    window.addEventListener('resize', syncViewport, { passive: true });
+  }
 }
 
 export function ShadowShell(props: { children: ComponentChild }) {
   const theme = themeSignal.value;
-  const deviceClass = isMobile ? 'toki-mobile' : 'toki-pc';
+  const isCompact = compactViewportSignal.value;
+  const deviceClass = isCompact ? 'toki-mobile' : 'toki-pc';
 
   return (
     <div className={`toki-shadow-root ${deviceClass}`} data-theme={theme}>

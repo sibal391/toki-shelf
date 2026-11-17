@@ -7,6 +7,7 @@ import { sanitizeImageSrc } from '../../parsers/sanitize';
 import type { Category } from '../../domain/constants';
 import type { RuntimeBookmark, SearchSeriesCandidate } from '../../domain/bookmark';
 import { recoveryTargetSignal, syncSignalsFromStorage } from '../state/ui-signals';
+import { IconBookOpen, IconLock, IconX } from '../common/Icons';
 import { showConfirm } from '../common/modal';
 import { showToast } from '../common/toast';
 
@@ -128,19 +129,33 @@ function RecoveryModalBody(props: { id: string; category: Category; onClose: () 
       }}
     >
       <div className="toki-recovery-modal">
-        <div className="toki-modal-title">주소 복구 (데이터 승계)</div>
-        <div className="toki-modal-desc">
+        <div className="toki-modal-head-row">
+          <div className="toki-modal-title" style={{ marginBottom: 0 }}>
+            주소 복구 (데이터 승계)
+          </div>
+          <button
+            type="button"
+            className="toki-icon-close-btn"
+            aria-label="닫기"
+            disabled={status === 'migrating'}
+            onClick={props.onClose}
+          >
+            <IconX size={15} />
+          </button>
+        </div>
+
+        <div className="toki-modal-desc" style={{ marginBottom: '14px' }}>
           <strong>{bookmark.title}</strong>
           <br />
-          승계할 작품을 선택해주세요.
+          승계할 작품을 선택해 주세요.
         </div>
 
         <div
           style={{
-            maxHeight: '300px',
+            maxHeight: '320px',
             overflowY: 'auto',
             overflowX: 'hidden',
-            marginBottom: '20px',
+            marginBottom: '16px',
             padding: '2px'
           }}
         >
@@ -154,15 +169,15 @@ function RecoveryModalBody(props: { id: string; category: Category; onClose: () 
             </>
           )}
           {status === 'error' && (
-            <div style={{ textAlign: 'center', color: '#ff4757', padding: '20px' }}>
-              처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.
+            <div style={{ textAlign: 'center', color: 'var(--toki-brand)', padding: '20px' }}>
+              처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.
             </div>
           )}
           {status === 'ready' && results.length === 0 && (
             <div style={{ textAlign: 'center', padding: '20px', color: 'var(--toki-text-sub)' }}>
               검색 결과가 없습니다.
               <br />
-              제목이 완전히 변경된 경우 새로 북마크해주세요.
+              제목이 완전히 변경된 경우 새로 북마크해 주세요.
             </div>
           )}
           {status === 'ready' &&
@@ -176,13 +191,17 @@ function RecoveryModalBody(props: { id: string; category: Category; onClose: () 
                 >
                   <div
                     style={{
-                      width: '65px',
-                      height: '90px',
-                      borderRadius: '6px',
+                      width: '64px',
+                      height: '88px',
+                      borderRadius: '7px',
                       overflow: 'hidden',
                       flexShrink: 0,
-                      background: 'var(--toki-border)',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.15)'
+                      background: 'var(--toki-bg-muted-btn)',
+                      border: '1px solid var(--toki-border)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--toki-text-muted)'
                     }}
                   >
                     {safeThumb ? (
@@ -192,62 +211,48 @@ function RecoveryModalBody(props: { id: string; category: Category; onClose: () 
                         loading="lazy"
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
-                    ) : null}
+                    ) : (
+                      <IconBookOpen size={20} />
+                    )}
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', flexGrow: 1 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: 0 }}>
                     <div
                       style={{
-                        fontWeight: 'bold',
-                        fontSize: '15px',
-                        color: 'var(--toki-text)',
-                        marginBottom: '6px',
-                        lineHeight: 1.4
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        flexWrap: 'wrap'
                       }}
                     >
-                      {r.kind ? (
-                        <span
-                          style={{
-                            fontSize: '10px',
-                            background: '#0984e3',
-                            color: 'white',
-                            borderRadius: '4px',
-                            padding: '2px 5px',
-                            marginRight: '6px',
-                            fontWeight: 800,
-                            display: 'inline-block',
-                            verticalAlign: 'middle',
-                            lineHeight: 1
-                          }}
-                        >
-                          {r.kind}
+                      {r.kind ? <span className="toki-badge status-ongoing">{r.kind}</span> : null}
+                      {r.paidEpsLength && r.paidEpsLength > 0 ? (
+                        <span className="toki-paid-pill">
+                          <IconLock size={11} />
+                          <span>유료 {r.paidEpsLength}</span>
                         </span>
                       ) : null}
-                      <span style={{ wordBreak: 'keep-all', verticalAlign: 'middle' }}>{r.title}</span>
+                    </div>
+                    <div
+                      style={{
+                        fontWeight: 800,
+                        fontSize: '14.5px',
+                        color: 'var(--toki-text)',
+                        lineHeight: 1.35,
+                        wordBreak: 'keep-all'
+                      }}
+                    >
+                      {r.title}
                     </div>
                     {r.genre ? (
-                      <div
-                        style={{
-                          fontSize: '11px',
-                          color: 'var(--toki-text-sub)',
-                          marginBottom: '4px',
-                          wordBreak: 'keep-all'
-                        }}
-                      >
-                        {r.genre}
+                      <div style={{ fontSize: '11.5px', color: 'var(--toki-text-muted)' }}>{r.genre}</div>
+                    ) : null}
+                    {r.ep ? (
+                      <div style={{ fontSize: '12px', color: 'var(--toki-brand)', fontWeight: 800 }}>
+                        최신: {r.ep}
                       </div>
                     ) : null}
-                    {r.paidEpsLength && r.paidEpsLength > 0 ? (
-                      <div style={{ fontSize: '11px', color: '#ff7675', fontWeight: 'bold', marginBottom: '4px' }}>
-                        [🔒 유료 대기: {r.paidEpsLength}개]
-                      </div>
-                    ) : null}
-                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '4px' }}>
-                      {r.ep ? (
-                        <strong style={{ fontSize: '11px', color: '#ff4757' }}>📡 업데이트: {r.ep}</strong>
-                      ) : null}
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#ff4757', fontWeight: 'bold' }}>
-                      ↳ 이 작품으로 데이터 승계 ➔
+                    <div style={{ fontSize: '12px', color: 'var(--toki-blue)', fontWeight: 700, marginTop: '2px' }}>
+                      이 작품으로 데이터 승계 →
                     </div>
                   </div>
                 </div>
@@ -262,7 +267,7 @@ function RecoveryModalBody(props: { id: string; category: Category; onClose: () 
             disabled={status === 'migrating'}
             onClick={props.onClose}
           >
-            닫기
+            <span>닫기</span>
           </button>
         </div>
       </div>

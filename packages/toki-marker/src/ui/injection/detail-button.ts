@@ -12,6 +12,13 @@ import type { RuntimeBookmark } from '../../domain/bookmark';
 
 const ID_CONTINUE_CTA = 'toki-continue-cta';
 
+const SVG_PLAY = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>`;
+
+function renderStarSvg(filled: boolean, size: number = 18, strokeColor: string = 'currentColor'): string {
+  const fill = filled ? 'currentColor' : 'none';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill}" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+}
+
 export function injectManhwaButton(): void {
   const route = parseDetailRoute(location.pathname);
   if (!route) return;
@@ -48,12 +55,9 @@ export function injectManhwaButton(): void {
       localBtn = document.createElement('button');
       localBtn.id = ID_MANHWA_BTN;
       localBtn.type = 'button';
+      localBtn.className = isLegacyTheme ? 'btn btn-white btn-sm' : 'cta cta-fav';
       if (isLegacyTheme) {
-        localBtn.className = 'btn btn-white btn-sm';
         localBtn.style.marginRight = '4px';
-      } else {
-        localBtn.className = 'cta cta-fav';
-        localBtn.style.border = isNovel ? '1px solid var(--toki-border)' : 'none';
       }
       localBtn.style.cursor = 'pointer';
       if (isLegacyTheme && hostMainCta) {
@@ -84,10 +88,10 @@ export function injectManhwaButton(): void {
         continueCta.href = targetLink;
         if (isLegacyTheme) {
           continueCta.className = 'btn btn-blue btn-sm';
-          continueCta.innerHTML = `<i class="fa fa-play"></i> 이어보기 (${escapeHtml(epText)})`;
+          continueCta.innerHTML = `<span class="ic">${SVG_PLAY}</span><span class="t">이어보기 (${escapeHtml(epText)})</span>`;
         } else {
-          continueCta.className = isNovel ? 'cta nd-primary' : 'cta cta-primary';
-          continueCta.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${escapeHtml(epText)}</span>`;
+          continueCta.className = isNovel ? 'cta cta-primary nd-primary' : 'cta cta-primary';
+          continueCta.innerHTML = `<span class="ic">${SVG_PLAY}</span><span class="t">이어보기</span><span class="s">${escapeHtml(epText)}</span>`;
         }
       } else {
         if (continueCta) continueCta.remove();
@@ -112,8 +116,8 @@ export function injectManhwaButton(): void {
     thumbBtn.id = ID_THUMB_BTN;
     thumbBtn.type = 'button';
     thumbBtn.className = 'fav-heart my-local-fav-heart';
-    thumbBtn.style.border = 'none';
     thumbBtn.style.cursor = 'pointer';
+    thumbBtn.setAttribute('aria-label', '로컬 북마크 토글');
 
     if (isNovel || isLegacyTheme) {
       thumbBtn.style.position = 'absolute';
@@ -134,41 +138,18 @@ export function injectManhwaButton(): void {
     if (localBtn) {
       if (isLegacyTheme) {
         localBtn.className = isMarked ? 'btn btn-danger btn-sm' : 'btn btn-white btn-sm';
-        localBtn.innerHTML = `<i class="fa fa-bookmark"></i> <span>${isMarked ? '북마크 취소' : '북마크 추가'}</span>`;
-      } else if (isNovel) {
-        localBtn.className = 'cta cta-fav';
-        localBtn.innerHTML = `
-          <span class="ic">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="${isMarked ? '#ff4757' : 'none'}" stroke="${isMarked ? '#ff4757' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-            </svg>
-          </span>
-          <span class="t">${isMarked ? '북마크 완료' : '북마크'}</span>
-        `;
-        localBtn.style.color = isMarked ? '#ff4757' : 'inherit';
-        localBtn.style.backgroundColor = isMarked ? 'rgba(255, 71, 87, 0.05)' : 'transparent';
-        localBtn.style.border = isMarked ? '1px solid #ff4757' : '1px solid var(--toki-border)';
+        localBtn.innerHTML = `<span class="ic">${renderStarSvg(isMarked, 15)}</span><span class="t">${isMarked ? '북마크됨' : '북마크 추가'}</span>`;
       } else {
-        localBtn.className = isMarked ? 'cta cta-primary' : 'cta cta-ghost';
-        localBtn.innerHTML = `<span class="ic">${isMarked ? '⭐' : '☆'}</span><span class="t">${isMarked ? '북마크 취소' : '북마크 추가'}</span>`;
-        localBtn.style.backgroundColor = isMarked ? '#ff4757' : '';
-        localBtn.style.color = isMarked ? '#ffffff' : '';
-        localBtn.style.border = isMarked ? 'none' : '';
+        localBtn.className = isMarked ? 'cta cta-fav is-on' : 'cta cta-fav';
+        localBtn.innerHTML = `<span class="ic">${renderStarSvg(isMarked, 18)}</span><span class="t">${isMarked ? '북마크됨' : '북마크 추가'}</span>`;
       }
     }
 
     if (thumbBtn) {
+      thumbBtn.classList.toggle('is-marked', isMarked);
       thumbBtn.innerHTML = isMarked
-        ? `
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffd700" stroke="#ffd700" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-          </svg>
-        `
-        : `
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-          </svg>
-        `;
+        ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="#ffffff" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`
+        : `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
     }
   };
   updateAllButtonsUI();

@@ -21,7 +21,7 @@
 ```mermaid
 flowchart TD
     Entry["index.ts"] --> Core["L5 Core<br/>app.ts · router.ts · page-observer.ts"]
-    Core --> UI["L4 Shadow & Host UI<br/>shadow-host.tsx · state/ui-signals.ts<br/>favorites/DashboardApp.tsx · favorites/dashboard.ts<br/>modals/OverlayHost.tsx · modals/SyncCenterModal.tsx · modals/RecoveryModal.tsx<br/>injection/detail-button.ts · injection/viewer-button.ts"]
+    Core --> UI["L4 Shadow & Host UI<br/>shadow-host.tsx · state/ui-signals.ts · common/Icons.tsx<br/>favorites/DashboardApp.tsx · favorites/dashboard.ts<br/>modals/OverlayHost.tsx · modals/SyncCenterModal.tsx · modals/RecoveryModal.tsx<br/>injection/detail-button.ts · injection/viewer-button.ts"]
     Core --> Services["L3 Headless Services<br/>store.ts · crdt-merge.ts · db-mapper.ts<br/>gist-sync.ts · backup.ts · scanner.ts · preferences.ts"]
     UI --> Services
     Services --> Infra["L2 Infra Adapters<br/>gm-storage.ts · site-crawler.ts · compression.ts · token-codec.ts · event-bus.ts"]
@@ -40,7 +40,7 @@ flowchart TD
 | **L1 Parsers** | `next-rsc.ts`, `series.ts`, `episode.ts`, `date.ts`, `url.ts`, `sanitize.ts` | **100% 무네트워크 순수 변환 함수**. Next.js `__next_f` Flight 스트림 AST 추출기(`NextRscAdapter`), 구형/신형 HTML 파서(`LegacyDomAdapter`), 날짜·회차 정규화, XSS/URL 새니타이저 |
 | **L2 Infra** | `gm-storage.ts`, `site-crawler.ts`, `compression.ts`, `token-codec.ts`, `event-bus.ts` | `GM_*` 스토리지 + `GM_addValueChangeListener` 크로스-도메인 구독 + 리스 락, Dual-Adapter 페이지 크롤러, `CompressionStream`(`deflate-raw`) `TM1:` 코덱, 헤드리스 이벤트 버스 |
 | **L3 Services** | `store.ts`, `crdt-merge.ts`, `db-mapper.ts`, `gist-sync.ts`, `backup.ts`, `scanner.ts`, `preferences.ts` | 인메모리 캐시 스토어 + 배치 플러시, CRDT v3 병합기(v1/v2 하위호환 언패커 포함), `ETag`(`If-None-Match` → `304` 무과금) 단일 패스 Gist 동기화, 서킷 브레이커 스캐너 |
-| **L4 UI** | `shadow-host.tsx`, `ui-signals.ts`, `DashboardApp.tsx`, `SyncCenterModal.tsx`, `RecoveryModal.tsx`, `OverlayHost.tsx`, `detail-button.ts`, `viewer-button.ts` | Shadow DOM 테마 미러링(`data-theme`), Preact + Signals 반응형 대시보드/모달/토스트, 호스트 상세·뷰어 비파괴 버튼 마운트 |
+| **L4 UI** | `shadow-host.tsx`, `ui-signals.ts`, `Icons.tsx`, `DashboardApp.tsx`, `SyncCenterModal.tsx`, `RecoveryModal.tsx`, `OverlayHost.tsx`, `detail-button.ts`, `viewer-button.ts` | Shadow DOM 테마(`data-theme`)·반응형 뷰포트(`matchMedia`) 미러링, 벡터 SVG 아이콘 시스템, Preact + Signals 반응형 대시보드(2열 그리드/1열 리스트)/모달/바텀시트/토스트, 호스트 상세·뷰어 비파괴 버튼 마운트 |
 | **L5 Core** | `app.ts`, `router.ts`, `page-observer.ts` | 부트스트랩 오케스트레이션, `Navigation API` + `popstate` + `toki:viewer-navigate` 브릿지 + 경량 경로 감시 라우터 |
 
 ---

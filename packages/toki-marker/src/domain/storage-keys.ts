@@ -24,6 +24,7 @@ export const GIST_RATE_LIMIT_KEY = 'toki_rate_limit_limit';
 
 export const FAV_LAST_TAB_KEY = 'toki_fav_last_tab';
 export const FAV_LAST_VIEWED_KEY = 'toki_fav_last_viewed';
+export const FAV_VIEW_MODE_KEY = 'toki_fav_view_mode';
 export const CLOCK_OFFSET_KEY = 'toki_clock_offset';
 export const LAST_PUSH_TIME_KEY = 'toki_last_push_time';
 export const AUTO_SCAN_NOTICE_KEY = 'toki_auto_scan_notice';

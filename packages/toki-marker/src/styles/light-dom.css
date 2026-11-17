@@ -2,26 +2,122 @@
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  background: rgba(0, 0, 0, 0.45) !important;
+  background: rgba(15, 18, 24, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
   border-radius: 50% !important;
-  width: 38px !important;
-  height: 38px !important;
+  width: 42px !important;
+  height: 42px !important;
   padding: 0 !important;
-  transition: background-color 0.2s, transform 0.2s !important;
+  line-height: 1 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+  transition: background-color 0.18s ease, transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
   z-index: 10 !important;
+}
+
+.my-local-fav-heart.is-marked {
+  background: rgba(230, 57, 70, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
+  box-shadow: 0 6px 18px rgba(230, 57, 70, 0.45) !important;
 }
 
 @media (hover: hover) {
   .my-local-fav-heart:hover {
-    background: rgba(0, 0, 0, 0.65) !important;
-    transform: scale(1.1) !important;
+    transform: scale(1.08) !important;
   }
 }
 
 .my-local-fav-heart svg {
-  transition: transform 0.2s, fill 0.2s, stroke 0.2s !important;
+  display: block !important;
+  flex-shrink: 0 !important;
+  transition: transform 0.18s ease !important;
 }
 
 .my-local-fav-heart:active svg {
-  transform: scale(0.8) !important;
+  transform: scale(0.84) !important;
+}
+
+/* Host Detail CTA optical alignment & hierarchy */
+#toki-continue-cta,
+#my-local-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  line-height: 1 !important;
+  text-decoration: none !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+}
+
+#toki-continue-cta .ic,
+#my-local-btn .ic {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+}
+
+#toki-continue-cta svg,
+#my-local-btn svg,
+#toki-go-bookmark svg,
+#toki-novel-bookmark-btn svg {
+  display: block !important;
+  flex-shrink: 0 !important;
+}
+
+#toki-continue-cta .t,
+#my-local-btn .t {
+  line-height: 1 !important;
+}
+
+#toki-continue-cta .s {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 22px !important;
+  padding: 0 8px !important;
+  line-height: 1 !important;
+}
+
+/* Novel Detail bookmark CTA light/dark theme harmony */
+.nd-actions #my-local-btn {
+  border: 1.5px solid var(--line, #e5e7eb) !important;
+  background: var(--panel, #ffffff) !important;
+  color: var(--ink-2, #4a5160) !important;
+}
+
+.nd-actions #my-local-btn.is-on {
+  border-color: rgba(230, 57, 70, 0.55) !important;
+  background: rgba(230, 57, 70, 0.08) !important;
+  color: #e63946 !important;
+}
+
+html[data-theme="dark"] .nd-actions #my-local-btn.is-on {
+  border-color: rgba(255, 84, 99, 0.6) !important;
+  background: rgba(255, 84, 99, 0.14) !important;
+  color: #ff6b78 !important;
+}
+
+/* Viewer bottom bar & novel bookmark alignment */
+#toki-go-bookmark {
+  text-decoration: none !important;
+}
+
+#toki-go-bookmark.is-bookmarked svg {
+  color: #fbbf24 !important;
+}
+
+#toki-novel-bookmark-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 8px !important;
+  line-height: 1 !important;
+  font-weight: 700 !important;
+  box-sizing: border-box !important;
 }

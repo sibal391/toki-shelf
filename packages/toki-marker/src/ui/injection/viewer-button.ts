@@ -236,12 +236,12 @@ function mountViewerButtons(category: 'manhwa' | 'webtoon' | 'novel', workId: st
     }
 
     let favLink = botActions.querySelector(`#${ID_VIEWER_UI}`) as HTMLAnchorElement | null;
+    const isBookmarked = Boolean(TokiStore.getBookmarks()[category]?.[workId]);
     if (!favLink) {
       favLink = document.createElement('a');
       favLink.className = 'vw-act';
       favLink.id = ID_VIEWER_UI;
       favLink.href = '/favorites';
-      favLink.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>북마크</span>`;
 
       if (siteBookmarkBtn && siteBookmarkBtn.parentNode === botActions) {
         botActions.insertBefore(favLink, siteBookmarkBtn.nextSibling);
@@ -256,6 +256,8 @@ function mountViewerButtons(category: 'manhwa' | 'webtoon' | 'novel', workId: st
         else botActions.appendChild(favLink);
       }
     }
+    favLink.classList.toggle('is-bookmarked', isBookmarked);
+    favLink.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="${isBookmarked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>북마크</span>`;
     return;
   }
 
