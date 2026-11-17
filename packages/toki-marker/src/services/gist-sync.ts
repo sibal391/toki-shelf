@@ -1,13 +1,14 @@
 import { TokiStorage } from '../infra/gm-storage';
 import { TokenCodec } from '../infra/token-codec';
 import { emitNotice } from '../infra/event-bus';
-import { TokiDBMapper } from './db-mapper';
 import { TokiStore } from './store';
-import { ensureStructure } from '../parsers/series';
+import { applyImportedPreferences, buildSyncPayload } from './backup';
+import { unpackSyncEnvelope } from './crdt-merge';
 import { CATEGORIES } from '../domain/constants';
 import {
   CLOCK_OFFSET_KEY,
   DIRTY_KEY,
+  GIST_ETAG_KEY,
   GIST_FALLBACK_KEY,
   GIST_ID_KEY,
   GIST_OFFLINE_DIRTY_KEY,
@@ -22,7 +23,6 @@ import {
   SECURITY_MODE_KEY,
   SYNC_AT_KEY
 } from '../domain/storage-keys';
-import type { BookmarkCollection } from '../domain/bookmark';
 import type { GistFile, GistResponse, TimerHandle } from '../domain/sync';
 
 declare function GM_xmlhttpRequest(details: {
@@ -41,11 +41,33 @@ declare function GM_xmlhttpRequest(details: {
 
 export type EmptyPushConfirmHandler = (remoteCount: number) => Promise<boolean>;
 
+interface RawGistHttpResult<T> {
+  status: number;
+  notModified: boolean;
+  etag?: string;
+  data?: T;
+}
+
 let pushDebounceTimer: TimerHandle = null;
+let pendingQueuedPush = false;
 let emptyPushConfirmHandler: EmptyPushConfirmHandler | null = null;
 
 export function registerEmptyPushConfirmHandler(handler: EmptyPushConfirmHandler): void {
   emptyPushConfirmHandler = handler;
+}
+
+function parseResponseHeaders(headersStr?: string): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (!headersStr) return headers;
+  headersStr.split(/[\r\n]+/).forEach((line) => {
+    const parts = line.split(':');
+    if (parts.length >= 2) {
+      const key = parts[0].trim().toLowerCase();
+      const val = parts.slice(1).join(':').trim();
+      headers[key] = val;
+    }
+  });
+  return headers;
 }
 
 export const TokiGist = {
@@ -67,7 +89,7 @@ export const TokiGist = {
       { mode: 'exclusive', ifAvailable: true },
       async (lock) => {
         if (!lock) {
-          console.warn(`[Sync] ${operationName} skipped because another sync holds the lock.`);
+          console.warn(`[Sync] ${operationName} deferred because another sync holds the lock.`);
           return false;
         }
         return await taskCallback();
@@ -79,13 +101,17 @@ export const TokiGist = {
   hasToken: (): boolean => Boolean(TokiGist.getToken()),
   getMaskedToken: (): string => TokenCodec.mask(TokiGist.getToken()),
   getGistId: (): string | null => TokiStorage.getItem(GIST_ID_KEY),
+  getETag: (): string | null => TokiStorage.getItem(GIST_ETAG_KEY),
 
   isSecurityMode: (): boolean => TokiStorage.getItem(SECURITY_MODE_KEY) === 'true',
   setSecurityMode: function (enabled: boolean): void {
     TokiStorage.setItem(SECURITY_MODE_KEY, enabled ? 'true' : 'false');
-    if (enabled && pushDebounceTimer) {
-      clearTimeout(pushDebounceTimer);
-      pushDebounceTimer = null;
+    if (enabled) {
+      pendingQueuedPush = false;
+      if (pushDebounceTimer) {
+        clearTimeout(pushDebounceTimer);
+        pushDebounceTimer = null;
+      }
     }
   },
 
@@ -100,12 +126,17 @@ export const TokiGist = {
   setCredentials: function (token: string, gistId?: string): void {
     const cleanToken = this.sanitizeToken(token);
     const prevToken = this.getToken();
+    const prevGistId = this.getGistId();
     const isTokenChanged = cleanToken !== prevToken;
     TokiStorage.setItem(GIST_TOKEN_KEY, TokenCodec.encode(cleanToken));
     if (gistId) {
+      if (gistId !== prevGistId) {
+        TokiStorage.removeItem(GIST_ETAG_KEY);
+      }
       TokiStorage.setItem(GIST_ID_KEY, gistId);
     } else if (isTokenChanged) {
       TokiStorage.removeItem(GIST_ID_KEY);
+      TokiStorage.removeItem(GIST_ETAG_KEY);
       TokiStorage.removeItem(REMOTE_AT_KEY);
     }
     if (isTokenChanged) {
@@ -121,6 +152,7 @@ export const TokiGist = {
     TokiStorage.removeItem(GIST_SYNC_MODE_KEY);
     TokiStorage.removeItem(GIST_TOKEN_KEY);
     TokiStorage.removeItem(GIST_ID_KEY);
+    TokiStorage.removeItem(GIST_ETAG_KEY);
     TokiStorage.removeItem(GIST_FALLBACK_KEY);
     TokiStorage.removeItem(GIST_OFFLINE_DIRTY_KEY);
     TokiStorage.removeItem(GIST_RATE_REMAINING_KEY);
@@ -128,7 +160,7 @@ export const TokiGist = {
     TokiStorage.removeItem(GIST_RATE_LIMIT_KEY);
   },
 
-  headers: function (opts?: { allowCache?: boolean; omitAuth?: boolean }): Record<string, string> {
+  headers: function (opts?: { allowConditionalCache?: boolean; omitAuth?: boolean }): Record<string, string> {
     if (opts?.omitAuth) {
       return {
         Accept: 'application/json, text/plain, */*'
@@ -140,26 +172,13 @@ export const TokiGist = {
       'Content-Type': 'application/json',
       'X-GitHub-Api-Version': '2022-11-28'
     };
-    if (!opts?.allowCache) {
-      base['Cache-Control'] = 'no-cache, no-store, must-revalidate';
-      base['Pragma'] = 'no-cache';
-      base['Expires'] = '0';
+    if (!opts?.allowConditionalCache) {
+      base['Cache-Control'] = 'no-cache';
     }
     return base;
   },
 
-  updateRateLimit: function (headersStr?: string): void {
-    if (!headersStr) return;
-    const headers: Record<string, string> = {};
-    headersStr.split(/[\r\n]+/).forEach((line) => {
-      const parts = line.split(':');
-      if (parts.length >= 2) {
-        const key = parts[0].trim().toLowerCase();
-        const val = parts.slice(1).join(':').trim();
-        headers[key] = val;
-      }
-    });
-
+  updateRateLimit: function (headers: Record<string, string>): void {
     const dateStr = headers['date'];
     if (dateStr) {
       const serverTime = new Date(dateStr).getTime();
@@ -259,58 +278,84 @@ export const TokiGist = {
     }
   },
 
-  request: function <T = unknown>(opts: {
+  requestRaw: function <T = unknown>(opts: {
     method?: string;
     url: string;
     headers?: Record<string, string>;
     data?: unknown;
-    allowCache?: boolean;
+    ifNoneMatch?: string | null;
     omitAuth?: boolean;
     skipRateLimit?: boolean;
-  }): Promise<T> {
+  }): Promise<RawGistHttpResult<T>> {
     return new Promise((resolve, reject) => {
-      // Hard 0-packet DLP gate: blocks all outbound Gist calls when Security Mode is active
+      // Hard 0-packet DLP gate
       if (this.isSecurityMode()) {
         return reject(new Error('보안 시설 모드가 활성화되어 외부 Gist 통신이 차단되었습니다.'));
       }
       if (typeof GM_xmlhttpRequest === 'undefined') {
         return reject(new Error('GM_xmlhttpRequest is not available. Check script permissions.'));
       }
-      const baseHeaders = this.headers({ allowCache: opts.allowCache, omitAuth: opts.omitAuth });
+
+      const allowConditionalCache = Boolean(opts.ifNoneMatch);
+      const baseHeaders = this.headers({ allowConditionalCache, omitAuth: opts.omitAuth });
+      if (opts.ifNoneMatch) {
+        baseHeaders['If-None-Match'] = opts.ifNoneMatch;
+      }
+
       GM_xmlhttpRequest({
         method: opts.method || 'GET',
         url: opts.url,
         headers: opts.headers ? { ...baseHeaders, ...opts.headers } : baseHeaders,
         data: opts.data ? JSON.stringify(opts.data) : null,
         onload: (res) => {
-          if (res.responseHeaders && !opts.skipRateLimit) {
-            this.updateRateLimit(res.responseHeaders);
+          const parsedHeaders = parseResponseHeaders(res.responseHeaders);
+          if (res.responseHeaders && !opts.skipRateLimit && res.status !== 304) {
+            this.updateRateLimit(parsedHeaders);
           }
+
+          if (res.status === 304) {
+            if (!opts.omitAuth && this.isFallbackMode() && !this.isRateLimited()) {
+              this.exitOfflineFallback();
+            }
+            resolve({
+              status: 304,
+              notModified: true,
+              etag: parsedHeaders['etag'] || opts.ifNoneMatch || undefined
+            });
+            return;
+          }
+
           if (res.status >= 200 && res.status < 300) {
             if (!opts.omitAuth && this.isFallbackMode() && !this.isRateLimited()) {
               this.exitOfflineFallback();
             }
             try {
-              resolve(JSON.parse(res.responseText) as T);
+              resolve({
+                status: res.status,
+                notModified: false,
+                etag: parsedHeaders['etag'],
+                data: JSON.parse(res.responseText) as T
+              });
             } catch {
               reject(new Error('Invalid JSON response from Gist API'));
             }
-          } else {
-            const isQuotaExhausted = res.status === 429 || (res.status === 403 && this.getRateLimit().remaining === 0);
-            if (isQuotaExhausted) {
-              this.enterOfflineFallback(true);
-            } else if (res.status >= 500) {
-              this.enterOfflineFallback(false);
-            }
-            let apiMsg = res.statusText || 'API Error';
-            try {
-              const errBody = JSON.parse(res.responseText || '{}') as { message?: string };
-              if (errBody && typeof errBody.message === 'string') apiMsg = errBody.message;
-            } catch {
-              // ignore non-JSON error body
-            }
-            reject({ status: res.status, message: apiMsg, responseHeaders: res.responseHeaders });
+            return;
           }
+
+          const isQuotaExhausted = res.status === 429 || (res.status === 403 && this.getRateLimit().remaining === 0);
+          if (isQuotaExhausted) {
+            this.enterOfflineFallback(true);
+          } else if (res.status >= 500) {
+            this.enterOfflineFallback(false);
+          }
+          let apiMsg = res.statusText || 'API Error';
+          try {
+            const errBody = JSON.parse(res.responseText || '{}') as { message?: string };
+            if (errBody && typeof errBody.message === 'string') apiMsg = errBody.message;
+          } catch {
+            // ignore non-JSON error body
+          }
+          reject({ status: res.status, message: apiMsg, responseHeaders: res.responseHeaders });
         },
         onerror: (err) => {
           this.enterOfflineFallback(false);
@@ -320,7 +365,19 @@ export const TokiGist = {
     });
   },
 
-  fetchGistFileContent: async function (file?: GistFile): Promise<Record<string, unknown>> {
+  request: async function <T = unknown>(opts: {
+    method?: string;
+    url: string;
+    headers?: Record<string, string>;
+    data?: unknown;
+    omitAuth?: boolean;
+    skipRateLimit?: boolean;
+  }): Promise<T> {
+    const raw = await this.requestRaw<T>(opts);
+    return raw.data as T;
+  },
+
+  fetchGistFileRawObject: async function (file?: GistFile): Promise<unknown> {
     if (!file) return {};
     let rawContent: unknown = file.content;
     if (file.truncated || !rawContent) {
@@ -332,15 +389,7 @@ export const TokiGist = {
         skipRateLimit: true
       });
     }
-    const parsed: unknown = typeof rawContent === 'string' ? JSON.parse(rawContent || '{}') : rawContent || {};
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      const obj = parsed as Record<string, unknown>;
-      if (obj._meta && obj.bookmarks && typeof obj.bookmarks === 'object') {
-        return obj.bookmarks as Record<string, unknown>;
-      }
-      return obj;
-    }
-    return {};
+    return typeof rawContent === 'string' ? JSON.parse(rawContent || '{}') : rawContent || {};
   },
 
   inspectRemoteGist: async function (): Promise<{ gistId: string | null; remoteBookmarkCount: number }> {
@@ -351,30 +400,47 @@ export const TokiGist = {
     if (!foundGist) {
       return { gistId: null, remoteBookmarkCount: 0 };
     }
-    const data = await this.request<GistResponse>({ url: `https://api.github.com/gists/${foundGist.id}` });
+    const rawRes = await this.requestRaw<GistResponse>({ url: `https://api.github.com/gists/${foundGist.id}` });
+    const data = rawRes.data;
+    if (rawRes.etag) {
+      TokiStorage.setItem(GIST_ETAG_KEY, rawRes.etag);
+    }
     const file = data?.files?.['toki_bookmarks_sync.json'];
     if (!file) {
       return { gistId: foundGist.id, remoteBookmarkCount: 0 };
     }
-    const bookmarkRoot = await this.fetchGistFileContent(file);
-    const remoteBookmarkCount = CATEGORIES.reduce((sum, cat) => {
-      const catObj = bookmarkRoot[cat];
-      return sum + (catObj && typeof catObj === 'object' ? Object.keys(catObj).length : 0);
-    }, 0);
+    const rawJsonObj = await this.fetchGistFileRawObject(file);
+    const unpacked = unpackSyncEnvelope(rawJsonObj);
+    const remoteBookmarkCount = CATEGORIES.reduce(
+      (sum, cat) => sum + Object.keys(unpacked.bookmarks[cat] || {}).length,
+      0
+    );
     return { gistId: foundGist.id, remoteBookmarkCount };
   },
 
-  pull: async function (options: { forceOverwrite?: boolean; waitLock?: boolean } = {}): Promise<boolean> {
+  pull: async function (
+    options: { forceOverwrite?: boolean; waitLock?: boolean; ignoreETag?: boolean } = {}
+  ): Promise<boolean> {
     return await this._executeLocked(
       'PULL',
       async () => {
-        return await this._corePull({ forceOverwrite: Boolean(options.forceOverwrite) });
+        return await this._corePull({
+          forceOverwrite: Boolean(options.forceOverwrite),
+          ignoreETag: Boolean(options.ignoreETag || options.forceOverwrite)
+        });
       },
       Boolean(options.waitLock)
     );
   },
 
-  _corePull: async function (options: { forceOverwrite: boolean } = { forceOverwrite: false }): Promise<boolean> {
+  /**
+   * Single-pass conditional pull:
+   * - Sends `If-None-Match: <ETag>` so unchanged Gists return `304 Not Modified` with ZERO rate-limit cost.
+   * - On `200 OK`, unpacks v3 (or legacy v1/v2) envelope and performs CRDT merge in a single roundtrip.
+   */
+  _corePull: async function (
+    options: { forceOverwrite: boolean; ignoreETag?: boolean } = { forceOverwrite: false }
+  ): Promise<boolean> {
     if (!this.getMode() || !this.getToken()) return false;
 
     TokiStore.state.isSyncing = true;
@@ -394,52 +460,74 @@ export const TokiGist = {
             gistId = found.id;
             this.setCredentials(this.getToken(), gistId);
           } else {
-            const initialData = TokiDBMapper.serialize(TokiStore.getBookmarks());
-            const newGist = await this.request<GistResponse>({
+            TokiStore.flushPersistence();
+            const initialEnvelope = buildSyncPayload('full');
+            const createdRes = await this.requestRaw<GistResponse>({
               method: 'POST',
               url: 'https://api.github.com/gists',
               data: {
                 description: 'Newtoki Bookmark Sync',
                 public: false,
-                files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(initialData) } }
+                files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(initialEnvelope) } }
               }
             });
+            const newGist = createdRes.data!;
             this.setCredentials(this.getToken(), newGist.id);
+            if (createdRes.etag) TokiStorage.setItem(GIST_ETAG_KEY, createdRes.etag);
             TokiStorage.setItem(REMOTE_AT_KEY, newGist.updated_at);
+            TokiStorage.setItem(SYNC_AT_KEY, Date.now().toString());
             return true;
           }
         }
 
-        const data = await this.request<GistResponse>({ url: `https://api.github.com/gists/${gistId}` });
+        const cachedETag = options.ignoreETag ? null : this.getETag();
+        const rawRes = await this.requestRaw<GistResponse>({
+          url: `https://api.github.com/gists/${gistId}`,
+          ifNoneMatch: cachedETag
+        });
+
+        if (rawRes.notModified) {
+          if (TokiStorage.getItem(GIST_UNPUSHED_KEY) !== 'true') {
+            TokiStorage.setItem(SYNC_AT_KEY, Date.now().toString());
+          }
+          return true;
+        }
+
+        const data = rawRes.data!;
+        if (rawRes.etag) {
+          TokiStorage.setItem(GIST_ETAG_KEY, rawRes.etag);
+        }
+
         const file = data.files['toki_bookmarks_sync.json'];
         if (!file) throw new Error('File not found in Gist');
 
-        let remoteData: BookmarkCollection;
+        let unpacked;
         try {
-          const rawObj = await this.fetchGistFileContent(file);
-          const parsedData = ensureStructure(rawObj);
-          remoteData = TokiDBMapper.deserialize(parsedData);
+          const rawObj = await this.fetchGistFileRawObject(file);
+          unpacked = unpackSyncEnvelope(rawObj);
         } catch (parseErr) {
           console.error('[TokiGist] Broken Gist JSON data:', parseErr);
           emitNotice('❌ 서버 동기화 실패: 원격 데이터 구조가 올바르지 않습니다.', 'error');
           throw parseErr;
         }
 
-        const remoteUpdatedAt = data.updated_at;
         const localData = TokiStore.getBookmarks();
-        const lastSyncAt = parseInt(TokiStorage.getItem(SYNC_AT_KEY) || '0', 10) || 0;
-
-        const { merged, hasChanges } = TokiStore.mergeBookmarkCollections(localData, remoteData, {
+        const { merged, hasChanges } = TokiStore.mergeBookmarkCollections(localData, unpacked.bookmarks, {
           forceOverwrite: options.forceOverwrite,
-          isGistPull: true,
-          lastSyncAt
+          isDelta: false,
+          incomingDeleted: unpacked.tombstones
         });
 
         if (hasChanges || options.forceOverwrite) {
-          TokiStore.saveBookmarks(merged, { silent: true });
+          TokiStore.saveBookmarks(merged, { silent: true, source: 'sync' });
+          TokiStorage.setItem(DIRTY_KEY, '1');
         }
 
-        TokiStorage.setItem(REMOTE_AT_KEY, remoteUpdatedAt);
+        if (unpacked.prefs) {
+          applyImportedPreferences(unpacked.prefs);
+        }
+
+        TokiStorage.setItem(REMOTE_AT_KEY, data.updated_at);
 
         if (TokiStorage.getItem(GIST_UNPUSHED_KEY) !== 'true') {
           TokiStorage.setItem(SYNC_AT_KEY, Date.now().toString());
@@ -451,36 +539,6 @@ export const TokiGist = {
       }
     } finally {
       TokiStore.state.isSyncing = false;
-    }
-  },
-
-  checkNeedPull: async function (): Promise<boolean> {
-    if (!this.getMode() || !this.getToken() || !this.getGistId()) return false;
-    if (this.isRateLimited()) return false;
-
-    try {
-      const lastRemoteAt = TokiStorage.getItem(REMOTE_AT_KEY);
-      const headers: Record<string, string> = {};
-      if (lastRemoteAt) {
-        const date = new Date(lastRemoteAt);
-        if (!Number.isNaN(date.getTime())) {
-          headers['If-Modified-Since'] = date.toUTCString();
-        }
-      }
-
-      const data = await this.request<GistResponse>({
-        url: `https://api.github.com/gists/${this.getGistId()}`,
-        headers,
-        allowCache: Boolean(headers['If-Modified-Since'])
-      });
-
-      return data.updated_at !== lastRemoteAt;
-    } catch (e: unknown) {
-      if (e && typeof e === 'object' && 'status' in e && (e as { status: number }).status === 304) {
-        return false;
-      }
-      console.error('[TokiGist] Failed to check remote update status:', e);
-      return false;
     }
   },
 
@@ -504,30 +562,31 @@ export const TokiGist = {
     }
 
     const executePush = async (isManual: boolean = false): Promise<void> => {
-      if (TokiStore.state.isPushing && !isManual) {
-        pushDebounceTimer = setTimeout(() => this.push(false), 5000);
-        return;
+      if (TokiStore.state.isPushing) {
+        pendingQueuedPush = true;
+        if (!isManual) {
+          pushDebounceTimer = setTimeout(() => this.push(false), 3000);
+          return;
+        }
       }
 
-      await this._executeLocked(
+      const lockResult = await this._executeLocked(
         'PUSH',
         async () => {
           TokiStore.state.isPushing = true;
+          pendingQueuedPush = false;
           try {
-            let remoteBookmarkCount = 0;
-            let hasFetchedRemote = false;
+            TokiStore.flushPersistence();
 
             if (!this.getGistId()) {
-              const success = await this._corePull();
+              const success = await this._corePull({ forceOverwrite: false, ignoreETag: true });
               if (!success) {
                 if (isManual) emitNotice('❌ Gist를 찾거나 생성할 수 없습니다.', 'error');
                 return;
               }
             } else {
-              const needPull = await this.checkNeedPull();
-              if (needPull) {
-                await this._corePull();
-              }
+              // Single-pass conditional pull before push: 0 quota if ETag matches, CRDT merge if remote changed
+              await this._corePull({ forceOverwrite: false });
 
               const localData = TokiStore.getBookmarks();
               const localBookmarkCount = CATEGORIES.reduce(
@@ -537,47 +596,55 @@ export const TokiGist = {
 
               if (localBookmarkCount === 0) {
                 try {
-                  const data = await this.request<GistResponse>({
+                  const inspectRes = await this.requestRaw<GistResponse>({
                     url: `https://api.github.com/gists/${this.getGistId()}`
                   });
-                  const file = data.files['toki_bookmarks_sync.json'];
+                  const file = inspectRes.data?.files['toki_bookmarks_sync.json'];
                   if (file) {
-                    const parsed = await this.fetchGistFileContent(file);
-                    remoteBookmarkCount = CATEGORIES.reduce((sum, cat) => {
-                      const catObj = parsed[cat];
-                      return sum + (catObj && typeof catObj === 'object' ? Object.keys(catObj).length : 0);
-                    }, 0);
-                    hasFetchedRemote = true;
+                    const rawObj = await this.fetchGistFileRawObject(file);
+                    const unpacked = unpackSyncEnvelope(rawObj);
+                    const remoteCount = CATEGORIES.reduce(
+                      (sum, cat) => sum + Object.keys(unpacked.bookmarks[cat] || {}).length,
+                      0
+                    );
+                    if (remoteCount > 0) {
+                      if (isManual && emptyPushConfirmHandler) {
+                        const userConfirmed = await emptyPushConfirmHandler(remoteCount);
+                        if (!userConfirmed) {
+                          emitNotice('❌ 업로드가 취소되었습니다. 서버 데이터 보호됨.', 'error');
+                          return;
+                        }
+                      } else {
+                        console.warn('[TokiGist] Background push cancelled to protect non-empty remote data.');
+                        return;
+                      }
+                    }
                   }
                 } catch (remoteErr) {
-                  console.error('[TokiGist] Failed to get remote counts:', remoteErr);
-                }
-              }
-
-              if (localBookmarkCount === 0 && hasFetchedRemote && remoteBookmarkCount > 0) {
-                if (isManual && emptyPushConfirmHandler) {
-                  const userConfirmed = await emptyPushConfirmHandler(remoteBookmarkCount);
-                  if (!userConfirmed) {
-                    emitNotice('❌ 업로드가 취소되었습니다. 서버 데이터 보호됨.', 'error');
-                    return;
-                  }
-                } else {
-                  console.warn('[TokiGist] Push cancelled to protect non-empty remote data.');
-                  return;
+                  console.error('[TokiGist] Failed to verify remote bookmark count:', remoteErr);
                 }
               }
             }
 
             if (isManual) emitNotice('☁️ 서버에 북마크를 업로드 중...');
 
-            const dataToPush = TokiDBMapper.serialize(TokiStore.getBookmarks());
-            const data = await this.request<GistResponse>({
+            const envelopeToPush = buildSyncPayload('full');
+            const patchRes = await this.requestRaw<GistResponse>({
               method: 'PATCH',
               url: `https://api.github.com/gists/${this.getGistId()}`,
-              data: { files: { 'toki_bookmarks_sync.json': { content: JSON.stringify(dataToPush) } } }
+              data: {
+                files: {
+                  'toki_bookmarks_sync.json': { content: JSON.stringify(envelopeToPush) }
+                }
+              }
             });
 
-            TokiStorage.setItem(REMOTE_AT_KEY, data.updated_at);
+            if (patchRes.etag) {
+              TokiStorage.setItem(GIST_ETAG_KEY, patchRes.etag);
+            }
+            if (patchRes.data?.updated_at) {
+              TokiStorage.setItem(REMOTE_AT_KEY, patchRes.data.updated_at);
+            }
             TokiStorage.setItem(DIRTY_KEY, '0');
             TokiStorage.setItem(LAST_PUSH_TIME_KEY, Date.now().toString());
             TokiStorage.setItem(SYNC_AT_KEY, Date.now().toString());
@@ -600,10 +667,19 @@ export const TokiGist = {
             }
           } finally {
             TokiStore.state.isPushing = false;
+            if (pendingQueuedPush && !this.isSecurityMode()) {
+              pendingQueuedPush = false;
+              pushDebounceTimer = setTimeout(() => this.push(false), 1500);
+            }
           }
         },
         isManual
       );
+
+      if (lockResult === false && !this.isSecurityMode()) {
+        // Lock was temporarily held by another tab; schedule automatic follow-up push
+        pushDebounceTimer = setTimeout(() => this.push(false), 2500);
+      }
     };
 
     const now = Date.now();

@@ -25,6 +25,10 @@ export interface RuntimeBookmark {
   paidEps: string[];
   paidToFreeTransitionAt: number;
   isMissing: boolean;
+  /** User reading progress / explicit-reset LWW clock (never bumped by background scanner) */
+  progAt?: number;
+  /** Catalog metadata LWW clock */
+  catAt?: number;
 }
 
 export interface StoredBookmark {
@@ -47,6 +51,8 @@ export interface StoredBookmark {
   paidEps?: string[];
   paidToFreeAt?: number;
   isMissing?: boolean;
+  progAt?: number;
+  catAt?: number;
 }
 
 export type BookmarkCategoryMap<T> = {

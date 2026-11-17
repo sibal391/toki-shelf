@@ -34,6 +34,7 @@ function makeWork(id: string): RuntimeBookmark {
 describe('Scanner WAF Circuit Breaker', () => {
   beforeEach(() => {
     localStorage.clear();
+    TokiStore.invalidateCache();
   });
 
   afterEach(() => {

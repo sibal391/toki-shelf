@@ -6,12 +6,14 @@ export const SORT_ASC_KEY = 'toki_sort_asc';
 export const SCAN_QUEUE_KEY = 'toki_scan_queue';
 export const SCAN_TOTAL_KEY = 'toki_scan_total';
 export const SCAN_COOLDOWN_UNTIL_KEY = 'toki_scan_cooldown_until';
+export const SCAN_LEASE_KEY = 'toki_scan_lease';
 export const SYNC_AT_KEY = 'toki_last_sync_at';
 export const REMOTE_AT_KEY = 'toki_last_remote_at';
 export const DIRTY_KEY = 'toki_dirty_count';
 
 export const GIST_TOKEN_KEY = 'toki_gh_token';
 export const GIST_ID_KEY = 'toki_gist_id';
+export const GIST_ETAG_KEY = 'toki_gist_etag';
 export const GIST_SYNC_MODE_KEY = 'toki_sync_mode';
 export const GIST_FALLBACK_KEY = 'toki_sync_fallback';
 export const GIST_OFFLINE_DIRTY_KEY = 'toki_offline_dirty';

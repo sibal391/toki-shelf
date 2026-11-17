@@ -1,0 +1,79 @@
+import { signal } from '@preact/signals';
+import type { Category } from '../../domain/constants';
+import type { BookmarkCollection } from '../../domain/bookmark';
+import { TokiStore } from '../../services/store';
+import { TokiPreferences } from '../../services/preferences';
+import { TokiGist } from '../../services/gist-sync';
+
+export type ThemeMode = 'light' | 'dark';
+
+export interface ToastItem {
+  id: number;
+  message: string;
+  type: 'default' | 'success' | 'error';
+  hiding: boolean;
+}
+
+export type DialogRequest =
+  | {
+      kind: 'confirm';
+      title: string;
+      desc: string;
+      resolve: (confirmed: boolean) => void;
+    }
+  | {
+      kind: 'import';
+      resolve: (choice: 'merge' | 'overwrite' | null) => void;
+    };
+
+export interface ScanButtonUiState {
+  phase: 'idle' | 'scanning' | 'done-updated' | 'done-clean';
+  label: string;
+}
+
+export const themeSignal = signal<ThemeMode>('light');
+export const bookmarksSignal = signal<BookmarkCollection>(TokiStore.getBookmarks());
+export const storeRevisionSignal = signal<number>(0);
+
+export const activeTabSignal = signal<Category>(TokiPreferences.getLastTab());
+export const searchQuerySignal = signal<string>('');
+export const filterModeSignal = signal<'AND' | 'OR'>('AND');
+export const selectedStatesSignal = signal<string[]>([]);
+export const selectedGenresSignal = signal<string[]>([]);
+
+export const sortPrefSignal = signal<string>(TokiPreferences.getSortPref());
+export const sortAscSignal = signal<boolean>(TokiPreferences.getSortAsc());
+export const pinUpSignal = signal<boolean>(TokiPreferences.getPinUp());
+export const pinClrSignal = signal<boolean>(TokiPreferences.getPinClr());
+
+export const securityModeSignal = signal<boolean>(TokiGist.isSecurityMode());
+export const syncEnabledSignal = signal<boolean>(TokiGist.getMode());
+
+export const scanUiSignal = signal<ScanButtonUiState>({ phase: 'idle', label: '스캔' });
+export const syncModalOpenSignal = signal<boolean>(false);
+export const recoveryTargetSignal = signal<{ id: string; category: Category } | null>(null);
+export const dialogQueueSignal = signal<DialogRequest[]>([]);
+export const toastsSignal = signal<ToastItem[]>([]);
+
+let storeSubscribed = false;
+
+export function syncSignalsFromStorage(): void {
+  bookmarksSignal.value = TokiStore.getBookmarks();
+  activeTabSignal.value = TokiPreferences.getLastTab();
+  sortPrefSignal.value = TokiPreferences.getSortPref();
+  sortAscSignal.value = TokiPreferences.getSortAsc();
+  pinUpSignal.value = TokiPreferences.getPinUp();
+  pinClrSignal.value = TokiPreferences.getPinClr();
+  securityModeSignal.value = TokiGist.isSecurityMode();
+  syncEnabledSignal.value = TokiGist.getMode();
+  storeRevisionSignal.value++;
+}
+
+export function bindStoreToSignals(): void {
+  if (storeSubscribed) return;
+  storeSubscribed = true;
+  TokiStore.subscribe(() => {
+    bookmarksSignal.value = TokiStore.getBookmarks();
+    storeRevisionSignal.value++;
+  });
+}

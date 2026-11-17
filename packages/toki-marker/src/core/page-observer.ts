@@ -33,6 +33,8 @@ function scheduleRouteCheck(force: boolean): void {
   }, 80);
 }
 
+export const TOKI_VIEWER_NAVIGATE_EVENT = 'toki:viewer-navigate';
+
 export function setupPageObserver(): void {
   const nav = (window as unknown as { navigation?: BrowserNavigation }).navigation;
   if (nav && typeof nav.addEventListener === 'function') {
@@ -42,6 +44,14 @@ export function setupPageObserver(): void {
   }
 
   window.addEventListener('popstate', () => {
+    scheduleRouteCheck(true);
+  });
+
+  window.addEventListener(TOKI_VIEWER_NAVIGATE_EVENT, () => {
+    scheduleRouteCheck(true);
+  });
+
+  document.addEventListener(TOKI_VIEWER_NAVIGATE_EVENT, () => {
     scheduleRouteCheck(true);
   });
 

@@ -1,0 +1,27 @@
+.my-local-fav-heart {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(0, 0, 0, 0.45) !important;
+  border-radius: 50% !important;
+  width: 38px !important;
+  height: 38px !important;
+  padding: 0 !important;
+  transition: background-color 0.2s, transform 0.2s !important;
+  z-index: 10 !important;
+}
+
+@media (hover: hover) {
+  .my-local-fav-heart:hover {
+    background: rgba(0, 0, 0, 0.65) !important;
+    transform: scale(1.1) !important;
+  }
+}
+
+.my-local-fav-heart svg {
+  transition: transform 0.2s, fill 0.2s, stroke 0.2s !important;
+}
+
+.my-local-fav-heart:active svg {
+  transform: scale(0.8) !important;
+}

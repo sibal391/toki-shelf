@@ -46,7 +46,9 @@ export const TokiDBMapper = {
 
           paidEps: runtimeObj.paidEps && runtimeObj.paidEps.length > 0 ? runtimeObj.paidEps : undefined,
           paidToFreeAt: runtimeObj.paidToFreeTransitionAt || undefined,
-          isMissing: runtimeObj.isMissing || undefined
+          isMissing: runtimeObj.isMissing || undefined,
+          progAt: runtimeObj.progAt || undefined,
+          catAt: runtimeObj.catAt || undefined
         };
 
         for (const key of Object.keys(storedObj)) {
@@ -76,8 +78,12 @@ export const TokiDBMapper = {
         const raw = catData[workId];
         if (!raw || typeof raw !== 'object') continue;
 
-        // Normalize legacy full-object records as well as compact StoredBookmark records
         if ('url' in raw || 'id' in raw) {
+          const addedAt = typeof raw.addedAt === 'number' ? raw.addedAt : 0;
+          const lastReadAt = typeof raw.lastReadAt === 'number' ? raw.lastReadAt : null;
+          const exactUpdatedAt = typeof raw.exactUpdatedAt === 'number' ? raw.exactUpdatedAt : 0;
+          const latestUpdatedAt = typeof raw.latestUpdatedAt === 'number' ? raw.latestUpdatedAt : 0;
+
           deserialized[cat][workId] = {
             id: typeof raw.id === 'string' && raw.id ? raw.id : workId,
             title: typeof raw.title === 'string' ? raw.title : workId,
@@ -91,18 +97,23 @@ export const TokiDBMapper = {
             lastReadEp: typeof raw.lastReadEp === 'string' && raw.lastReadEp ? raw.lastReadEp : null,
             lastReadEpLink:
               typeof raw.lastReadEpLink === 'string' && raw.lastReadEpLink ? raw.lastReadEpLink : null,
-            lastReadAt: typeof raw.lastReadAt === 'number' ? raw.lastReadAt : null,
+            lastReadAt,
             nextEp: typeof raw.nextEp === 'string' && raw.nextEp ? raw.nextEp : null,
             nextEpLink: typeof raw.nextEpLink === 'string' && raw.nextEpLink ? raw.nextEpLink : null,
-            addedAt: typeof raw.addedAt === 'number' ? raw.addedAt : 0,
-            latestUpdatedAt: typeof raw.latestUpdatedAt === 'number' ? raw.latestUpdatedAt : 0,
-            exactUpdatedAt: typeof raw.exactUpdatedAt === 'number' ? raw.exactUpdatedAt : 0,
-            parsedUpdatedAt: typeof raw.parsedUpdatedAt === 'number' ? raw.parsedUpdatedAt : 0,
+            addedAt,
+            latestUpdatedAt,
+            exactUpdatedAt,
+            parsedUpdatedAt: typeof raw.parsedUpdatedAt === 'number' ? raw.parsedUpdatedAt : exactUpdatedAt,
             lastScannedAt: typeof raw.lastScannedAt === 'number' ? raw.lastScannedAt : null,
             paidEps: Array.isArray(raw.paidEps) ? (raw.paidEps as string[]) : [],
             paidToFreeTransitionAt:
               typeof raw.paidToFreeTransitionAt === 'number' ? raw.paidToFreeTransitionAt : 0,
-            isMissing: Boolean(raw.isMissing)
+            isMissing: Boolean(raw.isMissing),
+            progAt: typeof raw.progAt === 'number' ? raw.progAt : lastReadAt || 0,
+            catAt:
+              typeof raw.catAt === 'number'
+                ? raw.catAt
+                : Math.max(exactUpdatedAt, latestUpdatedAt, addedAt)
           };
           continue;
         }
@@ -112,6 +123,11 @@ export const TokiDBMapper = {
           if (epId === '#disabled') return '#disabled';
           return epId ? `/${cat}/${workId}/${epId}` : null;
         };
+
+        const updatedAt = storedObj.updatedAt || 0;
+        const latestUpdatedAt = storedObj.latestUpdatedAt || 0;
+        const addedAt = storedObj.addedAt || 0;
+        const lastReadAt = storedObj.lastReadAt || null;
 
         const runtimeObj: RuntimeBookmark = {
           id: workId,
@@ -124,18 +140,20 @@ export const TokiDBMapper = {
           firstEpLink: getFullLink(storedObj.firstEpId),
           lastReadEp: storedObj.lastReadEp || null,
           lastReadEpLink: getFullLink(storedObj.lastReadEpId),
-          lastReadAt: storedObj.lastReadAt || null,
+          lastReadAt,
           nextEp: storedObj.nextEp || null,
           nextEpLink: getFullLink(storedObj.nextEpId),
-          addedAt: storedObj.addedAt || 0,
-          latestUpdatedAt: storedObj.latestUpdatedAt || 0,
-          exactUpdatedAt: storedObj.updatedAt || 0,
-          parsedUpdatedAt: storedObj.updatedAt || 0,
+          addedAt,
+          latestUpdatedAt,
+          exactUpdatedAt: updatedAt,
+          parsedUpdatedAt: updatedAt,
           status: storedObj.status || 'ongoing',
           lastScannedAt: storedObj.lastScannedAt || null,
           paidEps: Array.isArray(storedObj.paidEps) ? storedObj.paidEps : [],
           paidToFreeTransitionAt: storedObj.paidToFreeAt || 0,
-          isMissing: Boolean(storedObj.isMissing)
+          isMissing: Boolean(storedObj.isMissing),
+          progAt: storedObj.progAt ?? (lastReadAt || 0),
+          catAt: storedObj.catAt ?? Math.max(updatedAt, latestUpdatedAt, addedAt)
         };
 
         deserialized[cat][workId] = runtimeObj;

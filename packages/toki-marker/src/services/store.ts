@@ -1,7 +1,11 @@
 import { TokiStorage } from '../infra/gm-storage';
 import { TokiDBMapper } from './db-mapper';
+import {
+  createEmptyTimestampMap,
+  joinBookmarkState,
+  normalizeTimestampMap
+} from './crdt-merge';
 import { ensureStructure } from '../parsers/series';
-import { getEffectiveTime } from '../parsers/date';
 import { CATEGORIES } from '../domain/constants';
 import {
   DELETED_BOOKMARKS_KEY,
@@ -13,18 +17,10 @@ import {
 } from '../domain/storage-keys';
 import { TokiPreferences } from './preferences';
 import type { BookmarkCollection, RuntimeBookmark } from '../domain/bookmark';
-import type { AppState, CategoryTimestampMap } from '../domain/sync';
+import type { AppState, CategoryTimestampMap, TimerHandle } from '../domain/sync';
 
 const TOMBSTONE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
-
-function ensureCategoryMap(raw: unknown): CategoryTimestampMap {
-  const obj = raw && typeof raw === 'object' ? (raw as Partial<CategoryTimestampMap>) : {};
-  return {
-    manhwa: obj.manhwa && typeof obj.manhwa === 'object' ? { ...obj.manhwa } : {},
-    webtoon: obj.webtoon && typeof obj.webtoon === 'object' ? { ...obj.webtoon } : {},
-    novel: obj.novel && typeof obj.novel === 'object' ? { ...obj.novel } : {}
-  };
-}
+const BATCH_FLUSH_DELAY_MS = 250;
 
 function areStringArraysEqual(a?: string[], b?: string[]): boolean {
   const arrA = a || [];
@@ -36,14 +32,19 @@ function areStringArraysEqual(a?: string[], b?: string[]): boolean {
   return true;
 }
 
-export function hasItemChanged(oldItem: RuntimeBookmark, newItem: RuntimeBookmark): boolean {
+function hasProgressChanged(oldItem: RuntimeBookmark, newItem: RuntimeBookmark): boolean {
+  return (
+    oldItem.lastReadEp !== newItem.lastReadEp ||
+    oldItem.lastReadEpLink !== newItem.lastReadEpLink ||
+    (oldItem.lastReadAt || 0) !== (newItem.lastReadAt || 0)
+  );
+}
+
+function hasCatalogChanged(oldItem: RuntimeBookmark, newItem: RuntimeBookmark): boolean {
   return (
     oldItem.title !== newItem.title ||
     oldItem.author !== newItem.author ||
     oldItem.status !== newItem.status ||
-    oldItem.lastReadEp !== newItem.lastReadEp ||
-    oldItem.lastReadEpLink !== newItem.lastReadEpLink ||
-    (oldItem.lastReadAt || 0) !== (newItem.lastReadAt || 0) ||
     oldItem.latestEp !== newItem.latestEp ||
     (oldItem.latestUpdatedAt || 0) !== (newItem.latestUpdatedAt || 0) ||
     (oldItem.exactUpdatedAt || 0) !== (newItem.exactUpdatedAt || 0) ||
@@ -59,8 +60,27 @@ export function hasItemChanged(oldItem: RuntimeBookmark, newItem: RuntimeBookmar
   );
 }
 
+export function hasItemChanged(oldItem: RuntimeBookmark, newItem: RuntimeBookmark): boolean {
+  return hasProgressChanged(oldItem, newItem) || hasCatalogChanged(oldItem, newItem);
+}
+
+function cloneBookmarkCollection(source: BookmarkCollection): BookmarkCollection {
+  const result: BookmarkCollection = { manhwa: {}, webtoon: {}, novel: {} };
+  for (const cat of CATEGORIES) {
+    const catObj = source[cat] || {};
+    for (const [id, item] of Object.entries(catObj)) {
+      result[cat][id] = {
+        ...item,
+        paidEps: item.paidEps ? [...item.paidEps] : []
+      };
+    }
+  }
+  return result;
+}
+
 export interface MergeBookmarkOptions {
   forceOverwrite?: boolean;
+  isDelta?: boolean;
   isGistPull?: boolean;
   lastSyncAt?: number;
   incomingDeleted?: Partial<CategoryTimestampMap>;
@@ -71,6 +91,92 @@ export interface MergeBookmarkResult {
   merged: BookmarkCollection;
   hasChanges: boolean;
   deletedAppliedCount: number;
+}
+
+export interface SaveBookmarkOptions {
+  silent?: boolean;
+  isFallbackMode?: boolean;
+  source?: 'user' | 'scanner' | 'sync';
+  batchFlush?: boolean;
+}
+
+type StoreChangeListener = () => void;
+
+let memoryCache: BookmarkCollection | null = null;
+let cachedStorageSnapshot: string | null = null;
+let tombstonesCache: CategoryTimestampMap | null = null;
+let cachedTombstonesSnapshot: string | null = null;
+let batchFlushTimer: TimerHandle = null;
+let crossTabListenersBound = false;
+
+const storeListeners = new Set<StoreChangeListener>();
+
+function notifyStoreListeners(): void {
+  storeListeners.forEach((fn) => fn());
+}
+
+function pruneTombstones(map: CategoryTimestampMap, now: number = Date.now()): CategoryTimestampMap {
+  const cutoff = now - TOMBSTONE_RETENTION_MS;
+  const cleaned = createEmptyTimestampMap();
+  for (const cat of CATEGORIES) {
+    for (const [id, ts] of Object.entries(map[cat] || {})) {
+      if (ts && ts >= cutoff) {
+        cleaned[cat][id] = ts;
+      }
+    }
+  }
+  return cleaned;
+}
+
+function loadBookmarksIntoMemory(): BookmarkCollection {
+  const raw = TokiStorage.getItem(STORAGE_KEY);
+  if (memoryCache && raw === cachedStorageSnapshot) {
+    return memoryCache;
+  }
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    const mapped = TokiDBMapper.deserialize(parsed);
+    memoryCache = ensureStructure(mapped);
+    cachedStorageSnapshot = raw;
+  } catch {
+    memoryCache = { manhwa: {}, webtoon: {}, novel: {} };
+    cachedStorageSnapshot = raw;
+  }
+  return memoryCache;
+}
+
+function loadTombstonesIntoMemory(): CategoryTimestampMap {
+  const raw = TokiStorage.getItem(DELETED_BOOKMARKS_KEY);
+  if (tombstonesCache && raw === cachedTombstonesSnapshot) {
+    return tombstonesCache;
+  }
+  try {
+    tombstonesCache = normalizeTimestampMap(raw ? JSON.parse(raw) : null);
+    cachedTombstonesSnapshot = raw;
+  } catch {
+    tombstonesCache = createEmptyTimestampMap();
+    cachedTombstonesSnapshot = raw;
+  }
+  return tombstonesCache;
+}
+
+function flushMemoryToStorage(): void {
+  if (batchFlushTimer) {
+    clearTimeout(batchFlushTimer);
+    batchFlushTimer = null;
+  }
+  if (memoryCache) {
+    const serialized = JSON.stringify(TokiDBMapper.serialize(memoryCache));
+    cachedStorageSnapshot = serialized;
+    TokiStorage.setItem(STORAGE_KEY, serialized);
+  }
+  if (tombstonesCache) {
+    const cleaned = pruneTombstones(tombstonesCache);
+    tombstonesCache = cleaned;
+    const rawTombs = JSON.stringify(cleaned);
+    cachedTombstonesSnapshot = rawTombs;
+    TokiStorage.setItem(DELETED_BOOKMARKS_KEY, rawTombs);
+  }
 }
 
 export const appState: AppState = {
@@ -88,129 +194,163 @@ export const appState: AppState = {
 export const TokiStore = {
   state: appState,
 
-  getBookmarks: (): BookmarkCollection => {
-    try {
-      const raw = TokiStorage.getItem(STORAGE_KEY);
-      const parsed: unknown = raw ? JSON.parse(raw) : null;
-      const mapped = TokiDBMapper.deserialize(parsed);
-      return ensureStructure(mapped);
-    } catch {
-      return { manhwa: {}, webtoon: {}, novel: {} };
+  subscribe: (listener: StoreChangeListener): (() => void) => {
+    storeListeners.add(listener);
+    return () => {
+      storeListeners.delete(listener);
+    };
+  },
+
+  initCrossTabSync: (): void => {
+    if (crossTabListenersBound) return;
+    crossTabListenersBound = true;
+
+    TokiStorage.subscribeKey(STORAGE_KEY, (newVal, remote) => {
+      if (remote && newVal !== cachedStorageSnapshot) {
+        memoryCache = null;
+        cachedStorageSnapshot = null;
+        loadBookmarksIntoMemory();
+        notifyStoreListeners();
+      }
+    });
+
+    TokiStorage.subscribeKey(DELETED_BOOKMARKS_KEY, (newVal, remote) => {
+      if (remote && newVal !== cachedTombstonesSnapshot) {
+        tombstonesCache = null;
+        cachedTombstonesSnapshot = null;
+        loadTombstonesIntoMemory();
+      }
+    });
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', () => flushMemoryToStorage());
     }
   },
 
+  invalidateCache: (): void => {
+    memoryCache = null;
+    cachedStorageSnapshot = null;
+    tombstonesCache = null;
+    cachedTombstonesSnapshot = null;
+  },
+
+  flushPersistence: (): void => {
+    flushMemoryToStorage();
+  },
+
+  getBookmarks: (): BookmarkCollection => {
+    return cloneBookmarkCollection(loadBookmarksIntoMemory());
+  },
+
   getDeletedBookmarks: (): CategoryTimestampMap => {
-    try {
-      const raw = TokiStorage.getItem(DELETED_BOOKMARKS_KEY);
-      return ensureCategoryMap(raw ? JSON.parse(raw) : null);
-    } catch {
-      return { manhwa: {}, webtoon: {}, novel: {} };
-    }
+    return normalizeTimestampMap(loadTombstonesIntoMemory());
   },
 
   getMutatedBookmarks: (): CategoryTimestampMap => {
     try {
       const raw = TokiStorage.getItem(MUTATED_BOOKMARKS_KEY);
-      return ensureCategoryMap(raw ? JSON.parse(raw) : null);
+      return normalizeTimestampMap(raw ? JSON.parse(raw) : null);
     } catch {
-      return { manhwa: {}, webtoon: {}, novel: {} };
+      return createEmptyTimestampMap();
     }
   },
 
-  saveBookmarkMetadata: (deletedMap: CategoryTimestampMap, mutatedMap: CategoryTimestampMap): void => {
-    const cutoff = Date.now() - TOMBSTONE_RETENTION_MS;
-    for (const cat of CATEGORIES) {
-      for (const [id, ts] of Object.entries(deletedMap[cat] || {})) {
-        if (!ts || ts < cutoff) {
-          delete deletedMap[cat][id];
-        }
-      }
+  saveBookmarkMetadata: (deletedMap: CategoryTimestampMap, mutatedMap?: CategoryTimestampMap): void => {
+    const cleaned = pruneTombstones(deletedMap);
+    tombstonesCache = cleaned;
+    const rawTombs = JSON.stringify(cleaned);
+    cachedTombstonesSnapshot = rawTombs;
+    TokiStorage.setItem(DELETED_BOOKMARKS_KEY, rawTombs);
+    if (mutatedMap) {
+      TokiStorage.setItem(MUTATED_BOOKMARKS_KEY, JSON.stringify(mutatedMap));
     }
-    TokiStorage.setItem(DELETED_BOOKMARKS_KEY, JSON.stringify(deletedMap));
-    TokiStorage.setItem(MUTATED_BOOKMARKS_KEY, JSON.stringify(mutatedMap));
   },
 
-  saveBookmarks: (data: BookmarkCollection, opts?: { silent?: boolean; isFallbackMode?: boolean }): void => {
-    const newStructured = ensureStructure(data);
-    const oldRaw = TokiStorage.getItem(STORAGE_KEY);
-    let hasCoreChanges = false;
+  saveBookmarks: (data: BookmarkCollection, opts?: SaveBookmarkOptions): void => {
+    const newStructured = ensureStructure(cloneBookmarkCollection(data));
+    const oldStructured = loadBookmarksIntoMemory();
+    const tombstones = normalizeTimestampMap(loadTombstonesIntoMemory());
+    const source = opts?.source ?? 'user';
     const now = Date.now();
 
-    const deletedMap = TokiStore.getDeletedBookmarks();
-    const mutatedMap = TokiStore.getMutatedBookmarks();
-    let metaChanged = false;
+    let hasCoreChanges = false;
+    let scanTimestampChanged = false;
 
-    if (oldRaw) {
-      try {
-        const parsedOld: unknown = JSON.parse(oldRaw);
-        const oldDeserialized = TokiDBMapper.deserialize(parsedOld);
-        const oldStructured = ensureStructure(oldDeserialized);
+    for (const cat of CATEGORIES) {
+      const oldCat = oldStructured[cat] || {};
+      const newCat = newStructured[cat] || {};
+      const oldKeys = Object.keys(oldCat);
+      const newKeys = Object.keys(newCat);
 
-        for (const cat of CATEGORIES) {
-          const oldCat = oldStructured[cat] || {};
-          const newCat = newStructured[cat] || {};
-          const oldKeys = Object.keys(oldCat);
-          const newKeys = Object.keys(newCat);
-
-          if (oldKeys.length !== newKeys.length) {
-            hasCoreChanges = true;
-          }
-
-          if (!opts?.silent) {
-            for (const id of oldKeys) {
-              if (!newCat[id]) {
-                deletedMap[cat][id] = now;
-                delete mutatedMap[cat][id];
-                metaChanged = true;
-                hasCoreChanges = true;
-              }
-            }
-          }
-
-          for (const id of newKeys) {
-            if (!oldCat[id]) {
-              hasCoreChanges = true;
-              if (!opts?.silent) {
-                mutatedMap[cat][id] = now;
-                delete deletedMap[cat][id];
-                metaChanged = true;
-              }
-              continue;
-            }
-
-            if (hasItemChanged(oldCat[id], newCat[id])) {
-              hasCoreChanges = true;
-              if (!opts?.silent) {
-                mutatedMap[cat][id] = now;
-                delete deletedMap[cat][id];
-                metaChanged = true;
-              }
-            }
-          }
-        }
-      } catch (diffErr) {
-        console.error('[TokiStore] Diff calculation failed:', diffErr);
+      if (oldKeys.length !== newKeys.length) {
         hasCoreChanges = true;
       }
-    } else {
-      hasCoreChanges = true;
+
       if (!opts?.silent) {
-        for (const cat of CATEGORIES) {
-          for (const id of Object.keys(newStructured[cat] || {})) {
-            mutatedMap[cat][id] = now;
-            delete deletedMap[cat][id];
-            metaChanged = true;
+        for (const id of oldKeys) {
+          if (!newCat[id]) {
+            tombstones[cat][id] = now;
+            hasCoreChanges = true;
           }
+        }
+      }
+
+      for (const id of newKeys) {
+        const nextItem = newCat[id];
+        const prevItem = oldCat[id];
+
+        if (!prevItem) {
+          hasCoreChanges = true;
+          if (!opts?.silent) {
+            nextItem.catAt = Math.max(nextItem.catAt || 0, now);
+            if (source === 'user') {
+              nextItem.progAt = Math.max(nextItem.progAt || 0, nextItem.lastReadAt || 0, nextItem.addedAt || now);
+            }
+            delete tombstones[cat][id];
+          }
+          continue;
+        }
+
+        const progDiff = hasProgressChanged(prevItem, nextItem);
+        const catDiff = hasCatalogChanged(prevItem, nextItem);
+
+        if (progDiff) {
+          hasCoreChanges = true;
+          if (!opts?.silent) {
+            nextItem.progAt = Math.max(now, nextItem.lastReadAt || 0);
+            delete tombstones[cat][id];
+          }
+        } else if (nextItem.progAt === undefined) {
+          nextItem.progAt = prevItem.progAt ?? (prevItem.lastReadAt || 0);
+        }
+
+        if (catDiff) {
+          hasCoreChanges = true;
+          if (!opts?.silent) {
+            nextItem.catAt = now;
+          }
+        } else if (nextItem.catAt === undefined) {
+          nextItem.catAt =
+            prevItem.catAt ??
+            Math.max(prevItem.exactUpdatedAt || 0, prevItem.latestUpdatedAt || 0, prevItem.addedAt || 0);
+        }
+
+        if ((prevItem.lastScannedAt || 0) !== (nextItem.lastScannedAt || 0)) {
+          scanTimestampChanged = true;
         }
       }
     }
 
-    if (metaChanged) {
-      TokiStore.saveBookmarkMetadata(deletedMap, mutatedMap);
-    }
+    memoryCache = newStructured;
+    tombstonesCache = pruneTombstones(tombstones, now);
 
-    const serialized = TokiDBMapper.serialize(newStructured);
-    TokiStorage.setItem(STORAGE_KEY, JSON.stringify(serialized));
+    if (opts?.batchFlush) {
+      if (!batchFlushTimer) {
+        batchFlushTimer = setTimeout(() => flushMemoryToStorage(), BATCH_FLUSH_DELAY_MS);
+      }
+    } else {
+      flushMemoryToStorage();
+    }
 
     if (hasCoreChanges && !opts?.silent) {
       const dc = parseInt(TokiStorage.getItem(DIRTY_KEY) || '0', 10) || 0;
@@ -220,6 +360,10 @@ export const TokiStore = {
         TokiStorage.setItem(GIST_OFFLINE_DIRTY_KEY, 'true');
       }
     }
+
+    if (hasCoreChanges || scanTimestampChanged) {
+      notifyStoreListeners();
+    }
   },
 
   mergeBookmarkCollections: (
@@ -227,207 +371,36 @@ export const TokiStore = {
     remoteData: BookmarkCollection,
     options: MergeBookmarkOptions = {}
   ): MergeBookmarkResult => {
-    const localDeleted = TokiStore.getDeletedBookmarks();
-    const localMutated = TokiStore.getMutatedBookmarks();
-    const remoteDeleted = options.incomingDeleted || {};
-    const remoteMutated = options.incomingMutated || {};
-    const lastSyncAt = options.lastSyncAt || 0;
+    const localTombstones = TokiStore.getDeletedBookmarks();
 
-    const isLocalEmpty =
-      Object.keys(localData.novel || {}).length +
-        Object.keys(localData.manhwa || {}).length +
-        Object.keys(localData.webtoon || {}).length ===
-      0;
-
-    const merged: BookmarkCollection = {
-      manhwa: { ...localData.manhwa },
-      webtoon: { ...localData.webtoon },
-      novel: { ...localData.novel }
-    };
-
-    let hasChanges = false;
-    let deletedAppliedCount = 0;
-
-    for (const cat of CATEGORIES) {
-      const remoteCatData = remoteData[cat] || {};
-      const localCatData = localData[cat] || {};
-
-      for (const [key, remoteItem] of Object.entries(remoteCatData)) {
-        const localItem = localCatData[key];
-        const lDelTs = localDeleted[cat]?.[key] || 0;
-        const rMutTs = remoteMutated[cat]?.[key] || 0;
-        const remoteActivityTime = Math.max(getEffectiveTime(remoteItem), rMutTs);
-
-        if (!localItem) {
-          if (!options.forceOverwrite && lDelTs > remoteActivityTime) {
-            hasChanges = true;
-            continue;
-          }
-          if (
-            options.isGistPull &&
-            !options.forceOverwrite &&
-            !isLocalEmpty &&
-            lastSyncAt > 0 &&
-            remoteActivityTime <= lastSyncAt
-          ) {
-            hasChanges = true;
-          } else {
-            merged[cat][key] = { ...remoteItem };
-            delete localDeleted[cat][key];
-            if (rMutTs > (localMutated[cat][key] || 0)) {
-              localMutated[cat][key] = rMutTs;
-            }
-            hasChanges = true;
-          }
-        } else if (options.forceOverwrite) {
-          merged[cat][key] = { ...remoteItem };
-          delete localDeleted[cat][key];
-          hasChanges = true;
-        } else {
-          const localReadTime = localItem.lastReadAt || 0;
-          const remoteReadTime = remoteItem.lastReadAt || 0;
-          const lMutTs = localMutated[cat]?.[key] || 0;
-
-          const localUpdateTime = Math.max(
-            localItem.exactUpdatedAt || 0,
-            localItem.parsedUpdatedAt || 0,
-            localItem.latestUpdatedAt || 0,
-            localItem.addedAt || 0
-          );
-          const remoteUpdateTime = Math.max(
-            remoteItem.exactUpdatedAt || 0,
-            remoteItem.parsedUpdatedAt || 0,
-            remoteItem.latestUpdatedAt || 0,
-            remoteItem.addedAt || 0
-          );
-
-          let itemChanged = false;
-          const mergedItem: RuntimeBookmark = { ...localItem };
-
-          const isRemoteExplicitReset =
-            !remoteItem.lastReadEp && Boolean(localItem.lastReadEp) && rMutTs > localReadTime && rMutTs > lMutTs;
-          const isLocalExplicitReset =
-            !localItem.lastReadEp && Boolean(remoteItem.lastReadEp) && lMutTs > remoteReadTime && lMutTs > rMutTs;
-
-          if (isRemoteExplicitReset) {
-            mergedItem.lastReadEp = null;
-            mergedItem.lastReadEpLink = null;
-            mergedItem.lastReadAt = null;
-            mergedItem.nextEp = null;
-            mergedItem.nextEpLink = null;
-            itemChanged = true;
-          } else if (!isLocalExplicitReset && remoteReadTime > localReadTime) {
-            mergedItem.lastReadEp = remoteItem.lastReadEp;
-            mergedItem.lastReadEpLink = remoteItem.lastReadEpLink;
-            mergedItem.lastReadAt = remoteItem.lastReadAt;
-            mergedItem.nextEp = remoteItem.nextEp;
-            mergedItem.nextEpLink = remoteItem.nextEpLink;
-            itemChanged = true;
-          } else if (!isLocalExplicitReset && remoteReadTime === localReadTime && remoteUpdateTime > localUpdateTime) {
-            if (remoteItem.nextEpLink && !localItem.nextEpLink) {
-              mergedItem.nextEp = remoteItem.nextEp;
-              mergedItem.nextEpLink = remoteItem.nextEpLink;
-              itemChanged = true;
-            }
-          }
-
-          if (remoteUpdateTime > localUpdateTime) {
-            mergedItem.latestEp = remoteItem.latestEp;
-            mergedItem.exactUpdatedAt = remoteItem.exactUpdatedAt;
-            mergedItem.parsedUpdatedAt = remoteItem.parsedUpdatedAt;
-            mergedItem.latestUpdatedAt = remoteItem.latestUpdatedAt;
-            mergedItem.status = remoteItem.status || localItem.status;
-            mergedItem.genres = remoteItem.genres || localItem.genres;
-            mergedItem.author = remoteItem.author || localItem.author;
-            mergedItem.thumb = remoteItem.thumb || localItem.thumb;
-            mergedItem.url = remoteItem.url || localItem.url;
-            mergedItem.firstEpLink = remoteItem.firstEpLink || localItem.firstEpLink;
-            if (remoteItem.paidEps && remoteItem.paidEps.length > 0) {
-              mergedItem.paidEps = remoteItem.paidEps;
-            }
-            if ((remoteItem.paidToFreeTransitionAt || 0) > (localItem.paidToFreeTransitionAt || 0)) {
-              mergedItem.paidToFreeTransitionAt = remoteItem.paidToFreeTransitionAt;
-            }
-            itemChanged = true;
-          } else {
-            if (!mergedItem.genres && remoteItem.genres) {
-              mergedItem.genres = remoteItem.genres;
-              itemChanged = true;
-            }
-            if (!mergedItem.author && remoteItem.author) {
-              mergedItem.author = remoteItem.author;
-              itemChanged = true;
-            }
-            if (!mergedItem.thumb && remoteItem.thumb) {
-              mergedItem.thumb = remoteItem.thumb;
-              itemChanged = true;
-            }
-            if (!mergedItem.firstEpLink && remoteItem.firstEpLink) {
-              mergedItem.firstEpLink = remoteItem.firstEpLink;
-              itemChanged = true;
-            }
-          }
-
-          if (mergedItem.latestEp && mergedItem.lastReadEp && mergedItem.latestEp === mergedItem.lastReadEp) {
-            if (mergedItem.nextEp !== null || mergedItem.nextEpLink !== null) {
-              mergedItem.nextEp = null;
-              mergedItem.nextEpLink = null;
-              itemChanged = true;
-            }
-          }
-
-          const minAddedAt = Math.min(localItem.addedAt || Infinity, remoteItem.addedAt || Infinity);
-          if (minAddedAt !== Infinity && minAddedAt !== mergedItem.addedAt) {
-            mergedItem.addedAt = minAddedAt;
-            itemChanged = true;
-          }
-
-          if (itemChanged) {
-            merged[cat][key] = mergedItem;
-            hasChanges = true;
-          }
-          if (rMutTs > lMutTs) {
-            localMutated[cat][key] = rMutTs;
-          }
-        }
-      }
-
-      const rCatDeleted = remoteDeleted[cat] || {};
-      for (const [delKey, rDelTs] of Object.entries(rCatDeleted)) {
-        if (!rDelTs) continue;
-        const localItem = merged[cat][delKey];
-        if (localItem) {
-          const lMutTs = localMutated[cat]?.[delKey] || 0;
-          const localActivityTime = Math.max(localItem.lastReadAt || 0, localItem.addedAt || 0, lMutTs);
-          if (rDelTs > localActivityTime) {
-            delete merged[cat][delKey];
-            localDeleted[cat][delKey] = Math.max(localDeleted[cat]?.[delKey] || 0, rDelTs);
-            delete localMutated[cat][delKey];
-            deletedAppliedCount++;
-            hasChanges = true;
-          }
-        } else {
-          localDeleted[cat][delKey] = Math.max(localDeleted[cat]?.[delKey] || 0, rDelTs);
-        }
-      }
-
-      if (options.isGistPull && !options.forceOverwrite && !isLocalEmpty) {
-        for (const key of Object.keys(localCatData)) {
-          if (!remoteCatData[key] && merged[cat][key]) {
-            const localItem = localCatData[key];
-            const addedTime = localItem.addedAt || 0;
-            const lMutTs = localMutated[cat]?.[key] || 0;
-            if (lastSyncAt > 0 && addedTime < lastSyncAt && lMutTs < lastSyncAt) {
-              delete merged[cat][key];
-              deletedAppliedCount++;
-              hasChanges = true;
+    // Upgrade incoming v2 mutated clocks onto remoteData if passed separately
+    if (options.incomingMutated) {
+      const mutMap = normalizeTimestampMap(options.incomingMutated);
+      for (const cat of CATEGORIES) {
+        for (const [id, ts] of Object.entries(mutMap[cat])) {
+          const rItem = remoteData[cat]?.[id];
+          if (rItem && ts > 0) {
+            rItem.catAt = Math.max(rItem.catAt || 0, ts);
+            if (!rItem.lastReadEp && ts > (rItem.progAt || 0)) {
+              rItem.progAt = ts;
             }
           }
         }
       }
     }
 
-    TokiStore.saveBookmarkMetadata(localDeleted, localMutated);
+    const { merged, tombstones, hasChanges, deletedAppliedCount } = joinBookmarkState(
+      localData,
+      localTombstones,
+      remoteData,
+      options.incomingDeleted,
+      {
+        forceOverwrite: options.forceOverwrite,
+        isDelta: options.isDelta
+      }
+    );
+
+    TokiStore.saveBookmarkMetadata(tombstones);
     return { merged, hasChanges, deletedAppliedCount };
   }
 };

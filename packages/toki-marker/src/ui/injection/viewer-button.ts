@@ -2,6 +2,7 @@ import { TokiStore } from '../../services/store';
 import { TokiGist } from '../../services/gist-sync';
 import { fetchAndParseSeriesPage } from '../../infra/site-crawler';
 import { extractShortEp } from '../../parsers/episode';
+import { extractRscViewerContext } from '../../parsers/next-rsc';
 import { applySeriesSnapshotToBookmark, extractAuthor, findEpisodeIndex } from '../../parsers/series';
 import { getNormalizedPath, parseViewerRoute } from '../../parsers/url';
 import { showToast } from '../common/toast';
@@ -36,10 +37,10 @@ export async function injectViewerUI(): Promise<void> {
   const route = parseViewerRoute(currentPathname);
   if (!route) return;
 
-  const { category, workId } = route;
+  const { category, workId, episodeId } = route;
   const isNewEpisodeVisit = lastRecordedViewerPath !== currentPathname;
 
-  // 1. Mount DOM buttons immediately with zero network wait (non-destructive to React 19 Fiber)
+  // 1. Mount DOM buttons immediately (non-destructive to React 19 Fiber)
   mountViewerButtons(category, workId, currentPathname);
 
   if (!isNewEpisodeVisit) {
@@ -47,54 +48,72 @@ export async function injectViewerUI(): Promise<void> {
   }
   lastRecordedViewerPath = currentPathname;
 
-  // 2. Commit local reading progress immediately in <1ms so rapid episode skipping never drops state
+  // 2. Fast-path: extract complete episode list & nextEp directly from Next.js RSC Flight payload (0 network requests!)
+  const rscContext = extractRscViewerContext(document, category, workId, episodeId);
+
   const novelHeading =
     category === 'novel' ? (document.querySelector('.ne-h1') as HTMLElement | null)?.innerText.trim() || '' : '';
   const viewerMetaEp = (document.querySelector('.vw-bot-meta span') as HTMLElement | null)?.innerText.trim() || '';
   const fallbackTitle = novelHeading || viewerMetaEp || document.title.split('|')[0].trim();
-  const shortEp = extractShortEp(fallbackTitle);
+  const shortEp = rscContext?.currentEpLabel || extractShortEp(fallbackTitle);
 
-  const commitImmediateProgress = () => {
-    const marks = TokiStore.getBookmarks();
-    const target = marks[category]?.[workId];
-    if (target) {
-      target.lastReadEp = shortEp;
-      target.lastReadEpLink = currentPathname;
-      target.lastReadAt = Date.now();
-      TokiStore.saveBookmarks(marks);
-      TokiGist.push();
+  const marks = TokiStore.getBookmarks();
+  const target = marks[category]?.[workId];
+  if (target) {
+    const now = Date.now();
+    target.lastReadEp = shortEp;
+    target.lastReadEpLink = currentPathname;
+    target.lastReadAt = now;
+    target.progAt = now;
+
+    if (rscContext) {
+      if (rscContext.firstEpLink && !target.firstEpLink) {
+        target.firstEpLink = rscContext.firstEpLink;
+      }
+      if (rscContext.latestEpLabel && rscContext.latestEpLabel !== target.latestEp) {
+        if (target.paidEps?.includes(rscContext.latestEpLabel)) {
+          target.paidToFreeTransitionAt = now;
+        }
+        target.latestEp = rscContext.latestEpLabel;
+        target.latestUpdatedAt = now;
+      }
+      target.nextEp = rscContext.nextEpLabel;
+      target.nextEpLink = rscContext.nextEpLink;
     }
-  };
-  commitImmediateProgress();
 
-  // 3. Background non-blocking remote sync check (throttled to avoid burning GitHub API quota on every episode)
-  if (TokiGist.getMode() && Date.now() - lastRemoteCheckAt >= VIEWER_REMOTE_CHECK_TTL_MS) {
-    lastRemoteCheckAt = Date.now();
-    void TokiGist.checkNeedPull()
-      .then((need) => (need ? TokiGist.pull() : false))
-      .catch(() => {});
+    TokiStore.saveBookmarks(marks, { source: 'user' });
+    TokiGist.push();
   }
 
-  // 4. Asynchronous series detail lookup to resolve exact nextEp / nextEpLink / paidEps
-  const normalizedCurrentPath = getNormalizedPath(currentPathname);
-  void fetchAndParseSeriesPage(`/${category}/${workId}`, category, {
-    shouldStopPaging: (episodes) =>
-      findEpisodeIndex(episodes, normalizedCurrentPath, shortEp) !== -1
-  })
-    .then((result) => {
-      if (!result.snapshot) return;
-      const updatedMarks = TokiStore.getBookmarks();
-      const currentBookmark = updatedMarks[category]?.[workId];
-      if (!currentBookmark) return;
+  // 3. Throttled non-blocking conditional ETag pull in background (304 = 0 rate-limit cost)
+  if (TokiGist.getMode() && Date.now() - lastRemoteCheckAt >= VIEWER_REMOTE_CHECK_TTL_MS) {
+    lastRemoteCheckAt = Date.now();
+    void TokiGist.pull().catch(() => {});
+  }
 
-      const { bookmark } = applySeriesSnapshotToBookmark(currentBookmark, result.snapshot, {
-        scanType: 'smart'
-      });
-      updatedMarks[category][workId] = bookmark;
-      TokiStore.saveBookmarks(updatedMarks);
-      TokiGist.push();
+  // 4. Only fetch series detail page when Next.js RSC viewer context was unavailable (e.g. legacy/novel pages)
+  if (!rscContext && target) {
+    const normalizedCurrentPath = getNormalizedPath(currentPathname);
+    void fetchAndParseSeriesPage(`/${category}/${workId}`, category, {
+      expectedWorkId: workId,
+      shouldStopPaging: (episodes) =>
+        findEpisodeIndex(episodes, normalizedCurrentPath, shortEp) !== -1
     })
-    .catch(() => {});
+      .then((result) => {
+        if (!result.snapshot) return;
+        const updatedMarks = TokiStore.getBookmarks();
+        const currentBookmark = updatedMarks[category]?.[workId];
+        if (!currentBookmark) return;
+
+        const { bookmark } = applySeriesSnapshotToBookmark(currentBookmark, result.snapshot, {
+          scanType: 'smart'
+        });
+        updatedMarks[category][workId] = bookmark;
+        TokiStore.saveBookmarks(updatedMarks, { source: 'scanner' });
+        TokiGist.push();
+      })
+      .catch(() => {});
+  }
 }
 
 function mountViewerButtons(category: 'manhwa' | 'webtoon' | 'novel', workId: string, currentPathname: string): void {
@@ -172,17 +191,20 @@ function mountViewerButtons(category: 'manhwa' | 'webtoon' | 'novel', workId: st
             lastScannedAt: null,
             paidEps: [],
             paidToFreeTransitionAt: 0,
-            isMissing: false
+            isMissing: false,
+            progAt: now,
+            catAt: now
           };
           showToast('소설을 로컬 북마크에 추가하고 책갈피를 꽂았습니다!', 'success');
         } else {
           latestMarks.novel[workId].lastReadEp = epShort;
           latestMarks.novel[workId].lastReadEpLink = location.pathname;
           latestMarks.novel[workId].lastReadAt = now;
+          latestMarks.novel[workId].progAt = now;
           showToast('회차 책갈피 저장이 완료되었습니다.', 'success');
         }
 
-        TokiStore.saveBookmarks(latestMarks);
+        TokiStore.saveBookmarks(latestMarks, { source: 'user' });
         TokiGist.push();
 
         customBtn?.querySelector('svg')?.setAttribute('fill', '#ff4757');

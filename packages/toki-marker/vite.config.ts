@@ -46,7 +46,9 @@ export default defineConfig({
           'GM_xmlhttpRequest',
           'GM_getValue',
           'GM_setValue',
-          'GM_deleteValue'
+          'GM_deleteValue',
+          'GM_addValueChangeListener',
+          'GM_removeValueChangeListener'
         ],
         downloadURL: 'https://update.greasyfork.org/scripts/578316/TokiMarker.user.js',
         updateURL: 'https://update.greasyfork.org/scripts/578316/TokiMarker.meta.js'

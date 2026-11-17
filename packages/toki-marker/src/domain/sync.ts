@@ -40,10 +40,14 @@ export interface TokiSyncPreferences {
   lastTab?: string;
 }
 
-export interface TokiSyncPayload {
+/**
+ * Unified Sync Envelope v3 shared identically across GitHub Gist, TM1 Text Bridge, and File Backup.
+ * Backward-compatible readers accept v1 (bare StoredBookmarkCollection) and v2 (deleted/mutated maps).
+ */
+export interface TokiSyncEnvelopeV3 {
   _meta: {
     app: 'toki-marker';
-    version: number;
+    version: 3;
     scope: SyncScope;
     isDelta: boolean;
     sinceTimestamp: number;
@@ -52,10 +56,13 @@ export interface TokiSyncPayload {
     deletedCount: number;
   };
   bookmarks: StoredBookmarkCollection;
+  tombstones?: Partial<CategoryTimestampMap>;
+  /** Included as alias of tombstones for seamless compatibility with v2 readers */
   deleted?: Partial<CategoryTimestampMap>;
-  mutated?: Partial<CategoryTimestampMap>;
   prefs?: TokiSyncPreferences;
 }
+
+export type TokiSyncPayload = TokiSyncEnvelopeV3;
 
 export interface ExportSyncTextResult {
   code: string;

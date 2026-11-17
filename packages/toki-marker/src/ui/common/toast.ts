@@ -1,17 +1,16 @@
+import { toastsSignal } from '../state/ui-signals';
+
+let nextToastId = 1;
+
 export function showToast(msg: string, type: 'default' | 'success' | 'error' = 'default'): void {
-  if (typeof document === 'undefined' || !document.body) return;
-  let container = document.getElementById('toki-toast-container');
-  if (!container) {
-    container = document.createElement('div');
-    container.id = 'toki-toast-container';
-    document.body.appendChild(container);
-  }
-  const toast = document.createElement('div');
-  toast.className = `toki-toast ${type}`;
-  toast.textContent = msg;
-  container.appendChild(toast);
+  if (typeof document === 'undefined') return;
+  const id = nextToastId++;
+  toastsSignal.value = [...toastsSignal.value, { id, message: msg, type, hiding: false }];
+
   setTimeout(() => {
-    toast.classList.add('hiding');
-    setTimeout(() => toast.remove(), 200);
+    toastsSignal.value = toastsSignal.value.map((t) => (t.id === id ? { ...t, hiding: true } : t));
+    setTimeout(() => {
+      toastsSignal.value = toastsSignal.value.filter((t) => t.id !== id);
+    }, 200);
   }, 2500);
 }

@@ -6,6 +6,7 @@ import {
   parseDocumentEpisodes,
   type ParsedEpisode
 } from '../parsers/episode';
+import { extractRscSeriesDetail } from '../parsers/next-rsc';
 import {
   buildSeriesSnapshotFromDoc,
   detectSeriesPageAnomaly,
@@ -17,6 +18,7 @@ import {
 export interface FetchEpisodesPagingOptions {
   currentUrl?: string;
   baseOrigin?: string;
+  expectedWorkId?: string;
   pagingDelayMs?: number;
   shouldStopPaging?: (episodes: ParsedEpisode[]) => boolean;
 }
@@ -59,12 +61,30 @@ export async function fetchAllParsedEpisodes(
   return accumulated;
 }
 
+/**
+ * Dual-Adapter extraction:
+ * 1) Modern Next.js App Router (`NextRscAdapter`): extracts ALL infinite-scroll episodes,
+ *    exact ISO timestamps, and scheduled/maintenance states from `__next_f` in 0 extra requests.
+ * 2) Classic SSR / Gnuboard (`LegacyDomAdapter`): falls back to DOM scraping + pagination.
+ */
 export async function crawlSeriesSnapshotFromDoc(
   doc: Document,
   htmlText: string,
   category: Category,
   options?: FetchEpisodesPagingOptions
 ): Promise<SeriesPageSnapshot> {
+  const rscDetail = extractRscSeriesDetail(htmlText || doc, category, options?.expectedWorkId);
+  if (rscDetail && rscDetail.episodes.length > 0) {
+    const domSnapshot = buildSeriesSnapshotFromDoc(doc, htmlText, rscDetail.episodes, options?.baseOrigin);
+    return {
+      ...domSnapshot,
+      title: rscDetail.workTitle || domSnapshot.title,
+      thumb: rscDetail.thumb || domSnapshot.thumb,
+      firstEpLink: rscDetail.firstEpLink || domSnapshot.firstEpLink,
+      episodes: rscDetail.episodes
+    };
+  }
+
   const episodes = await fetchAllParsedEpisodes(doc, category, options);
   return buildSeriesSnapshotFromDoc(doc, htmlText, episodes, options?.baseOrigin);
 }
@@ -92,10 +112,15 @@ export async function fetchAndParseSeriesPage(
     return { status: res.status, anomaly, snapshot: null };
   }
 
-  const resolvedUrl = new URL(url, options?.baseOrigin ?? location.origin).href;
+  const origin = options?.baseOrigin ?? (typeof location !== 'undefined' ? location.origin : 'https://localhost');
+  const resolvedUrl = new URL(url, origin).href;
+  const segments = new URL(resolvedUrl).pathname.split('/').filter(Boolean);
+  const inferredWorkId = options?.expectedWorkId ?? (segments.length >= 2 ? segments[1] : undefined);
+
   const snapshot = await crawlSeriesSnapshotFromDoc(doc, htmlText, category, {
     ...options,
-    currentUrl: resolvedUrl
+    currentUrl: resolvedUrl,
+    expectedWorkId: inferredWorkId
   });
 
   return { status: res.status, anomaly, snapshot };

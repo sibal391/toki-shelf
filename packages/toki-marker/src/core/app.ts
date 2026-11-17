@@ -1,18 +1,26 @@
-import '../styles/marker.css';
+import '../styles/light-dom.css';
 import { TokiStorage } from '../infra/gm-storage';
 import { subscribeNotice } from '../infra/event-bus';
+import { TokiStore } from '../services/store';
 import { TokiGist, registerEmptyPushConfirmHandler } from '../services/gist-sync';
 import { TokiScanner } from '../services/scanner';
-import { isFavoritesPage } from '../parsers/url';
 import { setupPageObserver } from './page-observer';
 import { routePage } from './router';
-import { initScanSubscriber, renderFavoritesPage } from '../ui/favorites/dashboard';
+import { initScanSubscriber } from '../ui/favorites/dashboard';
+import { initHostThemeObserver } from '../ui/shadow-host';
+import { bindStoreToSignals, scanUiSignal, syncSignalsFromStorage } from '../ui/state/ui-signals';
+import { ensureOverlayHostMounted } from '../ui/modals/OverlayHost';
 import { showToast } from '../ui/common/toast';
 import { showConfirm } from '../ui/common/modal';
-import { DIRTY_KEY, GIST_UNPUSHED_KEY } from '../domain/storage-keys';
+import { GIST_UNPUSHED_KEY } from '../domain/storage-keys';
 
 export const TokiApp = {
   init: async function (): Promise<void> {
+    TokiStore.initCrossTabSync();
+    bindStoreToSignals();
+    initHostThemeObserver();
+    ensureOverlayHostMounted();
+
     subscribeNotice(({ message, type }) => {
       showToast(message, type);
     });
@@ -30,8 +38,7 @@ export const TokiApp = {
     await routePage(true);
 
     setTimeout(() => {
-      const scanBtn = document.getElementById('checkUpdatesBtn');
-      if (scanBtn && (scanBtn.classList.contains('pressing') || scanBtn.classList.contains('scanning'))) {
+      if (TokiStore.state.isScanning || scanUiSignal.value.phase === 'scanning') {
         return;
       }
       void TokiScanner.runBackgroundScan('auto');
@@ -44,16 +51,15 @@ function setupVisibilitySync(): void {
     if (!TokiGist.getMode()) return;
 
     if (document.visibilityState === 'hidden') {
+      TokiStore.flushPersistence();
       if (TokiStorage.getItem(GIST_UNPUSHED_KEY) === 'true') {
         TokiGist.push(true);
       }
     } else if (document.visibilityState === 'visible') {
-      void TokiGist.checkNeedPull()
-        .then((need) => (need ? TokiGist.pull() : false))
+      void TokiGist.pull()
         .then((pulled) => {
-          if (pulled && isFavoritesPage(location.pathname) && !document.getElementById('toki-sync-loading')) {
-            const dirty = TokiStorage.getItem(DIRTY_KEY);
-            if (dirty && dirty !== '0') void renderFavoritesPage();
+          if (pulled) {
+            syncSignalsFromStorage();
           }
         })
         .catch(() => {});

@@ -35,6 +35,7 @@ function createBookmark(overrides: Partial<RuntimeBookmark> = {}): RuntimeBookma
 describe('Store, Backup Compression & Security Mode Gate', () => {
   beforeEach(() => {
     localStorage.clear();
+    TokiStore.invalidateCache();
   });
 
   it('detects paidEps element changes even when array length stays constant', () => {
@@ -76,6 +77,7 @@ describe('Store, Backup Compression & Security Mode Gate', () => {
 
     // Simulate second device that saved w2 earlier (before deletion on first device)
     localStorage.clear();
+    TokiStore.invalidateCache();
     vi.useFakeTimers();
     vi.setSystemTime(1_000);
     TokiStore.saveBookmarks({
