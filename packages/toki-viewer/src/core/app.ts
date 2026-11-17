@@ -84,7 +84,13 @@ export class TokiViewerApp {
     observeRouteChanges(
       () => void this.handleRouteChanged(),
       (destPathname) => {
-        if (destPathname && isComicEpisodePath(destPathname) && this.store.getIsImmersive()) {
+        if (
+          !this.isNavigatingSeries &&
+          destPathname &&
+          destPathname !== this.loadedPathname &&
+          isComicEpisodePath(destPathname) &&
+          this.store.getIsImmersive()
+        ) {
           this.store.setStatus('loading');
           this.store.setPages([]);
         }
@@ -113,7 +119,8 @@ export class TokiViewerApp {
       onToggleImmersive: () => void this.toggleImmersive(),
       onExitImmersive: () => void this.closeImmersive(),
       onDownload: () => void this.downloadCurrentChapter(),
-      onRetryPage: (idx) => this.retrySinglePage(idx)
+      onRetryPage: (idx) => this.retrySinglePage(idx),
+      onScrollMiddleChange: (middle) => this.imageQueue?.setFocusIndex(Math.floor(middle))
     });
 
     this.imageQueue = new ConcurrentImageQueue(
@@ -334,6 +341,8 @@ export class TokiViewerApp {
   };
 
   private async handleRouteChanged(): Promise<void> {
+    if (this.isNavigatingSeries) return;
+
     if (!isComicEpisodePath(location.pathname)) {
       if (this.store.getIsImmersive()) {
         await this.closeImmersive();
@@ -347,10 +356,15 @@ export class TokiViewerApp {
 
     if (this.store.getIsImmersive() || GmBridge.getWasImmersive()) {
       const dom = this.ensureDomInitialized();
-      this.store.setScrollMiddle(0);
+      const needsReload =
+        this.loadedPathname !== location.pathname || this.loadedUrls.length === 0;
+
       this.store.setModeFlags({ isImmersive: true });
-      await this.ensureChapterLoaded(location.pathname, true);
-      dom.scrollerEl.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      if (needsReload) {
+        this.store.setScrollMiddle(0);
+        await this.ensureChapterLoaded(location.pathname, true);
+        dom.scrollerEl.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      }
       dom.focusScroller();
 
       if (this.store.getPreferences().isFullscreenPreferred && !document.fullscreenElement) {
@@ -415,7 +429,9 @@ export class TokiViewerApp {
     this.store.setPages(urls);
     this.store.setStatus('complete');
     this.refreshSeriesAvailability();
-    this.imageQueue?.loadChapter(urls);
+    const initialFocus = Math.max(0, Math.floor(this.store.getScrollMiddle()));
+    this.imageQueue?.loadChapter(urls, initialFocus);
+    this.emitNavigateBridgeEvent();
   }
 
   async navigateSeries(direction: '이전화' | '다음화'): Promise<void> {
@@ -454,7 +470,6 @@ export class TokiViewerApp {
           dom.scrollerEl.scrollTo({ top: 0, left: 0, behavior: 'instant' });
           dom.focusScroller();
 
-          this.emitNavigateBridgeEvent();
           this.isNavigatingSeries = false;
           return;
         }

@@ -19,10 +19,16 @@ interface QueueTask {
 
 const MAX_RETRY_COUNT = 3;
 
+/**
+ * Viewport-First Priority Image Queue:
+ * Prioritizes explicit retries first, then schedules pending pages by directional reading proximity
+ * to the active viewport page (`focusIndex`, biasing forward pages `k, k+1, k+2` ahead of `k-1`).
+ */
 export class ConcurrentImageQueue {
   private queue: QueueTask[] = [];
   private activeCount = 0;
   private generation = 0;
+  private focusIndex = 0;
   private urls: string[] = [];
   private retryCounts = new Map<number, number>();
   private completedIndices = new Set<number>();
@@ -33,8 +39,9 @@ export class ConcurrentImageQueue {
     private readonly maxConcurrency: number = 3
   ) {}
 
-  loadChapter(urls: string[]): void {
+  loadChapter(urls: string[], initialFocusIndex = 0): void {
     this.cancel();
+    this.focusIndex = Math.max(0, Math.min(urls.length - 1, initialFocusIndex));
     this.urls = [...urls];
     this.queue = urls.map((url, index) => ({
       index,
@@ -45,10 +52,20 @@ export class ConcurrentImageQueue {
     this.drain();
   }
 
+  setFocusIndex(index: number): void {
+    if (!Number.isFinite(index)) return;
+    this.focusIndex = Math.max(0, Math.floor(index));
+  }
+
+  getFocusIndex(): number {
+    return this.focusIndex;
+  }
+
   cancel(): void {
     this.generation++;
     this.queue = [];
     this.activeCount = 0;
+    this.focusIndex = 0;
     this.retryCounts.clear();
     this.completedIndices.clear();
     this.inFlightIndices.clear();
@@ -67,7 +84,6 @@ export class ConcurrentImageQueue {
     const nextRetry = currentRetries + 1;
     this.retryCounts.set(index, nextRetry);
 
-    // Remove existing queued entry for same index if present, then priority-unshift
     this.queue = this.queue.filter((t) => t.index !== index);
     this.queue.unshift({
       index,
@@ -96,10 +112,41 @@ export class ConcurrentImageQueue {
     this.drain();
   }
 
+  private computePriorityCost(task: QueueTask): number {
+    if (task.isRetry && task.retryCount > 0) {
+      return -1000 + task.retryCount;
+    }
+    const delta = task.index - this.focusIndex;
+    if (delta >= 0) {
+      return delta;
+    }
+    // Slight forward bias: load focus, focus+1, focus+2 before focus-1
+    return Math.abs(delta) * 2 + 0.5;
+  }
+
+  private dequeueBestTask(): QueueTask | undefined {
+    if (this.queue.length === 0) return undefined;
+
+    let bestIdx = 0;
+    let bestCost = this.computePriorityCost(this.queue[0]);
+
+    for (let i = 1; i < this.queue.length; i++) {
+      const cost = this.computePriorityCost(this.queue[i]);
+      if (cost < bestCost) {
+        bestCost = cost;
+        bestIdx = i;
+        if (bestCost <= -999) break;
+      }
+    }
+
+    const [picked] = this.queue.splice(bestIdx, 1);
+    return picked;
+  }
+
   private drain(): void {
     const gen = this.generation;
     while (this.activeCount < this.maxConcurrency && this.queue.length > 0) {
-      const task = this.queue.shift();
+      const task = this.dequeueBestTask();
       if (!task) break;
       if (this.completedIndices.has(task.index)) continue;
 
@@ -131,7 +178,6 @@ export class ConcurrentImageQueue {
         this.drain();
       };
 
-      // Cache-busting on explicit error retry only
       if (task.isRetry && task.retryCount > 0) {
         const sep = task.url.includes('?') ? '&' : '?';
         img.src = `${task.url}${sep}_retry=${task.retryCount}`;

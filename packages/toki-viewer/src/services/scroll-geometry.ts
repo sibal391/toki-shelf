@@ -64,7 +64,8 @@ export function computeWebtoonContainerWidthCss(webtoonWidth: number, uiMode: Ef
   if (uiMode === 'mobile') {
     return `${webtoonWidth}%`;
   }
-  return `min(100%, ${webtoonWidth * 8}px)`;
+  const px = webtoonWidth * 8;
+  return webtoonWidth <= 100 ? `min(100%, ${px}px)` : `${px}px`;
 }
 
 function getPageElements(scroller: HTMLElement): HTMLElement[] {
@@ -73,17 +74,61 @@ function getPageElements(scroller: HTMLElement): HTMLElement[] {
   return Array.from(pagesWrap.children) as HTMLElement[];
 }
 
-function getCurrentRow(elements: HTMLElement[], viewportHeight: number): Array<{ page: HTMLElement; rect: DOMRect }> {
-  if (elements.length === 0) return [];
+/**
+ * O(log N) binary-search row finder exploiting monotonic vertical flow of flex rows.
+ * Reduces per-scroll-frame layout reads from N calls to ~log2(N) + 2 calls on long webtoons.
+ */
+export function findCenterCrossingRow(
+  elements: HTMLElement[],
+  viewportHeight: number
+): Array<{ page: HTMLElement; rect: DOMRect }> {
+  const n = elements.length;
+  if (n === 0) return [];
   const center = viewportHeight / 2;
-  const crossing: Array<{ page: HTMLElement; rect: DOMRect }> = [];
-  for (const page of elements) {
-    const rect = page.getBoundingClientRect();
+
+  let lo = 0;
+  let hi = n - 1;
+  let hitIdx = -1;
+
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const rect = elements[mid].getBoundingClientRect();
     if (rect.y <= center && rect.y + rect.height >= center) {
-      crossing.push({ page, rect });
+      hitIdx = mid;
+      break;
+    }
+    if (rect.y > center) {
+      hi = mid - 1;
+    } else {
+      lo = mid + 1;
     }
   }
-  return crossing;
+
+  if (hitIdx === -1) return [];
+
+  const hitItem = { page: elements[hitIdx], rect: elements[hitIdx].getBoundingClientRect() };
+  const row: Array<{ page: HTMLElement; rect: DOMRect }> = [hitItem];
+
+  // Expand to adjacent siblings sharing the same horizontal flex row (at most 1-2 items in 2P mode)
+  for (let i = hitIdx - 1; i >= 0; i--) {
+    const rect = elements[i].getBoundingClientRect();
+    if (rect.y <= center && rect.y + rect.height >= center) {
+      row.unshift({ page: elements[i], rect });
+    } else if (rect.y + rect.height < center) {
+      break;
+    }
+  }
+
+  for (let i = hitIdx + 1; i < n; i++) {
+    const rect = elements[i].getBoundingClientRect();
+    if (rect.y <= center && rect.y + rect.height >= center) {
+      row.push({ page: elements[i], rect });
+    } else if (rect.y > center) {
+      break;
+    }
+  }
+
+  return row;
 }
 
 function selectColumnFromRow(
@@ -110,7 +155,7 @@ export function getCurrentMiddleFromScroller(scroller: HTMLElement, previousMidd
   const viewportHeight = scroller.getBoundingClientRect().height;
   if (viewportHeight <= 0) return null;
 
-  const row = getCurrentRow(elements, viewportHeight);
+  const row = findCenterCrossingRow(elements, viewportHeight);
   const selected = selectColumnFromRow(row, elements, previousMiddle);
   if (!selected) return null;
 
@@ -122,7 +167,7 @@ export function getCurrentMiddleFromScroller(scroller: HTMLElement, previousMidd
 export function getAbovePageIndex(scroller: HTMLElement): number | undefined {
   const elements = getPageElements(scroller);
   if (elements.length === 0) return undefined;
-  const row = getCurrentRow(elements, scroller.clientHeight);
+  const row = findCenterCrossingRow(elements, scroller.clientHeight);
   const firstInRow = row[0]?.page;
   return firstInRow ? elements.indexOf(firstInRow) : undefined;
 }
@@ -230,15 +275,14 @@ export function computeViewerMiddleFromHostWindow(): number {
   }
 
   const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-  const center = viewportHeight / 2;
-
-  for (let i = 0; i < hostElements.length; i++) {
-    const rect = hostElements[i].getBoundingClientRect();
-    if (rect.height > 0 && rect.y <= center && rect.y + rect.height >= center) {
-      const ratio = 1 - (rect.y + rect.height - center) / rect.height;
-      const snapped = Math.abs(ratio - 0.5) < 0.1 ? 0.5 : ratio;
-      return i + Math.max(0, Math.min(1, snapped));
-    }
+  const row = findCenterCrossingRow(hostElements, viewportHeight);
+  const hit = row[0];
+  if (hit && hit.rect.height > 0) {
+    const center = viewportHeight / 2;
+    const idx = hostElements.indexOf(hit.page);
+    const ratio = 1 - (hit.rect.y + hit.rect.height - center) / hit.rect.height;
+    const snapped = Math.abs(ratio - 0.5) < 0.1 ? 0.5 : ratio;
+    return Math.max(0, idx) + Math.max(0, Math.min(1, snapped));
   }
 
   return 0;

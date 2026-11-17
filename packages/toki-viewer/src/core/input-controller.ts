@@ -43,8 +43,8 @@ export class ViewerInputController {
     private getDom: () => ViewerDom | null,
     private getWebtoonEngine: () => WebtoonScrollEngine | null
   ) {
-    window.addEventListener('keydown', this.handleWindowKeyDown);
-    window.addEventListener('keyup', this.handleWindowKeyUp);
+    window.addEventListener('keydown', this.handleWindowKeyDown, { capture: true });
+    window.addEventListener('keyup', this.handleWindowKeyUp, { capture: true });
   }
 
   attachDom(dom: ViewerDom): void {
@@ -57,8 +57,8 @@ export class ViewerInputController {
   }
 
   dispose(): void {
-    window.removeEventListener('keydown', this.handleWindowKeyDown);
-    window.removeEventListener('keyup', this.handleWindowKeyUp);
+    window.removeEventListener('keydown', this.handleWindowKeyDown, { capture: true });
+    window.removeEventListener('keyup', this.handleWindowKeyUp, { capture: true });
     const dom = this.getDom();
     if (dom && this.domAttached) {
       dom.scrollerEl.removeEventListener('wheel', this.handleScrollerWheel, { capture: true });
@@ -75,6 +75,7 @@ export class ViewerInputController {
     if (event.code === 'Escape' && this.store.getIsSettingsOpen()) {
       event.preventDefault();
       event.stopPropagation();
+      event.stopImmediatePropagation();
       dom?.settingsModal.close();
       return;
     }
@@ -104,11 +105,13 @@ export class ViewerInputController {
         }
         event.preventDefault();
         event.stopPropagation();
+        event.stopImmediatePropagation();
         return;
       }
       if (!event.shiftKey && this.executeAction(globalAction, event)) {
         event.preventDefault();
         event.stopPropagation();
+        event.stopImmediatePropagation();
         return;
       }
     }
@@ -121,6 +124,7 @@ export class ViewerInputController {
     if (elementAction && this.executeAction(elementAction, event)) {
       event.preventDefault();
       event.stopPropagation();
+      event.stopImmediatePropagation();
     }
   };
 
@@ -141,6 +145,7 @@ export class ViewerInputController {
     const isUp = event.code === 'VolumeUp';
     event.preventDefault();
     event.stopPropagation();
+    event.stopImmediatePropagation();
 
     const now = Date.now();
     const isDouble = this.lastVolumeCode === event.code && now - this.lastVolumeTime < 300;

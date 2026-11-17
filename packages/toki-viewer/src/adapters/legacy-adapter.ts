@@ -126,6 +126,7 @@ export const legacyAdapter: SiteAdapter = {
       document.title = seriesData.doc.title;
     }
     history.pushState(null, '', targetUrl);
+    window.dispatchEvent(new PopStateEvent('popstate'));
   },
 
   getActionContainer(doc: Document = document): HTMLElement | null {

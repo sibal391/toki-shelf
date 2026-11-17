@@ -1,6 +1,6 @@
 {
   "name": "@tamper-viewer/toki-viewer",
-  "version": "261117171500",
+  "version": "261117174500",
   "private": true,
   "description": "Unified PC & Mobile comic/webtoon viewer userscript for Newtoki & Manatoki",
   "type": "module",

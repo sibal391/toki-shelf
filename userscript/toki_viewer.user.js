@@ -2,7 +2,7 @@
 // @name            토끼 뷰어
 // @name:ko         토끼 뷰어
 // @name:en         Toki Viewer
-// @version         261117171500
+// @version         261117174500
 // @author          nanikit & sena
 // @description     PC와 모바일 환경에 자동 최적화되는 뉴토끼·마나토끼 통합 만화·웹툰 뷰어 (단축키 i / 상단 📖 버튼)
 // @description:ko  PC와 모바일 환경에 자동 최적화되는 뉴토끼·마나토끼 통합 만화·웹툰 뷰어 (단축키 i / 상단 📖 버튼)
@@ -332,6 +332,7 @@
 			}
 			if (seriesData.doc.title) document.title = seriesData.doc.title;
 			history.pushState(null, "", targetUrl);
+			window.dispatchEvent(new PopStateEvent("popstate"));
 		},
 		getActionContainer(doc = document) {
 			const nav = doc.querySelector(".theme-viewer-nav");
@@ -930,6 +931,7 @@
 		queue = [];
 		activeCount = 0;
 		generation = 0;
+		focusIndex = 0;
 		urls = [];
 		retryCounts = new Map();
 		completedIndices = new Set();
@@ -938,8 +940,9 @@
 			this.callbacks = callbacks;
 			this.maxConcurrency = maxConcurrency;
 		}
-		loadChapter(urls) {
+		loadChapter(urls, initialFocusIndex = 0) {
 			this.cancel();
+			this.focusIndex = Math.max(0, Math.min(urls.length - 1, initialFocusIndex));
 			this.urls = [...urls];
 			this.queue = urls.map((url, index) => ({
 				index,
@@ -949,10 +952,18 @@
 			}));
 			this.drain();
 		}
+		setFocusIndex(index) {
+			if (!Number.isFinite(index)) return;
+			this.focusIndex = Math.max(0, Math.floor(index));
+		}
+		getFocusIndex() {
+			return this.focusIndex;
+		}
 		cancel() {
 			this.generation++;
 			this.queue = [];
 			this.activeCount = 0;
+			this.focusIndex = 0;
 			this.retryCounts.clear();
 			this.completedIndices.clear();
 			this.inFlightIndices.clear();
@@ -990,10 +1001,31 @@
 			}
 			this.drain();
 		}
+		computePriorityCost(task) {
+			if (task.isRetry && task.retryCount > 0) return -1e3 + task.retryCount;
+			const delta = task.index - this.focusIndex;
+			if (delta >= 0) return delta;
+			return Math.abs(delta) * 2 + .5;
+		}
+		dequeueBestTask() {
+			if (this.queue.length === 0) return void 0;
+			let bestIdx = 0;
+			let bestCost = this.computePriorityCost(this.queue[0]);
+			for (let i = 1; i < this.queue.length; i++) {
+				const cost = this.computePriorityCost(this.queue[i]);
+				if (cost < bestCost) {
+					bestCost = cost;
+					bestIdx = i;
+					if (bestCost <= -999) break;
+				}
+			}
+			const [picked] = this.queue.splice(bestIdx, 1);
+			return picked;
+		}
 		drain() {
 			const gen = this.generation;
 			while (this.activeCount < this.maxConcurrency && this.queue.length > 0) {
-				const task = this.queue.shift();
+				const task = this.dequeueBestTask();
 				if (!task) break;
 				if (this.completedIndices.has(task.index)) continue;
 				this.activeCount++;
@@ -1061,25 +1093,53 @@
 	}
 	function computeWebtoonContainerWidthCss(webtoonWidth, uiMode) {
 		if (uiMode === "mobile") return `${webtoonWidth}%`;
-		return `min(100%, ${webtoonWidth * 8}px)`;
+		const px = webtoonWidth * 8;
+		return webtoonWidth <= 100 ? `min(100%, ${px}px)` : `${px}px`;
 	}
 	function getPageElements(scroller) {
 		const pagesWrap = scroller.firstElementChild;
 		if (!pagesWrap) return [];
 		return Array.from(pagesWrap.children);
 	}
-	function getCurrentRow(elements, viewportHeight) {
-		if (elements.length === 0) return [];
+	function findCenterCrossingRow(elements, viewportHeight) {
+		const n = elements.length;
+		if (n === 0) return [];
 		const center = viewportHeight / 2;
-		const crossing = [];
-		for (const page of elements) {
-			const rect = page.getBoundingClientRect();
-			if (rect.y <= center && rect.y + rect.height >= center) crossing.push({
-				page,
+		let lo = 0;
+		let hi = n - 1;
+		let hitIdx = -1;
+		while (lo <= hi) {
+			const mid = lo + hi >>> 1;
+			const rect = elements[mid].getBoundingClientRect();
+			if (rect.y <= center && rect.y + rect.height >= center) {
+				hitIdx = mid;
+				break;
+			}
+			if (rect.y > center) hi = mid - 1;
+			else lo = mid + 1;
+		}
+		if (hitIdx === -1) return [];
+		const row = [{
+			page: elements[hitIdx],
+			rect: elements[hitIdx].getBoundingClientRect()
+		}];
+		for (let i = hitIdx - 1; i >= 0; i--) {
+			const rect = elements[i].getBoundingClientRect();
+			if (rect.y <= center && rect.y + rect.height >= center) row.unshift({
+				page: elements[i],
 				rect
 			});
+			else if (rect.y + rect.height < center) break;
 		}
-		return crossing;
+		for (let i = hitIdx + 1; i < n; i++) {
+			const rect = elements[i].getBoundingClientRect();
+			if (rect.y <= center && rect.y + rect.height >= center) row.push({
+				page: elements[i],
+				rect
+			});
+			else if (rect.y > center) break;
+		}
+		return row;
 	}
 	function selectColumnFromRow(row, allElements, previousMiddle) {
 		if (row.length === 0) return void 0;
@@ -1098,7 +1158,7 @@
 		if (elements.length === 0) return null;
 		const viewportHeight = scroller.getBoundingClientRect().height;
 		if (viewportHeight <= 0) return null;
-		const selected = selectColumnFromRow(getCurrentRow(elements, viewportHeight), elements, previousMiddle);
+		const selected = selectColumnFromRow(findCenterCrossingRow(elements, viewportHeight), elements, previousMiddle);
 		if (!selected) return null;
 		const center = viewportHeight / 2;
 		const ratio = selected.rect.height > 0 ? 1 - (selected.rect.y + selected.rect.height - center) / selected.rect.height : 0;
@@ -1107,7 +1167,7 @@
 	function getAbovePageIndex(scroller) {
 		const elements = getPageElements(scroller);
 		if (elements.length === 0) return void 0;
-		const firstInRow = getCurrentRow(elements, scroller.clientHeight)[0]?.page;
+		const firstInRow = findCenterCrossingRow(elements, scroller.clientHeight)[0]?.page;
 		return firstInRow ? elements.indexOf(firstInRow) : void 0;
 	}
 	function restoreScrollerToMiddle(scroller, middle) {
@@ -1204,14 +1264,14 @@
 		if ((window.scrollY || document.documentElement.scrollTop || 0) < 100) return 0;
 		const hostElements = getHostPageElements();
 		if (hostElements.length === 0) return 0;
-		const center = (window.visualViewport?.height ?? window.innerHeight) / 2;
-		for (let i = 0; i < hostElements.length; i++) {
-			const rect = hostElements[i].getBoundingClientRect();
-			if (rect.height > 0 && rect.y <= center && rect.y + rect.height >= center) {
-				const ratio = 1 - (rect.y + rect.height - center) / rect.height;
-				const snapped = Math.abs(ratio - .5) < .1 ? .5 : ratio;
-				return i + Math.max(0, Math.min(1, snapped));
-			}
+		const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+		const hit = findCenterCrossingRow(hostElements, viewportHeight)[0];
+		if (hit && hit.rect.height > 0) {
+			const center = viewportHeight / 2;
+			const idx = hostElements.indexOf(hit.page);
+			const ratio = 1 - (hit.rect.y + hit.rect.height - center) / hit.rect.height;
+			const snapped = Math.abs(ratio - .5) < .1 ? .5 : ratio;
+			return Math.max(0, idx) + Math.max(0, Math.min(1, snapped));
 		}
 		return 0;
 	}
@@ -2426,6 +2486,7 @@
 			const middle = getCurrentMiddleFromScroller(this.scrollerEl, this.store.getScrollMiddle());
 			if (middle === null) return;
 			this.store.setScrollMiddle(middle);
+			this.handlers.onScrollMiddleChange?.(middle);
 			if (this.store.getEffectiveUIMode() === "desktop") syncHostWindowToMiddle(middle, this.store.getPages().length);
 		}
 		syncAllVisuals() {
@@ -2652,8 +2713,8 @@
 			this.actions = actions;
 			this.getDom = getDom;
 			this.getWebtoonEngine = getWebtoonEngine;
-			window.addEventListener("keydown", this.handleWindowKeyDown);
-			window.addEventListener("keyup", this.handleWindowKeyUp);
+			window.addEventListener("keydown", this.handleWindowKeyDown, { capture: true });
+			window.addEventListener("keyup", this.handleWindowKeyUp, { capture: true });
 		}
 		attachDom(dom) {
 			if (this.domAttached) return;
@@ -2666,8 +2727,8 @@
 			dom.scrollerEl.addEventListener("click", this.handleScrollerClick);
 		}
 		dispose() {
-			window.removeEventListener("keydown", this.handleWindowKeyDown);
-			window.removeEventListener("keyup", this.handleWindowKeyUp);
+			window.removeEventListener("keydown", this.handleWindowKeyDown, { capture: true });
+			window.removeEventListener("keyup", this.handleWindowKeyUp, { capture: true });
 			const dom = this.getDom();
 			if (dom && this.domAttached) {
 				dom.scrollerEl.removeEventListener("wheel", this.handleScrollerWheel, { capture: true });
@@ -2682,6 +2743,7 @@
 			if (event.code === "Escape" && this.store.getIsSettingsOpen()) {
 				event.preventDefault();
 				event.stopPropagation();
+				event.stopImmediatePropagation();
 				dom?.settingsModal.close();
 				return;
 			}
@@ -2698,11 +2760,13 @@
 					else this.actions.onToggleImmersive();
 					event.preventDefault();
 					event.stopPropagation();
+					event.stopImmediatePropagation();
 					return;
 				}
 				if (!event.shiftKey && this.executeAction(globalAction, event)) {
 					event.preventDefault();
 					event.stopPropagation();
+					event.stopImmediatePropagation();
 					return;
 				}
 			}
@@ -2711,6 +2775,7 @@
 			if (elementAction && this.executeAction(elementAction, event)) {
 				event.preventDefault();
 				event.stopPropagation();
+				event.stopImmediatePropagation();
 			}
 		};
 		handleWindowKeyUp = (event) => {
@@ -2724,6 +2789,7 @@
 			const isUp = event.code === "VolumeUp";
 			event.preventDefault();
 			event.stopPropagation();
+			event.stopImmediatePropagation();
 			const now = Date.now();
 			if (this.lastVolumeCode === event.code && now - this.lastVolumeTime < 300) {
 				this.lastVolumeTime = 0;
@@ -3000,7 +3066,7 @@
 				}
 			}, 120);
 			observeRouteChanges(() => void this.handleRouteChanged(), (destPathname) => {
-				if (destPathname && isComicEpisodePath(destPathname) && this.store.getIsImmersive()) {
+				if (!this.isNavigatingSeries && destPathname && destPathname !== this.loadedPathname && isComicEpisodePath(destPathname) && this.store.getIsImmersive()) {
 					this.store.setStatus("loading");
 					this.store.setPages([]);
 				}
@@ -3024,7 +3090,8 @@
 				onToggleImmersive: () => void this.toggleImmersive(),
 				onExitImmersive: () => void this.closeImmersive(),
 				onDownload: () => void this.downloadCurrentChapter(),
-				onRetryPage: (idx) => this.retrySinglePage(idx)
+				onRetryPage: (idx) => this.retrySinglePage(idx),
+				onScrollMiddleChange: (middle) => this.imageQueue?.setFocusIndex(Math.floor(middle))
 			});
 			this.imageQueue = new ConcurrentImageQueue({
 				onLoaded: ({ index, url, width, height }) => {
@@ -3191,6 +3258,7 @@
 			}, 600);
 		};
 		async handleRouteChanged() {
+			if (this.isNavigatingSeries) return;
 			if (!isComicEpisodePath(location.pathname)) {
 				if (this.store.getIsImmersive()) await this.closeImmersive();
 				return;
@@ -3200,14 +3268,17 @@
 			this.refreshSeriesAvailability();
 			if (this.store.getIsImmersive() || GmBridge.getWasImmersive()) {
 				const dom = this.ensureDomInitialized();
-				this.store.setScrollMiddle(0);
+				const needsReload = this.loadedPathname !== location.pathname || this.loadedUrls.length === 0;
 				this.store.setModeFlags({ isImmersive: true });
-				await this.ensureChapterLoaded(location.pathname, true);
-				dom.scrollerEl.scrollTo({
-					top: 0,
-					left: 0,
-					behavior: "instant"
-				});
+				if (needsReload) {
+					this.store.setScrollMiddle(0);
+					await this.ensureChapterLoaded(location.pathname, true);
+					dom.scrollerEl.scrollTo({
+						top: 0,
+						left: 0,
+						behavior: "instant"
+					});
+				}
 				dom.focusScroller();
 				if (this.store.getPreferences().isFullscreenPreferred && !document.fullscreenElement) {
 					if (!await this.applyFullscreenState(true)) this.armOneShotFullscreenRestore();
@@ -3252,7 +3323,9 @@
 			this.store.setPages(urls);
 			this.store.setStatus("complete");
 			this.refreshSeriesAvailability();
-			this.imageQueue?.loadChapter(urls);
+			const initialFocus = Math.max(0, Math.floor(this.store.getScrollMiddle()));
+			this.imageQueue?.loadChapter(urls, initialFocus);
+			this.emitNavigateBridgeEvent();
 		}
 		async navigateSeries(direction) {
 			if (this.isNavigatingSeries) return;
@@ -3282,7 +3355,6 @@
 							behavior: "instant"
 						});
 						dom.focusScroller();
-						this.emitNavigateBridgeEvent();
 						this.isNavigatingSeries = false;
 						return;
 					}

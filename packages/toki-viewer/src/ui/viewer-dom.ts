@@ -26,6 +26,7 @@ export interface ViewerDomHandlers {
   onExitImmersive: () => void;
   onDownload: () => void;
   onRetryPage: (index: number) => void;
+  onScrollMiddleChange?: (middle: number) => void;
 }
 
 interface PageDomRefs {
@@ -312,6 +313,7 @@ export class ViewerDom {
     const middle = getCurrentMiddleFromScroller(this.scrollerEl, this.store.getScrollMiddle());
     if (middle === null) return;
     this.store.setScrollMiddle(middle);
+    this.handlers.onScrollMiddleChange?.(middle);
     if (this.store.getEffectiveUIMode() === 'desktop') {
       syncHostWindowToMiddle(middle, this.store.getPages().length);
     }

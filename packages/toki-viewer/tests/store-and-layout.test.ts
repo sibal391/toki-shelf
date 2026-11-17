@@ -65,7 +65,7 @@ describe('ViewerStore, PC/Mobile Dualization, and 1P/2P Layout Fix', () => {
 
   it('computes adaptive webtoon width formula per UI mode', () => {
     expect(computeWebtoonContainerWidthCss(100, 'desktop')).toBe('min(100%, 800px)');
-    expect(computeWebtoonContainerWidthCss(150, 'desktop')).toBe('min(100%, 1200px)');
+    expect(computeWebtoonContainerWidthCss(150, 'desktop')).toBe('1200px');
     expect(computeWebtoonContainerWidthCss(80, 'mobile')).toBe('80%');
   });
 
