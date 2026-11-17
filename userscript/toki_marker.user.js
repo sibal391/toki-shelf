@@ -2,7 +2,7 @@
 // @name            토끼 마커
 // @name:ko         토끼 마커
 // @name:en         Toki Marker
-// @version         261106005300
+// @version         261117190000
 // @author          gemini
 // @description     비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
 // @description:ko  비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.
