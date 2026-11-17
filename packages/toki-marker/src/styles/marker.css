@@ -26,9 +26,18 @@
   --toki-amber-soft: rgba(217, 119, 6, 0.1);
   --toki-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
   --toki-card-hover-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
-  --toki-up-card-bg: linear-gradient(90deg, rgba(230, 57, 70, 0.055) 0%, #ffffff 38%);
-  --toki-up-card-border: rgba(230, 57, 70, 0.34);
-  --toki-clr-card-bg: #f8fafc;
+  --toki-up-card-bg: #ffeef2;
+  --toki-up-card-border: #f9b8c6;
+  --toki-up-card-hover-border: #f48ca4;
+  --toki-up-card-shadow: 0 3px 12px rgba(244, 63, 94, 0.08), 0 1px 2px rgba(244, 63, 94, 0.05);
+  --toki-up-card-hover-shadow: 0 8px 22px rgba(244, 63, 94, 0.14);
+  --toki-up-sub-btn-bg: rgba(255, 255, 255, 0.94);
+  --toki-up-sub-btn-border: #f5c2ce;
+  --toki-up-sub-btn-hover-bg: #ffffff;
+  --toki-up-del-bg: rgba(255, 255, 255, 0.72);
+  --toki-up-accent: #f43f5e;
+  --toki-up-accent-hover: #e11d48;
+  --toki-clr-card-bg: #f3f6fa;
   --toki-clr-card-border: #e2e8f0;
   --toki-done-bg: #eef2f6;
   --toki-done-text: #64748b;
@@ -70,9 +79,18 @@
   --toki-amber-soft: rgba(245, 158, 11, 0.16);
   --toki-card-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
   --toki-card-hover-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
-  --toki-up-card-bg: linear-gradient(90deg, rgba(255, 84, 99, 0.12) 0%, #1b1e26 45%);
-  --toki-up-card-border: rgba(255, 84, 99, 0.42);
-  --toki-clr-card-bg: #161922;
+  --toki-up-card-bg: #2c1e28;
+  --toki-up-card-border: rgba(251, 113, 133, 0.45);
+  --toki-up-card-hover-border: rgba(251, 113, 133, 0.72);
+  --toki-up-card-shadow: 0 4px 16px rgba(244, 63, 94, 0.14);
+  --toki-up-card-hover-shadow: 0 10px 26px rgba(244, 63, 94, 0.24);
+  --toki-up-sub-btn-bg: rgba(255, 255, 255, 0.08);
+  --toki-up-sub-btn-border: rgba(251, 113, 133, 0.3);
+  --toki-up-sub-btn-hover-bg: rgba(255, 255, 255, 0.14);
+  --toki-up-del-bg: rgba(255, 255, 255, 0.07);
+  --toki-up-accent: #fb7185;
+  --toki-up-accent-hover: #f43f5e;
+  --toki-clr-card-bg: #151821;
   --toki-clr-card-border: #252a37;
   --toki-done-bg: #252a37;
   --toki-done-text: #94a3b8;
@@ -822,8 +840,42 @@
 
 .toki-card.has-up {
   background: var(--toki-up-card-bg);
-  border-color: var(--toki-up-card-border);
-  border-left: 3.5px solid var(--toki-brand);
+  border: 1.5px solid var(--toki-up-card-border);
+  box-shadow: var(--toki-up-card-shadow);
+}
+
+@media (hover: hover) {
+  .toki-pc .toki-card.has-up:hover {
+    border-color: var(--toki-up-card-hover-border);
+    box-shadow: var(--toki-up-card-hover-shadow);
+  }
+}
+
+.toki-card.has-up .toki-thumb {
+  border-color: var(--toki-up-sub-btn-border);
+}
+
+.toki-card.has-up .toki-btn-secondary {
+  background: var(--toki-up-sub-btn-bg);
+  border-color: var(--toki-up-sub-btn-border);
+}
+
+@media (hover: hover) {
+  .toki-card.has-up .toki-btn-secondary:hover {
+    background: var(--toki-up-sub-btn-hover-bg);
+    border-color: var(--toki-up-card-hover-border);
+  }
+}
+
+.toki-card.has-up .toki-btn-primary {
+  background: var(--toki-up-accent);
+  box-shadow: 0 3px 10px rgba(244, 63, 94, 0.22);
+}
+
+@media (hover: hover) {
+  .toki-card.has-up .toki-btn-primary:hover {
+    background: var(--toki-up-accent-hover);
+  }
 }
 
 .toki-card.is-clr {
@@ -982,15 +1034,16 @@
   align-items: center;
   justify-content: center;
   height: 20px;
-  padding: 0 6px;
-  border-radius: 5px;
-  background: var(--toki-brand);
+  padding: 0 7.5px;
+  border-radius: 999px;
+  background: var(--toki-up-accent);
   color: #ffffff;
   font-size: 10.5px;
   font-weight: 900;
   line-height: 1;
   flex-shrink: 0;
   white-space: nowrap;
+  animation: pulseUP 2.4s infinite;
 }
 
 .toki-clr-badge {
@@ -1933,6 +1986,10 @@
   width: 34px;
   height: 34px;
   background: var(--toki-bg-sub);
+}
+
+.toki-mobile .toki-card.has-up .toki-card-del-btn {
+  background: var(--toki-up-del-bg);
 }
 
 .toki-mobile .toki-actions {
