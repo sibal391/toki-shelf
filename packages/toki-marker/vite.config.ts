@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import monkey from 'vite-plugin-monkey';
-import path from 'path';
+import path from 'node:path';
+import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
   resolve: {
@@ -21,7 +22,7 @@ export default defineConfig({
           ko: '토끼 마커',
           en: 'Toki Marker'
         },
-        version: '261106005300',
+        version: pkg.version,
         description: {
           '': '비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.',
           ko: '비로그인 상태에서 뉴토끼의 북마크를 로컬스토리지 및 Gist와 연동하여 관리하는 스크립트입니다.',
@@ -36,6 +37,10 @@ export default defineConfig({
           '*://newtoki*.org/*',
           '*://*.manatoki*.org/*',
           '*://manatoki*.org/*'
+        ],
+        connect: [
+          'api.github.com',
+          'gist.githubusercontent.com'
         ],
         grant: [
           'GM_xmlhttpRequest',

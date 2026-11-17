@@ -1,25 +1,30 @@
-import type { Category } from '../config/constants';
+import type { Category } from './constants';
 import type { StoredBookmarkCollection } from './bookmark';
+
+export type TimerHandle = ReturnType<typeof setTimeout> | null;
+export type ScanMode = 'auto' | 'force' | 'smart';
 
 export interface AppState {
   filters: { states: string[]; genres: string[] };
   filterMode: 'AND' | 'OR';
   searchQuery: string;
-  activeTab: string;
+  activeTab: Category;
   isScanning: boolean;
   isSyncing: boolean;
-  btnTimeout: any;
-  debounceTimer: any;
+  btnTimeout: TimerHandle;
+  debounceTimer: TimerHandle;
   isPushing: boolean;
 }
 
 export interface GistFile {
-  content: string;
+  content?: string;
+  truncated?: boolean;
+  raw_url?: string;
 }
 
 export interface GistResponse {
   id: string;
-  files: Record<string, GistFile>;
+  files: Record<string, GistFile | undefined>;
   updated_at: string;
 }
 
@@ -71,4 +76,16 @@ export interface ImportSyncTextResult {
   deletedAppliedCount: number;
   totalWorkCount: number;
   prefsUpdated: boolean;
+}
+
+export interface ScanMessage {
+  type: 'PROGRESS' | 'DONE';
+  current?: number;
+  total?: number;
+  count?: number;
+  recovered?: number;
+  force?: boolean;
+  scanType?: ScanMode;
+  totalKeys?: number;
+  abortedByWaf?: boolean;
 }

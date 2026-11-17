@@ -1,81 +1,51 @@
-import { TokiStorage } from '../storage/gm-storage';
+import { TokiStorage } from '../infra/gm-storage';
+import { dispatchScanEvent, emitNotice, subscribeScanEvent } from '../infra/event-bus';
+import { fetchAndParseSeriesPage, searchSeriesOnSite } from '../infra/site-crawler';
 import { TokiStore } from './store';
 import { TokiGist } from './gist-sync';
-import { getTTL } from '../parser/date-parser';
-import { getCleanTitle, normalizeTitleForComparison, parseSeriesPage, searchSeries } from '../parser/series-parser';
-import { showToast } from '../ui/common/toast';
-import { SCAN_QUEUE_KEY } from '../config/storage-keys';
-import { CATEGORIES, type Category } from '../config/constants';
-import type { RuntimeBookmark } from '../types/bookmark';
+import { getTTL } from '../parsers/date';
+import {
+  applySeriesSnapshotToBookmark,
+  findEpisodeIndex,
+  findUnambiguousRecoveryMatch,
+  getCleanTitle
+} from '../parsers/series';
+import { SCAN_COOLDOWN_UNTIL_KEY, SCAN_QUEUE_KEY, SCAN_TOTAL_KEY } from '../domain/storage-keys';
+import { CATEGORIES, type Category } from '../domain/constants';
+import type { RuntimeBookmark } from '../domain/bookmark';
+import type { ScanMessage, ScanMode } from '../domain/sync';
 
-export interface ScanMessage {
-  type: 'PROGRESS' | 'DONE';
-  current?: number;
-  total?: number;
-  count?: number;
-  recovered?: number;
-  force?: boolean;
-  scanType?: string;
-  totalKeys?: number;
-}
+export { subscribeScanEvent as subscribeScan, dispatchScanEvent as dispatchSync };
+export type { ScanMessage };
 
-type ScanListener = (msg: ScanMessage) => void;
-
-const listeners: Set<ScanListener> = new Set();
-const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('toki_update_sync') : null;
-
-if (syncChannel) {
-  syncChannel.onmessage = (e) => {
-    dispatchSync(e.data, false);
-  };
-}
-
-export function subscribeScan(listener: ScanListener): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-export function dispatchSync(msg: ScanMessage, broadcast: boolean = true): void {
-  listeners.forEach((fn) => fn(msg));
-  if (broadcast && syncChannel) {
-    syncChannel.postMessage(msg);
-  }
-}
-
-function findUnambiguousRecoveryMatch(results: any[], targetTitle: string): any | null {
-  if (results.length === 0) return null;
-  if (results.length === 1) return results[0];
-
-  const trimmedTarget = targetTitle.trim();
-  const exactMatches = results.filter((r) => r.title?.trim() === trimmedTarget);
-  if (exactMatches.length === 1) return exactMatches[0];
-
-  const normalizedTarget = normalizeTitleForComparison(targetTitle);
-  if (normalizedTarget) {
-    const normalizedMatches = results.filter((r) => normalizeTitleForComparison(r.title) === normalizedTarget);
-    if (normalizedMatches.length === 1) return normalizedMatches[0];
-  }
-
-  return null;
-}
+const WAF_COOLDOWN_MS = 10 * 60 * 1000;
+const CONCURRENCY_LIMIT = 5;
 
 export const TokiScanner = {
-  syncChannel,
+  isCoolingDown: (): boolean => {
+    const until = parseInt(TokiStorage.getItem(SCAN_COOLDOWN_UNTIL_KEY) || '0', 10) || 0;
+    return until > Date.now();
+  },
 
-  runBackgroundScan: async function (scanType: 'auto' | 'force' | 'smart' = 'auto'): Promise<void> {
-    if (TokiStore.state.isScanning) {
-      if (scanType !== 'auto') showToast('이미 스캔 중입니다.', 'error');
+  runBackgroundScan: async function (scanType: ScanMode = 'auto'): Promise<void> {
+    if (scanType === 'auto' && this.isCoolingDown()) {
       return;
     }
+
+    if (TokiStore.state.isScanning) {
+      if (scanType !== 'auto') emitNotice('이미 스캔 중입니다.', 'error');
+      return;
+    }
+
     TokiStore.state.isScanning = true;
     try {
-      if (!navigator.locks) {
+      if (typeof navigator === 'undefined' || !navigator.locks) {
         await this.executeScan(scanType);
       } else {
         await new Promise<void>((resolve, reject) => {
           navigator.locks.request('toki_bg_scan_lock', { ifAvailable: true }, async (lock) => {
             if (!lock) {
-              if (scanType !== 'auto') showToast('다른 탭에서 이미 스캔 중입니다.', 'error');
+              if (scanType !== 'auto') emitNotice('다른 탭에서 이미 스캔 중입니다.', 'error');
               resolve();
               return;
             }
@@ -93,17 +63,22 @@ export const TokiScanner = {
     }
   },
 
-  executeScan: async function (scanType: 'auto' | 'force' | 'smart'): Promise<void> {
+  executeScan: async function (scanType: ScanMode): Promise<void> {
     TokiStore.state.isScanning = true;
+    if (scanType !== 'auto') {
+      TokiStorage.removeItem(SCAN_COOLDOWN_UNTIL_KEY);
+    }
+
     const currentMarks = TokiStore.getBookmarks();
     let queue: { id: string; category: Category }[] = [];
 
     if (scanType === 'force' || scanType === 'smart') {
       TokiStorage.removeItem(SCAN_QUEUE_KEY);
-      TokiStorage.removeItem('toki_scan_total');
+      TokiStorage.removeItem(SCAN_TOTAL_KEY);
     } else {
       try {
-        queue = JSON.parse(TokiStorage.getItem(SCAN_QUEUE_KEY) || '[]');
+        const parsed: unknown = JSON.parse(TokiStorage.getItem(SCAN_QUEUE_KEY) || '[]');
+        queue = Array.isArray(parsed) ? (parsed as { id: string; category: Category }[]) : [];
       } catch {
         queue = [];
       }
@@ -124,14 +99,13 @@ export const TokiScanner = {
 
           if (scanType === 'smart') {
             if (m.status === 'completed') continue;
-            const isReading = m.lastReadEp != null;
-            if (isReading) {
+            if (m.lastReadEp != null) {
               queue.push({ id: key, category: cat });
               continue;
             }
           }
 
-          const nextScan = (m.lastScannedAt || 0) + getTTL(m);
+          const nextScan = (m.lastScannedAt || 0) + getTTL(m, now);
           if (now >= nextScan) {
             queue.push({ id: key, category: cat });
           }
@@ -142,8 +116,8 @@ export const TokiScanner = {
     const totalKeys = queue.length;
     if (totalKeys === 0) {
       TokiStorage.removeItem(SCAN_QUEUE_KEY);
-      TokiStorage.removeItem('toki_scan_total');
-      dispatchSync({ type: 'DONE', count: 0, force: scanType === 'force', scanType, totalKeys: 0 });
+      TokiStorage.removeItem(SCAN_TOTAL_KEY);
+      dispatchScanEvent({ type: 'DONE', count: 0, force: scanType === 'force', scanType, totalKeys: 0 });
       return;
     }
 
@@ -153,97 +127,112 @@ export const TokiScanner = {
 
     let updateCount = 0;
     let recoveredCount = 0;
-    const savedTotal = parseInt(TokiStorage.getItem('toki_scan_total') || '0', 10);
-    let originalTotal = isFreshQueue || !savedTotal ? totalKeys : Math.max(savedTotal, totalKeys);
+    let abortedByWaf = false;
+    let consecutiveServerErrors = 0;
+
+    const savedTotal = parseInt(TokiStorage.getItem(SCAN_TOTAL_KEY) || '0', 10) || 0;
+    const originalTotal = isFreshQueue || !savedTotal ? totalKeys : Math.max(savedTotal, totalKeys);
     if (isFreshQueue || !savedTotal) {
-      TokiStorage.setItem('toki_scan_total', String(originalTotal));
+      TokiStorage.setItem(SCAN_TOTAL_KEY, String(originalTotal));
     }
 
     let completedCount = Math.max(0, originalTotal - totalKeys);
-    dispatchSync({ type: 'PROGRESS', current: completedCount, total: originalTotal });
+    dispatchScanEvent({ type: 'PROGRESS', current: completedCount, total: originalTotal });
 
-    const processItem = async (item: { id: string; category: Category }) => {
+    const processItem = async (item: { id: string; category: Category }): Promise<boolean> => {
       const latestMarks = TokiStore.getBookmarks();
       const m = latestMarks[item.category]?.[item.id];
       if (!m) {
         completedCount++;
-        dispatchSync({ type: 'PROGRESS', current: Math.min(completedCount, originalTotal), total: originalTotal });
-        return;
+        dispatchScanEvent({ type: 'PROGRESS', current: Math.min(completedCount, originalTotal), total: originalTotal });
+        return true;
       }
 
       let autoMigrated = false;
+      let updatedItem: RuntimeBookmark = { ...m };
 
       try {
-        const res = await fetch(m.url, { cache: 'no-store' });
-        if (res.status >= 500) throw new Error('Server error: ' + res.status);
-        const text = await res.text();
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(text, 'text/html');
+        const canStopEarly = Boolean(m.firstEpLink);
+        const pageResult = await fetchAndParseSeriesPage(m.url, item.category, {
+          shouldStopPaging: (episodes) => {
+            if (!canStopEarly) return false;
+            if (!m.lastReadEpLink && !m.lastReadEp) return true;
+            return findEpisodeIndex(episodes, m.lastReadEpLink, m.lastReadEp) !== -1;
+          }
+        });
 
-        const is404 =
-          res.status === 404 ||
-          doc.title.includes('404:') ||
-          text.includes('작품을 찾을 수 없습니다') ||
-          (!doc.querySelector('.hero-v2-title, .nd-title, .novel-title') && doc.title.includes('찾을 수 없'));
+        consecutiveServerErrors = 0;
 
-        const isCaptcha =
-          text.includes('cf-browser-verification') ||
-          text.includes('Ray ID:') ||
-          doc.title.includes('Just a moment');
-
-        if (isCaptcha || res.status === 403) {
-          throw new Error('Captcha or forbidden detected');
+        if (pageResult.anomaly.isBlocked) {
+          abortedByWaf = true;
+          TokiStorage.setItem(SCAN_COOLDOWN_UNTIL_KEY, String(Date.now() + WAF_COOLDOWN_MS));
+          return false;
         }
 
-        if (is404) {
+        if (pageResult.anomaly.is404) {
           const cleanTitle = getCleanTitle(m.title);
-
           try {
-            const results = await searchSeries(cleanTitle, item.category, '', false);
+            const results = await searchSeriesOnSite(cleanTitle, item.category, { fetchDetails: false });
             const matched = findUnambiguousRecoveryMatch(results, m.title);
             if (matched) {
-              const newRes = await fetch(matched.url);
-              const newText = await newRes.text();
-              const newDoc = new DOMParser().parseFromString(newText, 'text/html');
+              const recoveredPage = await fetchAndParseSeriesPage(matched.url, item.category);
+              if (recoveredPage.snapshot) {
+                const urlSegments = matched.url.split('/').filter(Boolean);
+                const newId = urlSegments[urlSegments.length - 1].split('?')[0];
+                const oldId = item.id;
 
-              const urlSegments = matched.url.split('/').filter(Boolean);
-              const newId = urlSegments[urlSegments.length - 1].split('?')[0];
-              const oldId = item.id;
+                const candidateBase: RuntimeBookmark = {
+                  ...m,
+                  id: newId,
+                  url: matched.url,
+                  isMissing: false
+                };
+                const { bookmark: migratedBookmark, hasNewEp } = applySeriesSnapshotToBookmark(
+                  candidateBase,
+                  recoveredPage.snapshot,
+                  { scanType: 'force', updateTitle: true }
+                );
+                if (hasNewEp) {
+                  updateCount++;
+                }
 
-              const newM: RuntimeBookmark = { ...m, id: newId, url: matched.url, isMissing: false };
-              const oldLatestEp = newM.latestEp;
-              await parseSeriesPage(newDoc, newText, item.category, newM, 'force');
-              if (newM.latestEp !== oldLatestEp) {
-                newM.latestUpdatedAt = Date.now();
-                updateCount++;
+                const marks = TokiStore.getBookmarks();
+                marks[item.category][newId] = migratedBookmark;
+                if (newId !== oldId) {
+                  delete marks[item.category][oldId];
+                }
+                TokiStore.saveBookmarks(marks);
+
+                recoveredCount++;
+                autoMigrated = true;
+              } else {
+                updatedItem.isMissing = true;
+                updatedItem.lastScannedAt = Date.now();
               }
-
-              const marks = TokiStore.getBookmarks();
-              marks[item.category][newId] = newM;
-              if (newId !== oldId) {
-                delete marks[item.category][oldId];
-              }
-              TokiStore.saveBookmarks(marks);
-
-              recoveredCount++;
-              autoMigrated = true;
             } else {
-              m.isMissing = true;
-              m.lastScannedAt = Date.now();
+              updatedItem.isMissing = true;
+              updatedItem.lastScannedAt = Date.now();
             }
           } catch {
-            m.isMissing = true;
-            m.lastScannedAt = Date.now();
+            updatedItem.isMissing = true;
+            updatedItem.lastScannedAt = Date.now();
           }
-        } else {
-          if (m.isMissing === true) m.isMissing = false;
-          const isNewEp = await parseSeriesPage(doc, text, item.category, m, scanType);
-          if (isNewEp) {
+        } else if (pageResult.snapshot) {
+          updatedItem.isMissing = false;
+          const applied = applySeriesSnapshotToBookmark(updatedItem, pageResult.snapshot, { scanType });
+          updatedItem = applied.bookmark;
+          if (applied.hasNewEp) {
             updateCount++;
           }
         }
-      } catch {
-        console.error('Scan failed for title:', m.title);
+      } catch (err) {
+        consecutiveServerErrors++;
+        console.error('[TokiScanner] Scan failed for title:', m.title, err);
+        if (consecutiveServerErrors >= 3) {
+          abortedByWaf = true;
+          TokiStorage.setItem(SCAN_COOLDOWN_UNTIL_KEY, String(Date.now() + WAF_COOLDOWN_MS));
+          return false;
+        }
       }
 
       if (!autoMigrated) {
@@ -253,47 +242,72 @@ export const TokiScanner = {
           const isUserReadDuringScan = (latest.lastReadAt || 0) > (m.lastReadAt || 0);
 
           currentLatestMarks[item.category][item.id] = {
-            ...m,
-            lastReadEp: isUserReadDuringScan ? latest.lastReadEp : m.lastReadEp,
-            lastReadEpLink: isUserReadDuringScan ? latest.lastReadEpLink : m.lastReadEpLink,
-            lastReadAt: isUserReadDuringScan ? latest.lastReadAt : m.lastReadAt,
-            nextEp: isUserReadDuringScan ? latest.nextEp : m.nextEp,
-            nextEpLink: isUserReadDuringScan ? latest.nextEpLink : m.nextEpLink
+            ...updatedItem,
+            lastReadEp: isUserReadDuringScan ? latest.lastReadEp : updatedItem.lastReadEp,
+            lastReadEpLink: isUserReadDuringScan ? latest.lastReadEpLink : updatedItem.lastReadEpLink,
+            lastReadAt: isUserReadDuringScan ? latest.lastReadAt : updatedItem.lastReadAt,
+            nextEp: isUserReadDuringScan ? latest.nextEp : updatedItem.nextEp,
+            nextEpLink: isUserReadDuringScan ? latest.nextEpLink : updatedItem.nextEpLink
           };
           TokiStore.saveBookmarks(currentLatestMarks);
         }
       }
 
       completedCount++;
-      dispatchSync({ type: 'PROGRESS', current: Math.min(completedCount, originalTotal), total: originalTotal });
+      dispatchScanEvent({ type: 'PROGRESS', current: Math.min(completedCount, originalTotal), total: originalTotal });
 
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      const jitterMs = 250 + Math.floor(Math.random() * 150);
+      await new Promise((resolve) => setTimeout(resolve, jitterMs));
+      return true;
     };
 
     const enqueue = async () => {
-      while (queue.length > 0) {
+      while (queue.length > 0 && !abortedByWaf) {
         const nextTarget = queue.shift();
         if (!nextTarget) break;
-        await processItem(nextTarget);
+        const ok = await processItem(nextTarget);
+        if (!ok) {
+          // Put unprocessed item back to head of queue on circuit-breaker trip
+          queue.unshift(nextTarget);
+          TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(queue));
+          break;
+        }
         if (queue.length > 0) {
           TokiStorage.setItem(SCAN_QUEUE_KEY, JSON.stringify(queue));
         }
       }
     };
 
-    const activePromises = [];
-    const CONCURRENCY_LIMIT = 15;
-    for (let i = 0; i < CONCURRENCY_LIMIT; i++) {
+    const workerCount = Math.min(CONCURRENCY_LIMIT, queue.length);
+    const activePromises: Promise<void>[] = [];
+    for (let i = 0; i < workerCount; i++) {
       activePromises.push(enqueue());
     }
     await Promise.allSettled(activePromises);
 
+    TokiStore.state.isScanning = false;
+
+    if (abortedByWaf) {
+      if (scanType !== 'auto') {
+        emitNotice('⚠️ 사이트 보안 제한(WAF)이 감지되어 스캔을 일시 중단했습니다. 잠시 후 이어서 진행됩니다.', 'error');
+      }
+      dispatchScanEvent({
+        type: 'DONE',
+        count: updateCount,
+        recovered: recoveredCount,
+        force: scanType === 'force',
+        scanType,
+        totalKeys,
+        abortedByWaf: true
+      });
+      return;
+    }
+
     if (queue.length === 0) {
       TokiStorage.removeItem(SCAN_QUEUE_KEY);
-      TokiStorage.removeItem('toki_scan_total');
+      TokiStorage.removeItem(SCAN_TOTAL_KEY);
       if (TokiGist.getMode()) TokiGist.push();
-      TokiStore.state.isScanning = false;
-      dispatchSync({
+      dispatchScanEvent({
         type: 'DONE',
         count: updateCount,
         recovered: recoveredCount,

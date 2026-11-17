@@ -16,7 +16,7 @@ export function applyFilters(): void {
     isReading: boolean,
     isCompleted: boolean,
     cardGenres: string[]
-  ) => {
+  ): boolean => {
     if (f.type === 'state') {
       if (f.val === 'unread') return isUnread;
       if (f.val === 'reading') return isReading;
@@ -66,7 +66,7 @@ export function applyFilters(): void {
   const btnGenre = document.getElementById('btnFilterGenre');
   if (btnGenre) {
     btnGenre.classList.toggle('active', genres.length > 0);
-    btnGenre.innerHTML = genres.length > 0 ? `장르 선택 (${genres.length}) ▾` : '장르 선택 ▾';
+    btnGenre.textContent = genres.length > 0 ? `장르 선택 (${genres.length}) ▾` : '장르 선택 ▾';
   }
 
   document.querySelectorAll('.toki-genre-item').forEach((item) => {

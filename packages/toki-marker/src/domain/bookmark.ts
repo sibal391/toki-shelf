@@ -1,4 +1,6 @@
-import type { Category } from '../config/constants';
+import type { Category } from './constants';
+
+export type SeriesStatus = 'ongoing' | 'completed' | string;
 
 export interface RuntimeBookmark {
   id: string;
@@ -7,7 +9,7 @@ export interface RuntimeBookmark {
   genres: string;
   url: string;
   thumb: string;
-  status: string;
+  status: SeriesStatus;
   firstEpLink: string | null;
   latestEp: string;
   lastReadEp: string | null;
@@ -30,7 +32,7 @@ export interface StoredBookmark {
   author?: string;
   genres?: string;
   thumb?: string;
-  status: string;
+  status: SeriesStatus;
   firstEpId?: string;
   latestEp: string;
   lastReadEp?: string;
@@ -53,3 +55,27 @@ export type BookmarkCategoryMap<T> = {
 
 export type BookmarkCollection = BookmarkCategoryMap<RuntimeBookmark>;
 export type StoredBookmarkCollection = BookmarkCategoryMap<StoredBookmark>;
+
+export interface BookmarkStats {
+  total: number;
+  ongoing: number;
+  completed: number;
+  reading: number;
+  unread: number;
+}
+
+export type DashboardBookmarkItem = RuntimeBookmark & {
+  hasNewUp?: boolean;
+  isClr?: boolean;
+  category: Category;
+};
+
+export interface SearchSeriesCandidate {
+  url: string;
+  title: string;
+  thumb: string;
+  kind: string;
+  genre: string;
+  ep: string;
+  paidEpsLength?: number;
+}

@@ -1,36 +1,59 @@
 import { routePage } from './router';
+import { isDetailPage, isFavoritesPage, isViewerPage } from '../parsers/url';
+import { ID_BOOKMARKS_WRAPPER, ID_MANHWA_BTN } from '../domain/constants';
+import { isViewerUIApplied } from '../ui/injection/viewer-button';
+import type { TimerHandle } from '../domain/sync';
+
+interface BrowserNavigation {
+  addEventListener: (type: string, listener: () => void) => void;
+}
 
 let currentPath = location.pathname;
-let debounceTimer: any = null;
+let debounceTimer: TimerHandle = null;
+
+function needsDomMountForCurrentRoute(pathname: string): boolean {
+  if (isViewerPage(pathname)) return !isViewerUIApplied();
+  if (isDetailPage(pathname)) return !document.getElementById(ID_MANHWA_BTN);
+  if (isFavoritesPage(pathname)) return !document.getElementById(ID_BOOKMARKS_WRAPPER);
+  return false;
+}
+
+function scheduleRouteCheck(force: boolean): void {
+  if (debounceTimer) clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    const newPath = location.pathname;
+    if (newPath !== currentPath) {
+      currentPath = newPath;
+      void routePage(true);
+      return;
+    }
+    if (force || needsDomMountForCurrentRoute(newPath)) {
+      void routePage(force);
+    }
+  }, 80);
+}
 
 export function setupPageObserver(): void {
+  const nav = (window as unknown as { navigation?: BrowserNavigation }).navigation;
+  if (nav && typeof nav.addEventListener === 'function') {
+    nav.addEventListener('navigatesuccess', () => {
+      scheduleRouteCheck(true);
+    });
+  }
+
+  window.addEventListener('popstate', () => {
+    scheduleRouteCheck(true);
+  });
+
+  // Lightweight fallback observer: ignores self-mutations unless URL changed or host unmounted our container
   const observer = new MutationObserver(() => {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(async () => {
-      const newPath = location.pathname;
-      if (newPath !== currentPath) {
-        currentPath = newPath;
-        await routePage(true);
-        return;
-      }
-      await routePage(false);
-    }, 150);
-  });
-
-  observer.observe(document.body, { childList: true, subtree: true });
-
-  document.addEventListener('click', (e) => {
-    const target = e.target as HTMLElement;
-    const genreDropdown = document.getElementById('genreDropdown');
-    const genreBtn = document.getElementById('btnFilterGenre');
-    const sortDropdown = document.getElementById('sortDropdown');
-    const sortBtn = document.getElementById('btnSortSelect');
-
-    if (genreDropdown && genreBtn && !genreDropdown.contains(target) && target !== genreBtn) {
-      genreDropdown.classList.remove('show');
-    }
-    if (sortDropdown && sortBtn && !sortDropdown.contains(target) && target !== sortBtn) {
-      sortDropdown.classList.remove('show');
+    const newPath = location.pathname;
+    if (newPath !== currentPath || needsDomMountForCurrentRoute(newPath)) {
+      scheduleRouteCheck(false);
     }
   });
+
+  if (document.body) {
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
 }

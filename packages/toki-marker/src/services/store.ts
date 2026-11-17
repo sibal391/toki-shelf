@@ -1,31 +1,42 @@
-import { TokiStorage } from '../storage/gm-storage';
-import { TokiDBMapper } from '../storage/db-mapper';
-import { ensureStructure } from '../parser/series-parser';
-import { getEffectiveTime } from '../parser/date-parser';
-import { CATEGORIES } from '../config/constants';
+import { TokiStorage } from '../infra/gm-storage';
+import { TokiDBMapper } from './db-mapper';
+import { ensureStructure } from '../parsers/series';
+import { getEffectiveTime } from '../parsers/date';
+import { CATEGORIES } from '../domain/constants';
 import {
-  STORAGE_KEY,
-  DIRTY_KEY,
-  GIST_UNPUSHED_KEY,
-  GIST_OFFLINE_DIRTY_KEY,
   DELETED_BOOKMARKS_KEY,
-  MUTATED_BOOKMARKS_KEY
-} from '../config/storage-keys';
+  DIRTY_KEY,
+  GIST_OFFLINE_DIRTY_KEY,
+  GIST_UNPUSHED_KEY,
+  MUTATED_BOOKMARKS_KEY,
+  STORAGE_KEY
+} from '../domain/storage-keys';
 import { TokiPreferences } from './preferences';
-import type { BookmarkCollection, RuntimeBookmark } from '../types/bookmark';
-import type { AppState, CategoryTimestampMap } from '../types/sync';
+import type { BookmarkCollection, RuntimeBookmark } from '../domain/bookmark';
+import type { AppState, CategoryTimestampMap } from '../domain/sync';
 
 const TOMBSTONE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
-function ensureCategoryMap(raw: any): CategoryTimestampMap {
+function ensureCategoryMap(raw: unknown): CategoryTimestampMap {
+  const obj = raw && typeof raw === 'object' ? (raw as Partial<CategoryTimestampMap>) : {};
   return {
-    manhwa: raw && typeof raw.manhwa === 'object' ? { ...raw.manhwa } : {},
-    webtoon: raw && typeof raw.webtoon === 'object' ? { ...raw.webtoon } : {},
-    novel: raw && typeof raw.novel === 'object' ? { ...raw.novel } : {}
+    manhwa: obj.manhwa && typeof obj.manhwa === 'object' ? { ...obj.manhwa } : {},
+    webtoon: obj.webtoon && typeof obj.webtoon === 'object' ? { ...obj.webtoon } : {},
+    novel: obj.novel && typeof obj.novel === 'object' ? { ...obj.novel } : {}
   };
 }
 
-function hasItemChanged(oldItem: RuntimeBookmark, newItem: RuntimeBookmark): boolean {
+function areStringArraysEqual(a?: string[], b?: string[]): boolean {
+  const arrA = a || [];
+  const arrB = b || [];
+  if (arrA.length !== arrB.length) return false;
+  for (let i = 0; i < arrA.length; i++) {
+    if (arrA[i] !== arrB[i]) return false;
+  }
+  return true;
+}
+
+export function hasItemChanged(oldItem: RuntimeBookmark, newItem: RuntimeBookmark): boolean {
   return (
     oldItem.title !== newItem.title ||
     oldItem.author !== newItem.author ||
@@ -34,6 +45,8 @@ function hasItemChanged(oldItem: RuntimeBookmark, newItem: RuntimeBookmark): boo
     oldItem.lastReadEpLink !== newItem.lastReadEpLink ||
     (oldItem.lastReadAt || 0) !== (newItem.lastReadAt || 0) ||
     oldItem.latestEp !== newItem.latestEp ||
+    (oldItem.latestUpdatedAt || 0) !== (newItem.latestUpdatedAt || 0) ||
+    (oldItem.exactUpdatedAt || 0) !== (newItem.exactUpdatedAt || 0) ||
     oldItem.nextEp !== newItem.nextEp ||
     oldItem.nextEpLink !== newItem.nextEpLink ||
     oldItem.url !== newItem.url ||
@@ -42,7 +55,7 @@ function hasItemChanged(oldItem: RuntimeBookmark, newItem: RuntimeBookmark): boo
     oldItem.thumb !== newItem.thumb ||
     Boolean(oldItem.isMissing) !== Boolean(newItem.isMissing) ||
     (oldItem.paidToFreeTransitionAt || 0) !== (newItem.paidToFreeTransitionAt || 0) ||
-    (oldItem.paidEps?.length || 0) !== (newItem.paidEps?.length || 0)
+    !areStringArraysEqual(oldItem.paidEps, newItem.paidEps)
   );
 }
 
@@ -78,7 +91,7 @@ export const TokiStore = {
   getBookmarks: (): BookmarkCollection => {
     try {
       const raw = TokiStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : null;
+      const parsed: unknown = raw ? JSON.parse(raw) : null;
       const mapped = TokiDBMapper.deserialize(parsed);
       return ensureStructure(mapped);
     } catch {
@@ -129,7 +142,7 @@ export const TokiStore = {
 
     if (oldRaw) {
       try {
-        const parsedOld = JSON.parse(oldRaw);
+        const parsedOld: unknown = JSON.parse(oldRaw);
         const oldDeserialized = TokiDBMapper.deserialize(parsedOld);
         const oldStructured = ensureStructure(oldDeserialized);
 
@@ -176,7 +189,7 @@ export const TokiStore = {
           }
         }
       } catch (diffErr) {
-        console.error('Diff calculation failed:', diffErr);
+        console.error('[TokiStore] Diff calculation failed:', diffErr);
         hasCoreChanges = true;
       }
     } else {
@@ -199,8 +212,8 @@ export const TokiStore = {
     const serialized = TokiDBMapper.serialize(newStructured);
     TokiStorage.setItem(STORAGE_KEY, JSON.stringify(serialized));
 
-    if (hasCoreChanges && !(opts && opts.silent)) {
-      const dc = parseInt(TokiStorage.getItem(DIRTY_KEY) || '0', 10);
+    if (hasCoreChanges && !opts?.silent) {
+      const dc = parseInt(TokiStorage.getItem(DIRTY_KEY) || '0', 10) || 0;
       TokiStorage.setItem(DIRTY_KEY, (dc + 1).toString());
       TokiStorage.setItem(GIST_UNPUSHED_KEY, 'true');
       if (opts?.isFallbackMode) {
@@ -291,8 +304,10 @@ export const TokiStore = {
           let itemChanged = false;
           const mergedItem: RuntimeBookmark = { ...localItem };
 
-          const isRemoteExplicitReset = !remoteItem.lastReadEp && Boolean(localItem.lastReadEp) && rMutTs > localReadTime && rMutTs > lMutTs;
-          const isLocalExplicitReset = !localItem.lastReadEp && Boolean(remoteItem.lastReadEp) && lMutTs > remoteReadTime && lMutTs > rMutTs;
+          const isRemoteExplicitReset =
+            !remoteItem.lastReadEp && Boolean(localItem.lastReadEp) && rMutTs > localReadTime && rMutTs > lMutTs;
+          const isLocalExplicitReset =
+            !localItem.lastReadEp && Boolean(remoteItem.lastReadEp) && lMutTs > remoteReadTime && lMutTs > rMutTs;
 
           if (isRemoteExplicitReset) {
             mergedItem.lastReadEp = null;

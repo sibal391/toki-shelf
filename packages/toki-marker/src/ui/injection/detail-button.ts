@@ -1,29 +1,24 @@
 import { TokiStore } from '../../services/store';
 import { TokiGist } from '../../services/gist-sync';
-import { extractAuthor, parseStatus } from '../../parser/series-parser';
-import {
-  extractEpisodeDateText,
-  extractEpisodeLabel,
-  extractFirstEpLink,
-  extractShortEp,
-  fetchAllEpisodeElementsAsync,
-  hasFirstEpButton,
-  isPaidEpisodeElement
-} from '../../parser/episode-parser';
-import { parseExactUpdatedAt, parseSiteDateToTimestamp } from '../../parser/date-parser';
+import { crawlSeriesSnapshotFromDoc } from '../../infra/site-crawler';
+import { extractShortEp, hasFirstEpButton } from '../../parsers/episode';
+import { applySeriesSnapshotToBookmark } from '../../parsers/series';
+import { escapeHtml, sanitizeHref } from '../../parsers/sanitize';
+import { parseDetailRoute } from '../../parsers/url';
 import { showToast } from '../common/toast';
 import { showConfirm } from '../common/modal';
-import { ID_MANHWA_BTN, type Category } from '../../config/constants';
-import type { RuntimeBookmark } from '../../types/bookmark';
+import { ID_MANHWA_BTN, ID_THUMB_BTN } from '../../domain/constants';
+import type { RuntimeBookmark } from '../../domain/bookmark';
+
+const ID_CONTINUE_CTA = 'toki-continue-cta';
 
 export function injectManhwaButton(): void {
-  if (!/^\/(manhwa|webtoon|novel)\/[^/]+$/i.test(location.pathname)) return;
-  const pathParts = location.pathname.split('/');
-  if (pathParts.length !== 3) return;
-  const category = pathParts[1] as Category;
-  const workId = pathParts[2];
+  const route = parseDetailRoute(location.pathname);
+  if (!route) return;
+
+  const { category, workId } = route;
   const isNovel = category === 'novel';
-  const isLegacyTheme = !!document.querySelector('.theme-detail-actions, .theme-detail-info, .view-wrap');
+  const isLegacyTheme = Boolean(document.querySelector('.theme-detail-actions, .theme-detail-info, .view-wrap'));
 
   const actionBoxSelector = isLegacyTheme
     ? '.theme-detail-actions'
@@ -36,58 +31,81 @@ export function injectManhwaButton(): void {
       ? '.nd-thumb'
       : '.hero-v2-thumb';
 
-  let localBtn = document.getElementById(ID_MANHWA_BTN) as HTMLButtonElement | null;
   const actionBox = document.querySelector(actionBoxSelector);
-  if (actionBox && !localBtn) {
-    const originalFav = actionBox.querySelector('.cta-fav, .nd-fav, .theme-detail-bookmark-btn') as HTMLElement | null;
-    if (originalFav && originalFav.style.display !== 'none') originalFav.style.display = 'none';
+  let localBtn = document.getElementById(ID_MANHWA_BTN) as HTMLButtonElement | null;
 
-    const mainCtaBtn = actionBox.querySelector(
-      '.cta-primary, .nd-primary, .btn-primary, button[onclick*="location.href"]'
-    );
-    const marks = TokiStore.getBookmarks();
-    if (mainCtaBtn && marks[category] && marks[category][workId]) {
-      const item = marks[category][workId];
-      const targetLink = item.nextEpLink || item.lastReadEpLink;
-      const epText = item.nextEp === '다음화' ? '다음화' : item.nextEp || item.lastReadEp;
-      if (targetLink && epText) {
-        if (mainCtaBtn.tagName === 'A') {
-          mainCtaBtn.setAttribute('href', targetLink);
-        } else {
-          mainCtaBtn.setAttribute('onclick', `location.href='${targetLink}'`);
-        }
-        if (isLegacyTheme) {
-          mainCtaBtn.className = 'btn btn-blue btn-sm';
-          mainCtaBtn.innerHTML = `<i class="fa fa-play"></i> 이어보기 (${epText})`;
-        } else {
-          mainCtaBtn.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${epText}</span>`;
-        }
+  if (actionBox) {
+    const originalFav = actionBox.querySelector('.cta-fav:not(#my-local-btn), .nd-fav, .theme-detail-bookmark-btn') as HTMLElement | null;
+    if (originalFav && originalFav.style.display !== 'none') {
+      originalFav.style.display = 'none';
+    }
+
+    const hostMainCta = actionBox.querySelector(
+      `.cta-primary:not(#${ID_CONTINUE_CTA}), .nd-primary:not(#${ID_CONTINUE_CTA}), .btn-primary:not(#${ID_CONTINUE_CTA}), button[onclick*="location.href"]`
+    ) as HTMLElement | null;
+
+    if (!localBtn) {
+      localBtn = document.createElement('button');
+      localBtn.id = ID_MANHWA_BTN;
+      localBtn.type = 'button';
+      if (isLegacyTheme) {
+        localBtn.className = 'btn btn-white btn-sm';
+        localBtn.style.marginRight = '4px';
+      } else {
+        localBtn.className = 'cta cta-fav';
+        localBtn.style.border = isNovel ? '1px solid var(--toki-border)' : 'none';
+      }
+      localBtn.style.cursor = 'pointer';
+      if (isLegacyTheme && hostMainCta) {
+        actionBox.insertBefore(localBtn, hostMainCta);
+      } else {
+        actionBox.appendChild(localBtn);
       }
     }
 
-    localBtn = document.createElement('button');
-    localBtn.id = ID_MANHWA_BTN;
-    localBtn.type = 'button';
-    if (isLegacyTheme) {
-      localBtn.className = 'btn btn-white btn-sm';
-      localBtn.style.marginRight = '4px';
-    } else {
-      localBtn.className = 'cta cta-fav';
-      localBtn.style.border = isNovel ? '1px solid var(--toki-border)' : 'none';
-    }
-    localBtn.style.cursor = 'pointer';
-    if (isLegacyTheme && mainCtaBtn) {
-      actionBox.insertBefore(localBtn, mainCtaBtn);
-    } else {
-      actionBox.appendChild(localBtn);
-    }
+    // Non-destructively hide React-owned <Link> CTA when bookmarked progress exists,
+    // inserting a dedicated anchor so Next.js <Link> closure cannot hijack left-clicks to Episode 1.
+    const syncContinueCta = () => {
+      const marks = TokiStore.getBookmarks();
+      const item = marks[category]?.[workId];
+      const rawTarget = item ? item.nextEpLink || item.lastReadEpLink : null;
+      const targetLink = rawTarget && rawTarget !== '#disabled' ? sanitizeHref(rawTarget, '') : '';
+      const epText = item ? (item.nextEp === '다음화' ? '다음화' : item.nextEp || item.lastReadEp) : null;
+
+      let continueCta = document.getElementById(ID_CONTINUE_CTA) as HTMLAnchorElement | null;
+
+      if (hostMainCta && targetLink && epText) {
+        hostMainCta.style.display = 'none';
+        if (!continueCta) {
+          continueCta = document.createElement('a');
+          continueCta.id = ID_CONTINUE_CTA;
+          hostMainCta.parentNode?.insertBefore(continueCta, hostMainCta);
+        }
+        continueCta.href = targetLink;
+        if (isLegacyTheme) {
+          continueCta.className = 'btn btn-blue btn-sm';
+          continueCta.innerHTML = `<i class="fa fa-play"></i> 이어보기 (${escapeHtml(epText)})`;
+        } else {
+          continueCta.className = isNovel ? 'cta nd-primary' : 'cta cta-primary';
+          continueCta.innerHTML = `<span class="ic">▶</span><span class="t">이어보기</span><span class="s">${escapeHtml(epText)}</span>`;
+        }
+      } else {
+        if (continueCta) continueCta.remove();
+        if (hostMainCta && hostMainCta.style.display === 'none') {
+          hostMainCta.style.display = '';
+        }
+      }
+    };
+
+    syncContinueCta();
   }
 
-  const ID_THUMB_BTN = 'my-local-thumb-btn';
   let thumbBtn = document.getElementById(ID_THUMB_BTN) as HTMLButtonElement | null;
   const thumbContainer = document.querySelector(thumbContainerSelector) as HTMLElement | null;
   if (thumbContainer && !thumbBtn) {
-    const originalFavHeart = thumbContainer.querySelector('.fav-heart, .nd-fav-heart') as HTMLElement | null;
+    const originalFavHeart = thumbContainer.querySelector(
+      `.fav-heart:not(#${ID_THUMB_BTN}), .nd-fav-heart`
+    ) as HTMLElement | null;
     if (originalFavHeart) originalFavHeart.style.display = 'none';
 
     thumbBtn = document.createElement('button');
@@ -110,8 +128,8 @@ export function injectManhwaButton(): void {
   }
 
   const updateAllButtonsUI = () => {
-    const _marks = TokiStore.getBookmarks();
-    const isMarked = !!(_marks[category] && _marks[category][workId]);
+    const marks = TokiStore.getBookmarks();
+    const isMarked = Boolean(marks[category]?.[workId]);
 
     if (localBtn) {
       if (isLegacyTheme) {
@@ -156,106 +174,66 @@ export function injectManhwaButton(): void {
   updateAllButtonsUI();
 
   const toggleBookmark = async () => {
-    const _marks = TokiStore.getBookmarks();
-    if (_marks[category] && _marks[category][workId]) {
+    const marks = TokiStore.getBookmarks();
+    if (marks[category]?.[workId]) {
       const confirmDelete = await showConfirm('북마크 해제', '해당 작품을 로컬 북마크에서 제거합니다.');
-      if (confirmDelete) {
-        delete _marks[category][workId];
-        showToast('작품이 북마크에서 제외되었습니다.');
-      } else return;
+      if (!confirmDelete) return;
+      delete marks[category][workId];
+      showToast('작품이 북마크에서 제외되었습니다.');
     } else {
-      const titleEl = document.querySelector(
-        '.theme-detail-title-line, .hero-v2-title, .nd-title, .crumb strong'
-      ) as HTMLElement | null;
-      let title = titleEl ? titleEl.innerText.trim() : document.title.split('|')[0].trim();
-      title = title.replace(/\s+(일반웹툰|성인웹툰|BL\/GL|완결웹툰|일본만화|만화)$/i, '').trim();
-
-      const thumbEl = document.querySelector(
-        '.hero-v2-thumb img, .nd-thumb img, .view-img img'
-      ) as HTMLImageElement | null;
-      const thumb = thumbEl ? thumbEl.src : '';
-
-      const genreEls = document.querySelectorAll(
-        '.hero-v2-tags .hero-v2-tag, .nd-tags .nd-tag, .nd-genres .nd-genre'
-      );
-      let genres = Array.from(genreEls)
-        .map((el) => (el as HTMLElement).innerText.trim().replace(/\s+/g, ''))
-        .join(' ');
-      if (!genres) {
-        const legacyGenreRow = Array.from(document.querySelectorAll('.theme-detail-info-row')).find((r) =>
-          (r as HTMLElement).innerText.includes('장르')
-        );
-        if (legacyGenreRow) {
-          const val = legacyGenreRow.querySelector('.theme-detail-info-value');
-          if (val) genres = (val as HTMLElement).innerText.trim();
-        }
-      }
-
       const canStopOnPage1 = hasFirstEpButton(document);
-      const allEpItems = await fetchAllEpisodeElementsAsync(document, {
-        shouldStopPaging: () => canStopOnPage1
-      });
-      const epItems = allEpItems.filter((el) => !isPaidEpisodeElement(el));
-      const paidEpItems = allEpItems.filter((el) => isPaidEpisodeElement(el));
-
-      const freeEpItem = epItems.length > 0 ? epItems[0] : null;
-      const paidEps = paidEpItems.map((el) => extractEpisodeLabel(el, category));
+      const snapshot = await crawlSeriesSnapshotFromDoc(
+        document,
+        document.documentElement.innerHTML,
+        category,
+        { shouldStopPaging: () => canStopOnPage1 }
+      );
 
       const legacyLatestEl = document.querySelector('.theme-detail-meta-item.is-episode .theme-detail-meta-value');
-      const latestEp = freeEpItem
-        ? extractEpisodeLabel(freeEpItem, category)
-        : legacyLatestEl
-          ? extractShortEp(legacyLatestEl.textContent)
-          : '';
-      const latestDate = freeEpItem ? extractEpisodeDateText(freeEpItem) : '';
-      const firstEpLink = extractFirstEpLink(document, allEpItems) || '';
-
-      let author = '';
-      const legacyAuthorRow = Array.from(document.querySelectorAll('.theme-detail-info-row')).find((r) =>
-        (r as HTMLElement).innerText.includes('작가')
-      );
-      if (legacyAuthorRow) {
-        const val = legacyAuthorRow.querySelector('.theme-detail-info-value');
-        if (val) author = (val as HTMLElement).innerText.trim();
-      }
-      if (!author) {
-        author = extractAuthor(document.documentElement.innerHTML, document.title);
-      }
-
+      const fallbackLatestEp = legacyLatestEl ? extractShortEp(legacyLatestEl.textContent) : '';
       const now = Date.now();
-      const parsedLatestDate = parseSiteDateToTimestamp(latestDate);
-      const exactTime = parseExactUpdatedAt(parsedLatestDate);
-      _marks[category][workId] = {
+
+      const seedBookmark: RuntimeBookmark = {
         id: workId,
-        title,
-        author,
-        genres,
+        title: snapshot.title || workId,
+        author: snapshot.author,
+        genres: snapshot.genres,
         url: location.pathname,
-        thumb,
-        latestEp,
-        firstEpLink,
+        thumb: snapshot.thumb,
+        latestEp: fallbackLatestEp,
+        firstEpLink: snapshot.firstEpLink,
         lastReadEp: null,
         lastReadEpLink: null,
         lastReadAt: null,
         nextEp: null,
         nextEpLink: null,
-        exactUpdatedAt: exactTime || 0,
-        parsedUpdatedAt: exactTime || parsedLatestDate,
+        exactUpdatedAt: 0,
+        parsedUpdatedAt: 0,
         addedAt: now,
         latestUpdatedAt: now,
         paidToFreeTransitionAt: 0,
-        paidEps,
-        status: parseStatus(document),
+        paidEps: [],
+        status: snapshot.status,
         lastScannedAt: null,
         isMissing: false
       };
+
+      const { bookmark } = applySeriesSnapshotToBookmark(seedBookmark, snapshot, {
+        scanType: 'force',
+        now
+      });
+      bookmark.latestUpdatedAt = now;
+      bookmark.lastScannedAt = null;
+
+      marks[category][workId] = bookmark;
       showToast('성공적으로 북마크에 등록되었습니다.', 'success');
     }
-    TokiStore.saveBookmarks(_marks);
+
+    TokiStore.saveBookmarks(marks);
     TokiGist.push();
-    updateAllButtonsUI();
+    injectManhwaButton();
   };
 
-  if (localBtn) localBtn.onclick = toggleBookmark;
-  if (thumbBtn) thumbBtn.onclick = toggleBookmark;
+  if (localBtn) localBtn.onclick = () => void toggleBookmark();
+  if (thumbBtn) thumbBtn.onclick = () => void toggleBookmark();
 }

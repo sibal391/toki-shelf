@@ -1,8 +1,10 @@
 import { TokiStore } from '../../services/store';
-import { TokiStorage } from '../../storage/gm-storage';
+import { TokiStorage } from '../../infra/gm-storage';
 import { TokiPreferences } from '../../services/preferences';
 import { TokiGist } from '../../services/gist-sync';
 import { TokiScanner, subscribeScan, type ScanMessage } from '../../services/scanner';
+import { escapeHtml } from '../../parsers/sanitize';
+import { isFavoritesPage, isValidCategory } from '../../parsers/url';
 import { showToast } from '../common/toast';
 import { showConfirm } from '../common/modal';
 import { showRecoveryModal } from '../recovery/recovery-modal';
@@ -10,17 +12,32 @@ import { showGistSettingsModal } from '../common/gist-settings-modal';
 import { buildStatsBarHtml, type BookmarkStats } from './stats-bar';
 import { buildCardHtml, type DashboardBookmarkItem } from './card-builder';
 import { applyFilters } from './filter-bar';
-import { ID_BOOKMARKS_WRAPPER, isMobile, CATEGORIES, type Category } from '../../config/constants';
-import {
-  DIRTY_KEY,
-  PIN_UP_KEY,
-  PIN_CLR_KEY,
-  SORT_ASC_KEY,
-  FAV_LAST_VIEWED_KEY,
-  AUTO_SCAN_NOTICE_KEY
-} from '../../config/storage-keys';
+import { CATEGORIES, ID_BOOKMARKS_WRAPPER, isMobile, type Category } from '../../domain/constants';
+import { DIRTY_KEY, FAV_LAST_VIEWED_KEY } from '../../domain/storage-keys';
+import type { TimerHandle } from '../../domain/sync';
 
 let unsubscribeScanListener: (() => void) | null = null;
+let outsideDropdownBound = false;
+
+function ensureDropdownDismissListener(): void {
+  if (outsideDropdownBound || typeof document === 'undefined') return;
+  outsideDropdownBound = true;
+  document.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+    const genreDropdown = document.getElementById('genreDropdown');
+    const genreBtn = document.getElementById('btnFilterGenre');
+    const sortDropdown = document.getElementById('sortDropdown');
+    const sortBtn = document.getElementById('btnSortSelect');
+
+    if (genreDropdown && genreBtn && !genreDropdown.contains(target) && target !== genreBtn) {
+      genreDropdown.classList.remove('show');
+    }
+    if (sortDropdown && sortBtn && !sortDropdown.contains(target) && target !== sortBtn) {
+      sortDropdown.classList.remove('show');
+    }
+  });
+}
 
 function isScanUiBusy(): boolean {
   const scanBtn = document.getElementById('checkUpdatesBtn');
@@ -31,7 +48,9 @@ function isScanUiBusy(): boolean {
 }
 
 export async function renderFavoritesPage(): Promise<void> {
-  if (location.pathname !== '/favorites') return;
+  if (!isFavoritesPage(location.pathname)) return;
+  ensureDropdownDismissListener();
+
   if (isScanUiBusy() && document.getElementById(ID_BOOKMARKS_WRAPPER)) return;
   const mainContainer = document.querySelector('.at-content, main.container, .content-wrapper, main');
   if (!mainContainer) return;
@@ -44,18 +63,21 @@ export async function renderFavoritesPage(): Promise<void> {
 
   if (TokiGist.getMode() && !TokiStore.state.isSyncing) {
     TokiStore.state.isSyncing = true;
-    await TokiGist.checkAndRecoverSync();
-    const needPull = await TokiGist.checkNeedPull();
-    if (needPull) {
-      showToast('☁️ 새로운 데이터가 확인되어 동기화합니다...');
-      const success = await TokiGist.pull();
-      if (success) {
-        showToast('✅ 동기화 완료!', 'success');
-        TokiStorage.setItem(DIRTY_KEY, '1');
-        renderFavoritesList();
+    try {
+      await TokiGist.checkAndRecoverSync();
+      const needPull = await TokiGist.checkNeedPull();
+      if (needPull) {
+        showToast('☁️ 새로운 데이터가 확인되어 동기화합니다...');
+        const success = await TokiGist.pull();
+        if (success) {
+          showToast('✅ 동기화 완료!', 'success');
+          TokiStorage.setItem(DIRTY_KEY, '1');
+          renderFavoritesList();
+        }
       }
+    } finally {
+      TokiStore.state.isSyncing = false;
     }
-    TokiStore.state.isSyncing = false;
   }
 
   if (isScanUiBusy() && document.getElementById(ID_BOOKMARKS_WRAPPER)) return;
@@ -71,13 +93,13 @@ export async function renderFavoritesPage(): Promise<void> {
   const pageHeading = document.querySelector('.page-top h1, .page-title h2, .page-title a');
   if (pageHeading) pageHeading.innerHTML = '<span class="em" style="color:#ff4757;">★</span>로컬 북마크';
   const pageDesc = document.querySelector('.page-top .desc, .page-title .page-desc') as HTMLElement | null;
-  if (pageDesc) pageDesc.innerText = '개인정보 보호를 위해 기기에 안전하게 저장된 트래커입니다.';
+  if (pageDesc) pageDesc.textContent = '개인정보 보호를 위해 기기에 안전하게 저장된 트래커입니다.';
 
   renderFavoritesList();
 }
 
 export function renderFavoritesList(): void {
-  const lastFavViewAt = parseInt(TokiStorage.getItem(FAV_LAST_VIEWED_KEY) || '0', 10);
+  const lastFavViewAt = parseInt(TokiStorage.getItem(FAV_LAST_VIEWED_KEY) || '0', 10) || 0;
   const ONE_DAY = 24 * 60 * 60 * 1000;
 
   const mainContainer = document.querySelector('.at-content, main.container, .content-wrapper, main');
@@ -128,7 +150,7 @@ export function renderFavoritesList(): void {
         item.paidToFreeTransitionAt || 0,
         item.addedAt || 0
       );
-      const isRead = !!item.lastReadEp;
+      const isRead = Boolean(item.lastReadEp);
 
       if (updateTime > lastInteraction) {
         if (isRead) {
@@ -152,7 +174,7 @@ export function renderFavoritesList(): void {
     });
   }
 
-  const activeTab = TokiStore.state.activeTab as Category;
+  const activeTab = TokiStore.state.activeTab;
   const markList = listByCategory[activeTab] || [];
 
   const currentSort = TokiPreferences.getSortPref();
@@ -161,16 +183,16 @@ export function renderFavoritesList(): void {
   const sortAsc = TokiPreferences.getSortAsc();
 
   markList.sort((a, b) => {
-    const aMissing = !!a.isMissing;
-    const bMissing = !!b.isMissing;
+    const aMissing = Boolean(a.isMissing);
+    const bMissing = Boolean(b.isMissing);
     if (aMissing !== bMissing) return aMissing ? -1 : 1;
 
-    const aUp = !!a.hasNewUp;
-    const bUp = !!b.hasNewUp;
+    const aUp = Boolean(a.hasNewUp);
+    const bUp = Boolean(b.hasNewUp);
     if (pinUpMode && aUp !== bUp) return aUp ? -1 : 1;
 
-    const aClr = !!a.isClr;
-    const bClr = !!b.isClr;
+    const aClr = Boolean(a.isClr);
+    const bClr = Boolean(b.isClr);
     if (pinClrMode && aClr !== bClr) return aClr ? 1 : -1;
 
     const getSortTime = (x: DashboardBookmarkItem) =>
@@ -213,17 +235,22 @@ export function renderFavoritesList(): void {
     else stats.unread++;
   });
 
+  const safeSearchQuery = escapeHtml(TokiStore.state.searchQuery || '');
+  const genreOptionsHtml = sortedGenres
+    .map((g) => `<div class="toki-genre-item" data-val="${escapeHtml(g)}"><span class="chk">✓</span> ${escapeHtml(g)}</div>`)
+    .join('');
+
   let html = buildStatsBarHtml(stats);
 
   html += `
     <div class="toki-category-tabs">
-      <button class="toki-tab-btn ${TokiStore.state.activeTab === 'manhwa' ? 'active' : ''}" data-category="manhwa">
+      <button type="button" class="toki-tab-btn ${activeTab === 'manhwa' ? 'active' : ''}" data-category="manhwa">
         🌸 만화 ${upCounts.manhwa > 0 ? `<span class="tab-badge has-up">${upCounts.manhwa}</span>` : ''}
       </button>
-      <button class="toki-tab-btn ${TokiStore.state.activeTab === 'webtoon' ? 'active' : ''}" data-category="webtoon">
+      <button type="button" class="toki-tab-btn ${activeTab === 'webtoon' ? 'active' : ''}" data-category="webtoon">
         ⚡ 웹툰 ${upCounts.webtoon > 0 ? `<span class="tab-badge has-up">${upCounts.webtoon}</span>` : ''}
       </button>
-      <button class="toki-tab-btn ${TokiStore.state.activeTab === 'novel' ? 'active' : ''}" data-category="novel">
+      <button type="button" class="toki-tab-btn ${activeTab === 'novel' ? 'active' : ''}" data-category="novel">
         ✍️ 소설 ${upCounts.novel > 0 ? `<span class="tab-badge has-up">${upCounts.novel}</span>` : ''}
       </button>
     </div>
@@ -234,23 +261,23 @@ export function renderFavoritesList(): void {
       <div class="toki-control-bar" style="margin-bottom:10px;">
         <div class="toki-search-wrap">
           <span class="toki-search-icon">🔍</span>
-          <input type="text" id="toki-search-input" placeholder="제목/작가 검색..." value="${TokiStore.state.searchQuery || ''}" autocomplete="off">
-          <button id="toki-search-clear" class="toki-search-clear" style="display: ${TokiStore.state.searchQuery ? 'flex' : 'none'};">✕</button>
+          <input type="text" id="toki-search-input" placeholder="제목/작가 검색..." value="${safeSearchQuery}" autocomplete="off">
+          <button type="button" id="toki-search-clear" class="toki-search-clear" style="display: ${TokiStore.state.searchQuery ? 'flex' : 'none'};">✕</button>
         </div>
         <div class="toki-filter-bar">
-          <button id="btnFilterReset" class="toki-filter-btn reset">↺ 초기화</button>
-          <button id="btnFilterMode" class="toki-mode-btn ${TokiStore.state.filterMode === 'OR' ? 'or-mode' : ''}">${TokiStore.state.filterMode} 🔄</button>
+          <button type="button" id="btnFilterReset" class="toki-filter-btn reset">↺ 초기화</button>
+          <button type="button" id="btnFilterMode" class="toki-mode-btn ${TokiStore.state.filterMode === 'OR' ? 'or-mode' : ''}">${TokiStore.state.filterMode} 🔄</button>
           <div class="toki-dropdown">
-            <button id="btnFilterGenre" class="toki-filter-btn">장르 선택 ▾</button>
+            <button type="button" id="btnFilterGenre" class="toki-filter-btn">장르 선택 ▾</button>
             <div id="genreDropdown" class="toki-dropdown-menu">
-              ${sortedGenres.map((g) => `<div class="toki-genre-item" data-val="${g}"><span class="chk">✓</span> ${g}</div>`).join('')}
+              ${genreOptionsHtml}
               <div class="toki-mobile-close" id="btnCloseGenre">선택 완료 및 닫기</div>
             </div>
           </div>
-          <button class="toki-filter-btn state-toggle" data-val="unread"><div class="chk"></div>안읽음</button>
-          <button class="toki-filter-btn state-toggle" data-val="reading"><div class="chk"></div>읽는중</button>
-          <button class="toki-filter-btn state-toggle" data-val="ongoing"><div class="chk"></div>연재</button>
-          <button class="toki-filter-btn state-toggle" data-val="completed"><div class="chk"></div>완결</button>
+          <button type="button" class="toki-filter-btn state-toggle" data-val="unread"><div class="chk"></div>안읽음</button>
+          <button type="button" class="toki-filter-btn state-toggle" data-val="reading"><div class="chk"></div>읽는중</button>
+          <button type="button" class="toki-filter-btn state-toggle" data-val="ongoing"><div class="chk"></div>연재</button>
+          <button type="button" class="toki-filter-btn state-toggle" data-val="completed"><div class="chk"></div>완결</button>
         </div>
         <div class="toki-sort-row">
           <div class="toki-sort-main">
@@ -260,7 +287,7 @@ export function renderFavoritesList(): void {
               <option value="addedDesc" ${currentSort === 'addedDesc' ? 'selected' : ''}>최근 등록순</option>
               <option value="titleAsc" ${currentSort === 'titleAsc' ? 'selected' : ''}>가나다순</option>
             </select>
-            <button id="sortDirBtn" class="toki-btn">
+            <button type="button" id="sortDirBtn" class="toki-btn">
               ${sortAsc ? '🔼 오름차순' : '🔽 내림차순'}
             </button>
           </div>
@@ -275,8 +302,8 @@ export function renderFavoritesList(): void {
         </div>
         <div class="toki-sync-group">
           <div class="toki-action-row">
-            <button id="syncSettingsBtn" style="${TokiGist.isSecurityMode() ? 'background:#d35400 !important;' : ''}">${TokiGist.isSecurityMode() ? '🔒 보안 · 텍스트 동기화' : '☁️ 동기화 · 백업'}</button>
-            <button id="checkUpdatesBtn" class="toki-scan-btn"><span class="scan-icon">🔄</span> <span class="btn-text">스캔</span></button>
+            <button type="button" id="syncSettingsBtn" style="${TokiGist.isSecurityMode() ? 'background:#d35400 !important;' : ''}">${TokiGist.isSecurityMode() ? '🔒 보안 · 텍스트 동기화' : '☁️ 동기화 · 백업'}</button>
+            <button type="button" id="checkUpdatesBtn" class="toki-scan-btn"><span class="scan-icon">🔄</span> <span class="btn-text">스캔</span></button>
           </div>
         </div>
       </div>
@@ -285,29 +312,29 @@ export function renderFavoritesList(): void {
     html += `
       <div class="toki-control-bar" style="margin-bottom:10px;">
         <div class="toki-filter-bar">
-          <button id="btnFilterReset" class="toki-filter-btn reset">↺ 초기화</button>
-          <button id="btnFilterMode" class="toki-mode-btn ${TokiStore.state.filterMode === 'OR' ? 'or-mode' : ''}">${TokiStore.state.filterMode} 🔄</button>
+          <button type="button" id="btnFilterReset" class="toki-filter-btn reset">↺ 초기화</button>
+          <button type="button" id="btnFilterMode" class="toki-mode-btn ${TokiStore.state.filterMode === 'OR' ? 'or-mode' : ''}">${TokiStore.state.filterMode} 🔄</button>
           <div class="toki-dropdown">
-            <button id="btnFilterGenre" class="toki-filter-btn">장르 선택 ▾</button>
+            <button type="button" id="btnFilterGenre" class="toki-filter-btn">장르 선택 ▾</button>
             <div id="genreDropdown" class="toki-dropdown-menu">
-              ${sortedGenres.map((g) => `<div class="toki-genre-item" data-val="${g}"><span class="chk">✓</span> ${g}</div>`).join('')}
+              ${genreOptionsHtml}
             </div>
           </div>
-          <button class="toki-filter-btn state-toggle" data-val="unread"><div class="chk"></div>안읽음</button>
-          <button class="toki-filter-btn state-toggle" data-val="reading"><div class="chk"></div>읽는중</button>
-          <button class="toki-filter-btn state-toggle" data-val="ongoing"><div class="chk"></div>연재</button>
-          <button class="toki-filter-btn state-toggle" data-val="completed"><div class="chk"></div>완결</button>
+          <button type="button" class="toki-filter-btn state-toggle" data-val="unread"><div class="chk"></div>안읽음</button>
+          <button type="button" class="toki-filter-btn state-toggle" data-val="reading"><div class="chk"></div>읽는중</button>
+          <button type="button" class="toki-filter-btn state-toggle" data-val="ongoing"><div class="chk"></div>연재</button>
+          <button type="button" class="toki-filter-btn state-toggle" data-val="completed"><div class="chk"></div>완결</button>
         </div>
         <div style="flex-grow:1"></div>
         <div class="toki-search-wrap">
           <span class="toki-search-icon">🔍</span>
-          <input type="text" id="toki-search-input" placeholder="제목/작가 검색..." value="${TokiStore.state.searchQuery || ''}" autocomplete="off">
-          <button id="toki-search-clear" class="toki-search-clear" style="display: ${TokiStore.state.searchQuery ? 'flex' : 'none'};">✕</button>
+          <input type="text" id="toki-search-input" placeholder="제목/작가 검색..." value="${safeSearchQuery}" autocomplete="off">
+          <button type="button" id="toki-search-clear" class="toki-search-clear" style="display: ${TokiStore.state.searchQuery ? 'flex' : 'none'};">✕</button>
         </div>
       </div>
       <div class="toki-control-bar" style="margin-top:0;">
         <div class="toki-dropdown">
-          <button id="btnSortSelect" class="toki-filter-btn" style="min-width:140px; justify-content:space-between;">
+          <button type="button" id="btnSortSelect" class="toki-filter-btn" style="min-width:140px; justify-content:space-between;">
             ${({ siteUpdateDesc: '최근 업데이트순', readDesc: '최근 열람순', addedDesc: '최근 등록순', titleAsc: '가나다순' } as Record<string, string>)[currentSort] || '최근 업데이트순'} ▾
           </button>
           <div id="sortDropdown" class="toki-dropdown-menu" style="width:160px; grid-template-columns: 1fr;">
@@ -317,7 +344,7 @@ export function renderFavoritesList(): void {
             <div class="toki-sort-item ${currentSort === 'titleAsc' ? 'active' : ''}" data-val="titleAsc">가나다순</div>
           </div>
         </div>
-        <button id="sortDirBtn" class="toki-btn" style="padding:6px 10px; font-size:12px; background:var(--toki-bg); border:1px solid var(--toki-filter-border); color:var(--toki-text); margin:0 5px;">
+        <button type="button" id="sortDirBtn" class="toki-btn" style="padding:6px 10px; font-size:12px; background:var(--toki-bg); border:1px solid var(--toki-filter-border); color:var(--toki-text); margin:0 5px;">
           ${sortAsc ? '🔼 오름차순' : '🔽 내림차순'}
         </button>
         <label class="toki-pin-toggle" style="margin-right:5px;">
@@ -328,8 +355,8 @@ export function renderFavoritesList(): void {
         </label>
         <div style="flex-grow:1"></div>
         <div class="toki-sync-group" style="display:flex; gap:8px;">
-          <button id="syncSettingsBtn" style="padding:8px 14px; background:${TokiGist.isSecurityMode() ? '#d35400' : '#4b6584'}; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12.5px;">${TokiGist.isSecurityMode() ? '🔒 보안 · 텍스트 동기화' : '☁️ 동기화 · 백업'}</button>
-          <button id="checkUpdatesBtn" class="toki-scan-btn" style="padding:8px 16px; background:#0984e3; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; box-shadow:0 2px 5px rgba(9, 132, 227, 0.3);"><span class="scan-icon">🔄</span> <span class="btn-text">스캔</span></button>
+          <button type="button" id="syncSettingsBtn" style="padding:8px 14px; background:${TokiGist.isSecurityMode() ? '#d35400' : '#4b6584'}; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12.5px;">${TokiGist.isSecurityMode() ? '🔒 보안 · 텍스트 동기화' : '☁️ 동기화 · 백업'}</button>
+          <button type="button" id="checkUpdatesBtn" class="toki-scan-btn" style="padding:8px 16px; background:#0984e3; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer; box-shadow:0 2px 5px rgba(9, 132, 227, 0.3);"><span class="scan-icon">🔄</span> <span class="btn-text">스캔</span></button>
         </div>
       </div>
     `;
@@ -396,7 +423,8 @@ function bindDashboardEvents(wrapper: HTMLElement): void {
       const delBtn = target.closest('.toki-del-btn');
       if (delBtn) {
         const id = delBtn.getAttribute('data-id') || '';
-        const category = (delBtn.getAttribute('data-category') || 'manhwa') as Category;
+        const rawCat = delBtn.getAttribute('data-category');
+        const category: Category = isValidCategory(rawCat) ? rawCat : 'manhwa';
         const isConfirmed = await showConfirm('북마크 삭제', '해당 작품을 로컬 북마크에서 완전히 삭제합니다.');
         if (isConfirmed) {
           const marks = TokiStore.getBookmarks();
@@ -414,17 +442,20 @@ function bindDashboardEvents(wrapper: HTMLElement): void {
       const recBtn = target.closest('.toki-recovery-btn') as HTMLElement | null;
       if (recBtn) {
         const id = recBtn.getAttribute('data-id') || '';
-        const category = (recBtn.getAttribute('data-category') || 'manhwa') as Category;
-        showRecoveryModal(id, category, recBtn, () => renderFavoritesList());
+        const rawCat = recBtn.getAttribute('data-category');
+        const category: Category = isValidCategory(rawCat) ? rawCat : 'manhwa';
+        void showRecoveryModal(id, category, recBtn, () => renderFavoritesList());
       }
     });
     wrapper.dataset.listener = 'true';
   }
 
   document.querySelectorAll('.toki-tab-btn').forEach((btn) => {
-    btn.addEventListener('click', function () {
-      TokiStore.state.activeTab = (this as HTMLElement).dataset.category || 'manhwa';
-      TokiPreferences.setLastTab(TokiStore.state.activeTab);
+    btn.addEventListener('click', (e) => {
+      const el = e.currentTarget as HTMLElement;
+      const cat = isValidCategory(el.dataset.category) ? el.dataset.category : 'manhwa';
+      TokiStore.state.activeTab = cat;
+      TokiPreferences.setLastTab(cat);
       renderFavoritesList();
     });
   });
@@ -468,18 +499,25 @@ function bindDashboardEvents(wrapper: HTMLElement): void {
   const btnFilterMode = document.getElementById('btnFilterMode');
   btnFilterMode?.addEventListener('click', () => {
     TokiStore.state.filterMode = TokiStore.state.filterMode === 'AND' ? 'OR' : 'AND';
-    btnFilterMode.innerText = `${TokiStore.state.filterMode} 🔄`;
+    btnFilterMode.textContent = `${TokiStore.state.filterMode} 🔄`;
     btnFilterMode.classList.toggle('or-mode', TokiStore.state.filterMode === 'OR');
     applyFilters();
   });
 
   document.querySelectorAll('.state-toggle').forEach((btn) => {
-    const val = (btn as HTMLElement).dataset.val || '';
-    if (TokiStore.state.filters.states.includes(val)) btn.classList.add('active');
-    btn.addEventListener('click', function () {
-      this.classList.toggle('active');
-      if (this.classList.contains('active')) TokiStore.state.filters.states.push(val);
-      else TokiStore.state.filters.states = TokiStore.state.filters.states.filter((v) => v !== val);
+    const el = btn as HTMLElement;
+    const val = el.dataset.val || '';
+    if (TokiStore.state.filters.states.includes(val)) el.classList.add('active');
+    el.addEventListener('click', (e) => {
+      const targetBtn = e.currentTarget as HTMLElement;
+      targetBtn.classList.toggle('active');
+      if (targetBtn.classList.contains('active')) {
+        if (!TokiStore.state.filters.states.includes(val)) {
+          TokiStore.state.filters.states.push(val);
+        }
+      } else {
+        TokiStore.state.filters.states = TokiStore.state.filters.states.filter((v) => v !== val);
+      }
       applyFilters();
     });
   });
@@ -498,15 +536,19 @@ function bindDashboardEvents(wrapper: HTMLElement): void {
   });
 
   document.querySelectorAll('.toki-genre-item').forEach((item) => {
-    const val = (item as HTMLElement).dataset.val || '';
-    if (TokiStore.state.filters.genres.includes(val)) item.classList.add('active');
+    const el = item as HTMLElement;
+    const val = el.dataset.val || '';
+    if (TokiStore.state.filters.genres.includes(val)) el.classList.add('active');
 
-    item.addEventListener('click', (e) => {
+    el.addEventListener('click', (e) => {
       e.stopPropagation();
-      item.classList.toggle('active');
-      const isActive = item.classList.contains('active');
-      if (isActive && !TokiStore.state.filters.genres.includes(val)) TokiStore.state.filters.genres.push(val);
-      else if (!isActive) TokiStore.state.filters.genres = TokiStore.state.filters.genres.filter((v) => v !== val);
+      el.classList.toggle('active');
+      const isActive = el.classList.contains('active');
+      if (isActive && !TokiStore.state.filters.genres.includes(val)) {
+        TokiStore.state.filters.genres.push(val);
+      } else if (!isActive) {
+        TokiStore.state.filters.genres = TokiStore.state.filters.genres.filter((v) => v !== val);
+      }
       applyFilters();
     });
   });
@@ -538,8 +580,8 @@ function bindDashboardEvents(wrapper: HTMLElement): void {
     });
   }
 
-  document.getElementById('sortSelect')?.addEventListener('change', function () {
-    TokiPreferences.setSortPref((this as HTMLSelectElement).value);
+  document.getElementById('sortSelect')?.addEventListener('change', (e) => {
+    TokiPreferences.setSortPref((e.currentTarget as HTMLSelectElement).value);
     renderFavoritesList();
   });
 
@@ -548,13 +590,13 @@ function bindDashboardEvents(wrapper: HTMLElement): void {
     renderFavoritesList();
   });
 
-  document.getElementById('pinUpCheck')?.addEventListener('change', function () {
-    TokiPreferences.setPinUp((this as HTMLInputElement).checked);
+  document.getElementById('pinUpCheck')?.addEventListener('change', (e) => {
+    TokiPreferences.setPinUp((e.currentTarget as HTMLInputElement).checked);
     renderFavoritesList();
   });
 
-  document.getElementById('pinClrCheck')?.addEventListener('change', function () {
-    TokiPreferences.setPinClr((this as HTMLInputElement).checked);
+  document.getElementById('pinClrCheck')?.addEventListener('change', (e) => {
+    TokiPreferences.setPinClr((e.currentTarget as HTMLInputElement).checked);
     renderFavoritesList();
   });
 
@@ -569,12 +611,12 @@ function setupScanButton(): void {
   const scanBtn = document.getElementById('checkUpdatesBtn') as HTMLButtonElement | null;
   if (!scanBtn) return;
 
-  let pressTimer: any;
+  let pressTimer: TimerHandle = null;
   let isLongPress = false;
   let isPressed = false;
 
   const startManualScan = (mode: 'force' | 'smart', label: string) => {
-    clearTimeout(pressTimer);
+    if (pressTimer) clearTimeout(pressTimer);
     isPressed = false;
     scanBtn.classList.remove('pressing');
     if (TokiStore.state.isScanning || scanBtn.disabled || scanBtn.classList.contains('scanning')) {
@@ -586,7 +628,7 @@ function setupScanButton(): void {
     scanBtn.classList.add('scanning');
     const textSpan = scanBtn.querySelector('.btn-text');
     if (textSpan) textSpan.textContent = label;
-    else scanBtn.innerText = label;
+    else scanBtn.textContent = label;
     setTimeout(async () => {
       await TokiScanner.runBackgroundScan(mode);
       if (!TokiStore.state.isScanning && scanBtn.classList.contains('scanning')) {
@@ -604,7 +646,7 @@ function setupScanButton(): void {
   const startPress = (e: MouseEvent | TouchEvent) => {
     if (e.type === 'mousedown' && (e as MouseEvent).button !== 0) return;
     if (TokiStore.state.isScanning || scanBtn.disabled || scanBtn.classList.contains('scanning')) return;
-    clearTimeout(pressTimer);
+    if (pressTimer) clearTimeout(pressTimer);
     isPressed = true;
     isLongPress = false;
     scanBtn.classList.add('pressing');
@@ -615,7 +657,7 @@ function setupScanButton(): void {
     if (!isPressed) return;
     isPressed = false;
     scanBtn.classList.remove('pressing');
-    clearTimeout(pressTimer);
+    if (pressTimer) clearTimeout(pressTimer);
   };
 
   const executeClick = (e: MouseEvent) => {
@@ -645,7 +687,7 @@ function setupScanButton(): void {
 function resetScanButtonIdleState(btn: HTMLButtonElement): void {
   const textSpan = btn.querySelector('.btn-text');
   if (textSpan) textSpan.textContent = '스캔';
-  else btn.innerText = '🔄 스캔';
+  else btn.textContent = '🔄 스캔';
   btn.style.background = '#0984e3';
   btn.disabled = false;
 }
@@ -654,7 +696,7 @@ export function initScanSubscriber(): void {
   if (unsubscribeScanListener) return;
 
   unsubscribeScanListener = subscribeScan((msg: ScanMessage) => {
-    const showAutoNotice = TokiStorage.getItem(AUTO_SCAN_NOTICE_KEY) !== 'false';
+    const showAutoNotice = TokiPreferences.getAutoScanNotice();
 
     if (msg.type === 'PROGRESS') {
       TokiStore.state.isScanning = true;
@@ -668,14 +710,15 @@ export function initScanSubscriber(): void {
         btn.style.background = '#b2bec3';
         btn.classList.add('scanning');
         const textSpan = btn.querySelector('.btn-text');
-        if (textSpan) textSpan.textContent = `스캔 중... (${msg.current}/${msg.total})`;
-        else btn.innerText = `스캔 중... (${msg.current}/${msg.total})`;
+        const label = `스캔 중... (${msg.current}/${msg.total})`;
+        if (textSpan) textSpan.textContent = label;
+        else btn.textContent = label;
       }
     } else if (msg.type === 'DONE') {
       TokiStore.state.isScanning = false;
       const isAuto = msg.scanType === 'auto';
       const hasUpdates = (msg.count || 0) > 0 || (msg.recovered || 0) > 0;
-      const isOnFavorites = location.pathname === '/favorites' && Boolean(document.getElementById(ID_BOOKMARKS_WRAPPER));
+      const isOnFavorites = isFavoritesPage(location.pathname) && Boolean(document.getElementById(ID_BOOKMARKS_WRAPPER));
 
       if (isOnFavorites && (hasUpdates || TokiStorage.getItem(DIRTY_KEY) !== '0')) {
         TokiStorage.setItem(DIRTY_KEY, '0');
@@ -685,6 +728,14 @@ export function initScanSubscriber(): void {
       }
 
       const btn = document.getElementById('checkUpdatesBtn') as HTMLButtonElement | null;
+
+      if (msg.abortedByWaf) {
+        if (btn) {
+          btn.classList.remove('scanning');
+          resetScanButtonIdleState(btn);
+        }
+        return;
+      }
 
       if (hasUpdates) {
         const parts: string[] = [];
@@ -709,8 +760,9 @@ export function initScanSubscriber(): void {
           btn.disabled = true;
           btn.classList.remove('scanning');
           const textSpan = btn.querySelector('.btn-text');
-          if (textSpan) textSpan.textContent = `완료! (${displayStr}) 🎉`;
-          else btn.innerText = `완료! (${displayStr}) 🎉`;
+          const doneLabel = `완료! (${displayStr}) 🎉`;
+          if (textSpan) textSpan.textContent = doneLabel;
+          else btn.textContent = doneLabel;
           btn.style.background = '#00b894';
           TokiStore.state.btnTimeout = setTimeout(() => {
             const currentBtn = document.getElementById('checkUpdatesBtn') as HTMLButtonElement | null;
@@ -720,10 +772,8 @@ export function initScanSubscriber(): void {
       } else {
         if (msg.force) {
           showToast('모든 북마크가 최신 상태입니다.');
-        } else if (!isAuto) {
-          if (location.pathname !== '/favorites') {
-            showToast('백그라운드 북마크 스캔 완료 (최신상태 유지중)', 'success');
-          }
+        } else if (!isAuto && !isFavoritesPage(location.pathname)) {
+          showToast('백그라운드 북마크 스캔 완료 (최신상태 유지중)', 'success');
         }
 
         if (btn && (!isAuto || (msg.totalKeys || 0) > 0)) {
@@ -732,7 +782,7 @@ export function initScanSubscriber(): void {
           btn.classList.remove('scanning');
           const textSpan = btn.querySelector('.btn-text');
           if (textSpan) textSpan.textContent = '모두 최신입니다 ✨';
-          else btn.innerText = '모두 최신입니다 ✨';
+          else btn.textContent = '모두 최신입니다 ✨';
           btn.style.background = '#0984e3';
           TokiStore.state.btnTimeout = setTimeout(() => {
             const currentBtn = document.getElementById('checkUpdatesBtn') as HTMLButtonElement | null;

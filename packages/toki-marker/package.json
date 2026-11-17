@@ -5,7 +5,9 @@
   "description": "Toki Marker userscript modular source",
   "type": "module",
   "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "test": "vitest run",
     "dev": "vite",
-    "build": "vite build"
+    "build": "npm run typecheck && vite build"
   }
 }

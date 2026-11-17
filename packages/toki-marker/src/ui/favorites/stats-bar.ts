@@ -1,10 +1,6 @@
-export interface BookmarkStats {
-  total: number;
-  ongoing: number;
-  completed: number;
-  reading: number;
-  unread: number;
-}
+import type { BookmarkStats } from '../../domain/bookmark';
+
+export type { BookmarkStats };
 
 export function buildStatsBarHtml(stats: BookmarkStats): string {
   return `
