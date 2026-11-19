@@ -1,18 +1,21 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TokiStore } from '../src/services/store';
+import { TokiGist } from '../src/services/gist-sync';
 import { TokiPreferences } from '../src/services/preferences';
 import { renderFavoritesList } from '../src/ui/favorites/dashboard';
 import { ensureOverlayHostMounted } from '../src/ui/modals/OverlayHost';
-import { showImportDialog } from '../src/ui/common/modal';
+import { openBackupFileImport, showImportDialog } from '../src/ui/common/modal';
 import {
   compactViewportSignal,
   selectedGenresSignal,
   selectedStatesSignal,
   syncModalOpenSignal,
-  syncSignalsFromStorage
+  syncSignalsFromStorage,
+  toastsSignal
 } from '../src/ui/state/ui-signals';
 import { TOKI_VIEWER_NAVIGATE_EVENT, setupPageObserver } from '../src/core/page-observer';
 import { ID_BOOKMARKS_WRAPPER } from '../src/domain/constants';
+import { TEXT_BRIDGE_AT_KEY } from '../src/domain/storage-keys';
 
 describe('Shadow DOM + Preact Dashboard Rendering, Responsive Layout & XSS Isolation', () => {
   beforeEach(() => {
@@ -261,5 +264,189 @@ describe('Shadow DOM + Preact Dashboard Rendering, Responsive Layout & XSS Isola
     expect(updated.lastReadEpLink).toBe('/manhwa/w-bridge/ep-2');
     expect(updated.nextEp).toBe('3화');
     expect(updated.nextEpLink).toBe('/manhwa/w-bridge/ep-3');
+  });
+
+  it('handles SyncCenterModal code generation, clipboard fallback, empty delta guidance, Escape from focused inputs, and drag-out backdrop guard', async () => {
+    toastsSignal.value = [];
+    TokiGist.disable();
+
+    TokiStore.saveBookmarks({
+      manhwa: {
+        syncWork: {
+          id: 'syncWork',
+          title: '동기화 테스트 작품',
+          author: '작가',
+          genres: '판타지',
+          url: '/manhwa/syncWork',
+          thumb: '',
+          status: 'ongoing',
+          firstEpLink: '/manhwa/syncWork/1',
+          latestEp: '5화',
+          lastReadEp: '3화',
+          lastReadEpLink: '/manhwa/syncWork/3',
+          lastReadAt: 10_000,
+          nextEp: '4화',
+          nextEpLink: '/manhwa/syncWork/4',
+          addedAt: 5_000,
+          latestUpdatedAt: 10_000,
+          exactUpdatedAt: 10_000,
+          parsedUpdatedAt: 10_000,
+          lastScannedAt: 10_000,
+          paidEps: [],
+          paidToFreeTransitionAt: 0,
+          isMissing: false,
+          progAt: 10_000,
+          catAt: 10_000
+        }
+      },
+      webtoon: {},
+      novel: {}
+    });
+
+    // Set anchor in future so default delta_auto has 0 items
+    const futureAnchor = String(Date.now() + 60_000);
+    localStorage.setItem(TEXT_BRIDGE_AT_KEY, futureAnchor);
+
+    // Force navigator.clipboard.writeText failure to verify GM_setClipboard fallback chain
+    const origClipboard = navigator.clipboard;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: vi.fn().mockRejectedValue(new Error('Permission denied'))
+      }
+    });
+
+    const gmClipboardSpy = vi.fn();
+    (globalThis as Record<string, unknown>).GM_setClipboard = gmClipboardSpy;
+
+    try {
+      syncSignalsFromStorage();
+      ensureOverlayHostMounted();
+      syncModalOpenSignal.value = true;
+      await new Promise((r) => setTimeout(r, 20));
+
+      const overlayShadow = document.getElementById('toki-overlay-host')!.shadowRoot!;
+      const generateBtn = Array.from(overlayShadow.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('코드 생성·복사')
+      ) as HTMLButtonElement;
+      const textarea = overlayShadow.querySelector('.toki-transfer-textarea') as HTMLTextAreaElement;
+      const scopeSelect = overlayShadow.querySelector('.toki-export-select') as HTMLSelectElement;
+
+      // 1. Clicking Generate on 0-item delta shows guidance toast and preserves empty textarea & anchor
+      generateBtn.click();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(textarea.value).toBe('');
+      expect(localStorage.getItem(TEXT_BRIDGE_AT_KEY)).toBe(futureAnchor);
+      expect(toastsSignal.value.some((t) => t.message.includes('변경된 항목이 없습니다'))).toBe(true);
+
+      // 2. Switch scope to 'full' and click Generate -> populates TM1 code, renders stats, copies via GM_setClipboard fallback
+      scopeSelect.value = 'full';
+      scopeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 15));
+
+      generateBtn.click();
+      await new Promise((r) => setTimeout(r, 50));
+
+      expect(textarea.value.startsWith('TM1:')).toBe(true);
+      expect(overlayShadow.querySelector('.toki-transfer-stats')).not.toBeNull();
+      expect(gmClipboardSpy).toHaveBeenCalledWith(textarea.value, 'text');
+
+      // 3. Changing scope clears stale export stats banner
+      scopeSelect.value = 'delta_12h';
+      scopeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 15));
+      expect(overlayShadow.querySelector('.toki-transfer-stats')).toBeNull();
+
+      // 4. Dragging from inside modal to backdrop must NOT close modal
+      const modalBox = overlayShadow.querySelector('.toki-sync-modal-box') as HTMLElement;
+      const backdrop = overlayShadow.querySelector('.toki-sync-modal-bg') as HTMLElement;
+      modalBox.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 10));
+      expect(syncModalOpenSignal.value).toBe(true);
+
+      // 5. Pressing Escape while focused inside textarea inside modal box MUST close modal
+      textarea.focus();
+      textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+      await new Promise((r) => setTimeout(r, 15));
+      expect(syncModalOpenSignal.value).toBe(false);
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: origClipboard
+      });
+      delete (globalThis as Record<string, unknown>).GM_setClipboard;
+    }
+  });
+
+  it('respects autoPushToGist: false when importing a backup file via openBackupFileImport', async () => {
+    const gmXhrSpy = vi.fn();
+    (globalThis as Record<string, unknown>).GM_xmlhttpRequest = gmXhrSpy;
+
+    TokiGist.setCredentials('ghp_validToken1234567890', 'gist-1');
+    TokiGist.enable();
+    TokiGist.setSecurityMode(false);
+    ensureOverlayHostMounted();
+
+    const backupJson = JSON.stringify({
+      _meta: {
+        app: 'toki-marker',
+        version: 3,
+        scope: 'full',
+        isDelta: false,
+        sinceTimestamp: 0,
+        exportedAt: 20_000,
+        workCount: 1,
+        deletedCount: 0
+      },
+      bookmarks: {
+        manhwa: {
+          fileWork: {
+            title: '파일에서 불러온 작품',
+            status: 'ongoing',
+            latestEp: '7화',
+            addedAt: 10_000,
+            latestUpdatedAt: 15_000,
+            updatedAt: 15_000,
+            progAt: 10_000,
+            catAt: 15_000
+          }
+        },
+        webtoon: {},
+        novel: {}
+      }
+    });
+
+    const origClick = HTMLInputElement.prototype.click;
+    let createdInput: HTMLInputElement | null = null;
+    HTMLInputElement.prototype.click = function () {
+      createdInput = this;
+    };
+
+    try {
+      openBackupFileImport({ autoPushToGist: false });
+      expect(createdInput).not.toBeNull();
+
+      const fakeFile = new File([backupJson], 'backup.json', { type: 'application/json' });
+      Object.defineProperty(createdInput!, 'files', {
+        configurable: true,
+        value: [fakeFile]
+      });
+      createdInput!.dispatchEvent(new Event('change'));
+      await new Promise((r) => setTimeout(r, 40));
+
+      const overlayShadow = document.getElementById('toki-overlay-host')!.shadowRoot!;
+      const mergeBtn = overlayShadow.querySelector('.toki-modal-btn.primary') as HTMLButtonElement;
+      expect(mergeBtn).not.toBeNull();
+      mergeBtn.click();
+      await new Promise((r) => setTimeout(r, 50));
+
+      expect(TokiStore.getBookmarks().manhwa.fileWork?.title).toBe('파일에서 불러온 작품');
+      expect(gmXhrSpy).not.toHaveBeenCalled();
+    } finally {
+      HTMLInputElement.prototype.click = origClick;
+      TokiGist.disable();
+      delete (globalThis as Record<string, unknown>).GM_xmlhttpRequest;
+    }
   });
 });

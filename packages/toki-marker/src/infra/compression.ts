@@ -1,5 +1,5 @@
 function uint8ToBase64(bytes: Uint8Array): string {
-  const CHUNK_SIZE = 0x8000;
+  const CHUNK_SIZE = 0x2000;
   const chunks: string[] = [];
   for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
     const slice = bytes.subarray(i, i + CHUNK_SIZE);
@@ -10,7 +10,12 @@ function uint8ToBase64(bytes: Uint8Array): string {
 
 function base64ToUint8(base64: string): Uint8Array<ArrayBuffer> {
   const clean = base64.replace(/\s+/g, '');
-  const binary = atob(clean);
+  let binary: string;
+  try {
+    binary = atob(clean);
+  } catch {
+    throw new Error('손상되었거나 올바르지 않은 압축 코드입니다.');
+  }
   const bytes = new Uint8Array(new ArrayBuffer(binary.length));
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
@@ -18,16 +23,71 @@ function base64ToUint8(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+/**
+ * Concurrently drains `stream.readable` while writing and closing `stream.writable`.
+ * WHATWG TransformStream (CompressionStream/DecompressionStream) defaults to
+ * `readableHighWaterMark = 0`, so awaiting `writer.write()` / `writer.close()` before
+ * reading `readable` deadlocks indefinitely in Chromium/Safari/Firefox.
+ */
+async function transformBytesWithStream(
+  bytes: Uint8Array<ArrayBuffer>,
+  stream: CompressionStream | DecompressionStream
+): Promise<Uint8Array<ArrayBuffer>> {
+  const reader = stream.readable.getReader();
+  const writer = stream.writable.getWriter();
+
+  const readPromise = (async () => {
+    const chunks: Uint8Array[] = [];
+    let totalLength = 0;
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        totalLength += value.byteLength;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    const merged = new Uint8Array(new ArrayBuffer(totalLength));
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return merged;
+  })();
+
+  const writePromise = (async () => {
+    try {
+      await writer.write(bytes);
+      await writer.close();
+    } catch (err) {
+      try {
+        await writer.abort(err);
+      } catch {
+        // ignore secondary abort failure
+      }
+      throw err;
+    } finally {
+      writer.releaseLock();
+    }
+  })();
+
+  const [result] = await Promise.all([readPromise, writePromise]);
+  return result;
+}
+
 export async function compressToSyncCode(jsonString: string): Promise<string> {
-  const rawBytes = new TextEncoder().encode(jsonString);
+  const encoded = new TextEncoder().encode(jsonString);
+  const rawBytes = new Uint8Array(new ArrayBuffer(encoded.byteLength));
+  rawBytes.set(encoded);
+
   if (typeof CompressionStream !== 'undefined') {
     try {
-      const cs = new CompressionStream('deflate-raw');
-      const writer = cs.writable.getWriter();
-      await writer.write(rawBytes);
-      await writer.close();
-      const compressedBuf = await new Response(cs.readable).arrayBuffer();
-      return `TM1:${uint8ToBase64(new Uint8Array(compressedBuf))}`;
+      const compressed = await transformBytesWithStream(rawBytes, new CompressionStream('deflate-raw'));
+      return `TM1:${uint8ToBase64(compressed)}`;
     } catch (err) {
       console.warn('[Compression] CompressionStream failed, falling back to TM0:', err);
     }
@@ -51,12 +111,12 @@ export async function decompressFromSyncCode(rawInput: string): Promise<string> 
       throw new Error('현재 브라우저에서 DecompressionStream을 지원하지 않습니다.');
     }
     const compressedBytes = base64ToUint8(compact.slice(4));
-    const ds = new DecompressionStream('deflate-raw');
-    const writer = ds.writable.getWriter();
-    await writer.write(compressedBytes);
-    await writer.close();
-    const decompressedBuf = await new Response(ds.readable).arrayBuffer();
-    return new TextDecoder().decode(decompressedBuf);
+    try {
+      const decompressed = await transformBytesWithStream(compressedBytes, new DecompressionStream('deflate-raw'));
+      return new TextDecoder().decode(decompressed);
+    } catch {
+      throw new Error('압축 해제에 실패했습니다. 코드가 손상되었거나 일부가 누락되었습니다.');
+    }
   }
 
   if (compact.startsWith('TM0:')) {

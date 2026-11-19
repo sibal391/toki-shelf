@@ -26,18 +26,63 @@ export function normalizeTimestampMap(raw: unknown): CategoryTimestampMap {
   };
 }
 
+export interface UnpackSyncEnvelopeOptions {
+  allowEmptyObject?: boolean;
+}
+
+function isPlainObject(val: unknown): val is Record<string, unknown> {
+  return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+}
+
 /**
  * Unpacks v1 (raw StoredBookmarkCollection), v2 (deleted + mutated), or v3 (CRDT tombstones + progAt/catAt)
  * into a canonical runtime representation without losing legacy state.
  */
-export function unpackSyncEnvelope(parsed: unknown): UnpackedSyncEnvelope {
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+export function unpackSyncEnvelope(
+  parsed: unknown,
+  options: UnpackSyncEnvelopeOptions = {}
+): UnpackedSyncEnvelope {
+  if (!isPlainObject(parsed)) {
     throw new Error('올바르지 않은 북마크 데이터 구조입니다.');
   }
 
-  const obj = parsed as Record<string, unknown>;
-  const isEnvelope = Boolean(obj._meta && obj.bookmarks && typeof obj.bookmarks === 'object');
-  const meta = isEnvelope && typeof obj._meta === 'object' ? (obj._meta as { version?: number; isDelta?: boolean }) : null;
+  const obj = parsed;
+  const hasMeta = '_meta' in obj;
+  const hasBookmarks = 'bookmarks' in obj;
+  const isEnvelope = isPlainObject(obj._meta) && isPlainObject(obj.bookmarks);
+
+  if (hasMeta || hasBookmarks) {
+    if (!isEnvelope) {
+      throw new Error('올바르지 않은 동기화 봉투(Envelope) 구조입니다.');
+    }
+    const metaObj = obj._meta as Record<string, unknown>;
+    if (metaObj.app !== undefined && metaObj.app !== 'toki-marker') {
+      throw new Error('토끼 마커 동기화 데이터가 아닙니다.');
+    }
+    const bookmarksObj = obj.bookmarks as Record<string, unknown>;
+    for (const cat of CATEGORIES) {
+      if (cat in bookmarksObj && bookmarksObj[cat] !== undefined && !isPlainObject(bookmarksObj[cat])) {
+        throw new Error('올바르지 않은 북마크 카테고리 구조입니다.');
+      }
+    }
+  } else {
+    const keys = Object.keys(obj);
+    if (keys.length === 0) {
+      if (!options.allowEmptyObject) {
+        throw new Error('올바르지 않은 북마크 데이터 구조입니다.');
+      }
+    } else {
+      const hasValidCategory = CATEGORIES.some((cat) => isPlainObject(obj[cat]));
+      const hasInvalidCategory = CATEGORIES.some(
+        (cat) => cat in obj && obj[cat] !== undefined && !isPlainObject(obj[cat])
+      );
+      if (!hasValidCategory || hasInvalidCategory) {
+        throw new Error('올바르지 않은 북마크 데이터 구조입니다.');
+      }
+    }
+  }
+
+  const meta = isEnvelope ? (obj._meta as { version?: number; isDelta?: boolean }) : null;
   const version = meta?.version ?? 1;
   const isDelta = Boolean(meta?.isDelta);
 

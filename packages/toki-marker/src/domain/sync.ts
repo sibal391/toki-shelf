@@ -64,6 +64,14 @@ export interface TokiSyncEnvelopeV3 {
 
 export type TokiSyncPayload = TokiSyncEnvelopeV3;
 
+export interface SyncScopePreview {
+  scope: SyncScope;
+  isDelta: boolean;
+  sinceTimestamp: number;
+  workCount: number;
+  deletedCount: number;
+}
+
 export interface ExportSyncTextResult {
   code: string;
   scope: SyncScope;

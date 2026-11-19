@@ -1509,7 +1509,7 @@
   background: var(--toki-modal-bg);
   border: 1px solid var(--toki-border);
   border-radius: 18px;
-  width: 510px;
+  width: 544px;
   max-width: 100%;
   max-height: calc(100% - 24px);
   max-height: min(88dvh, calc(100% - 24px));

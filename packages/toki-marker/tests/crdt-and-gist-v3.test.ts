@@ -216,4 +216,89 @@ describe('CRDT Sync Envelope v3 & Single-Pass ETag Gist Sync', () => {
 
     delete (globalThis as Record<string, unknown>).GM_xmlhttpRequest;
   });
+
+  it('throttles offline fallback recovery with backoff to prevent 1-second retry storms', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(100_000);
+    let callCount = 0;
+
+    (globalThis as Record<string, unknown>).GM_xmlhttpRequest = vi.fn((opts: {
+      onload?: (res: { status: number; statusText: string; responseText: string }) => void;
+    }) => {
+      callCount++;
+      opts.onload?.({ status: 503, statusText: 'Service Unavailable', responseText: '{}' });
+    });
+
+    TokiGist.setCredentials('ghp_validToken1234567890', 'gist-1');
+    TokiGist.enable();
+    TokiGist.enterOfflineFallback(false);
+
+    // First recovery attempt triggers 1 request and re-enters fallback on 503
+    expect(await TokiGist.checkAndRecoverSync()).toBe(false);
+    expect(callCount).toBe(1);
+
+    // Immediate repeated ticks within 30s backoff must NOT fire additional requests
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(1_000);
+      expect(await TokiGist.checkAndRecoverSync()).toBe(false);
+    }
+    expect(callCount).toBe(1);
+
+    // After 30s backoff expires, next recovery attempt is permitted
+    vi.advanceTimersByTime(30_000);
+    expect(await TokiGist.checkAndRecoverSync()).toBe(false);
+    expect(callCount).toBe(2);
+
+    delete (globalThis as Record<string, unknown>).GM_xmlhttpRequest;
+    vi.useRealTimers();
+  });
+
+  it('skips pre-pull merge on explicit full overwrite push and restores credentials snapshot cleanly', async () => {
+    const methods: string[] = [];
+    let patchedPayload = '';
+
+    (globalThis as Record<string, unknown>).GM_xmlhttpRequest = vi.fn((opts: {
+      method?: string;
+      data?: string | null;
+      onload?: (res: { status: number; statusText: string; responseText: string; responseHeaders?: string }) => void;
+    }) => {
+      methods.push(opts.method || 'GET');
+      if (opts.method === 'PATCH') {
+        patchedPayload = opts.data || '';
+        opts.onload?.({
+          status: 200,
+          statusText: 'OK',
+          responseHeaders: 'etag: W/"etag-after-overwrite"',
+          responseText: JSON.stringify({ id: 'gist-1', updated_at: '2026-11-19T00:00:00Z', files: {} })
+        });
+      }
+    });
+
+    TokiGist.setCredentials('ghp_goodToken1234567890', 'gist-1');
+    TokiGist.enable();
+    localStorage.setItem(GIST_ETAG_KEY, 'W/"old-etag"');
+
+    // Verify snapshot + restore rollback on bad token swap
+    const snap = TokiGist.snapshotCredentials();
+    TokiGist.setCredentials('ghp_brokenTypoToken0000', undefined);
+    expect(TokiGist.getGistId()).toBeNull();
+    TokiGist.restoreCredentials(snap);
+    expect(TokiGist.getToken()).toBe('ghp_goodToken1234567890');
+    expect(TokiGist.getGistId()).toBe('gist-1');
+    expect(TokiGist.getETag()).toBe('W/"old-etag"');
+
+    // Save overwritten local state (only work-1) and push with skipPrePull
+    TokiStore.saveBookmarks({
+      manhwa: { 'work-1': makeItem({ id: 'work-1', title: '복원된 작품' }) },
+      webtoon: {},
+      novel: {}
+    });
+
+    const pushed = await TokiGist.push(true, { skipPrePull: true, quiet: true });
+    expect(pushed).toBe(true);
+    expect(methods).toEqual(['PATCH']);
+    expect(patchedPayload).toContain('복원된 작품');
+
+    delete (globalThis as Record<string, unknown>).GM_xmlhttpRequest;
+  });
 });

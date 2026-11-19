@@ -48,7 +48,8 @@ export default defineConfig({
           'GM_setValue',
           'GM_deleteValue',
           'GM_addValueChangeListener',
-          'GM_removeValueChangeListener'
+          'GM_removeValueChangeListener',
+          'GM_setClipboard'
         ],
         downloadURL: 'https://update.greasyfork.org/scripts/578316/TokiMarker.user.js',
         updateURL: 'https://update.greasyfork.org/scripts/578316/TokiMarker.meta.js'

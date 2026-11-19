@@ -6,7 +6,14 @@ import { TokiPreferences } from './preferences';
 import { unpackSyncEnvelope } from './crdt-merge';
 import { getEffectiveTime } from '../parsers/date';
 import { isValidCategory } from '../parsers/url';
-import { DIRTY_KEY, SYNC_AT_KEY, TEXT_BRIDGE_AT_KEY } from '../domain/storage-keys';
+import {
+  DIRTY_KEY,
+  GIST_FALLBACK_KEY,
+  GIST_OFFLINE_DIRTY_KEY,
+  GIST_UNPUSHED_KEY,
+  SYNC_AT_KEY,
+  TEXT_BRIDGE_AT_KEY
+} from '../domain/storage-keys';
 import { CATEGORIES } from '../domain/constants';
 import type { BookmarkCollection } from '../domain/bookmark';
 import type {
@@ -14,6 +21,7 @@ import type {
   ExportSyncTextResult,
   ImportSyncTextResult,
   SyncScope,
+  SyncScopePreview,
   TokiSyncEnvelopeV3,
   TokiSyncPreferences
 } from '../domain/sync';
@@ -46,6 +54,48 @@ export function resolveScopeSinceTimestamp(scope: SyncScope): { isDelta: boolean
     default:
       return { isDelta: false, sinceTimestamp: 0 };
   }
+}
+
+export function getSyncScopePreview(scope: SyncScope = 'delta_auto'): SyncScopePreview {
+  const bookmarks = TokiStore.getBookmarks();
+  const deletedMap = TokiStore.getDeletedBookmarks();
+  const { isDelta, sinceTimestamp } = resolveScopeSinceTimestamp(scope);
+
+  let workCount = 0;
+  let deletedCount = 0;
+
+  for (const cat of CATEGORIES) {
+    const catMarks = bookmarks[cat] || {};
+    const catDeleted = deletedMap[cat] || {};
+
+    for (const item of Object.values(catMarks)) {
+      const itemLastActive = Math.max(
+        getEffectiveTime(item),
+        item.lastScannedAt || 0,
+        item.progAt || 0,
+        item.catAt || 0
+      );
+
+      if (!isDelta || itemLastActive >= sinceTimestamp) {
+        workCount++;
+      }
+    }
+
+    for (const delTs of Object.values(catDeleted)) {
+      if (!delTs) continue;
+      if (!isDelta || delTs >= sinceTimestamp) {
+        deletedCount++;
+      }
+    }
+  }
+
+  return {
+    scope,
+    isDelta,
+    sinceTimestamp,
+    workCount,
+    deletedCount
+  };
 }
 
 export function buildSyncPayload(scope: SyncScope = 'delta_auto'): TokiSyncEnvelopeV3 {
@@ -122,7 +172,9 @@ export async function exportSyncText(scope: SyncScope = 'delta_auto'): Promise<E
   const rawJson = JSON.stringify(payload);
   const code = await compressToSyncCode(rawJson);
 
-  TokiStorage.setItem(TEXT_BRIDGE_AT_KEY, Date.now().toString());
+  if (payload._meta.workCount > 0 || payload._meta.deletedCount > 0) {
+    TokiStorage.setItem(TEXT_BRIDGE_AT_KEY, Date.now().toString());
+  }
 
   const rawLength = rawJson.length;
   const compressedLength = code.length;
@@ -188,7 +240,7 @@ export async function importSyncText(
   }
 
   const localData = TokiStore.getBookmarks();
-  const { merged, deletedAppliedCount } = TokiStore.mergeBookmarkCollections(
+  const { merged, hasChanges, deletedAppliedCount } = TokiStore.mergeBookmarkCollections(
     localData,
     unpacked.bookmarks,
     {
@@ -198,10 +250,17 @@ export async function importSyncText(
     }
   );
 
-  TokiStore.saveBookmarks(merged, { source: 'sync' });
+  // Preserve original CRDT progAt/catAt timestamps and tombstone clocks without stamping Date.now()
+  TokiStore.saveBookmarks(merged, { silent: true, source: 'sync' });
   const prefsUpdated = unpacked.isEnvelope ? applyImportedPreferences(unpacked.prefs) : false;
   TokiStorage.setItem(TEXT_BRIDGE_AT_KEY, Date.now().toString());
-  TokiStorage.setItem(DIRTY_KEY, '1');
+  if (hasChanges || mode === 'overwrite' || prefsUpdated) {
+    TokiStorage.setItem(DIRTY_KEY, '1');
+    TokiStorage.setItem(GIST_UNPUSHED_KEY, 'true');
+    if (TokiStorage.getItem(GIST_FALLBACK_KEY) === 'true') {
+      TokiStorage.setItem(GIST_OFFLINE_DIRTY_KEY, 'true');
+    }
+  }
 
   const totalWorkCount = CATEGORIES.reduce((sum, cat) => sum + Object.keys(merged[cat] || {}).length, 0);
 
@@ -222,6 +281,5 @@ export function getRawBackupJson(): { filename: string; content: string } {
   const pad = (n: number) => n.toString().padStart(2, '0');
   const now = new Date();
   const filename = `toki_bookmarks_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.json`;
-  TokiStorage.setItem(TEXT_BRIDGE_AT_KEY, Date.now().toString());
   return { filename, content };
 }
