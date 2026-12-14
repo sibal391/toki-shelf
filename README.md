@@ -79,4 +79,4 @@ PC와 모바일 등 여러 기기에서 서재를 자동으로 맞추고 싶을 
 
 ## 라이선스
 
-MIT License · 기존 토끼 뷰어 및 토끼 마커 기여자(`nanikit`, `sena`, `gemini`) 및 프로젝트 기여자.
+MIT License

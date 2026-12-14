@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => ({
       namespace: 'toki-shelf',
       version: pkg.version,
       description: '만화·웹툰 리더와 소설·애니 서재. 새 회차를 확인하고 읽던 쪽과 재생 위치를 이어 보세요.',
-      author: 'nanikit, sena, gemini & contributors',
+      author: 'gemini',
       license: 'MIT',
       include: [sitePattern.toString()],
       noframes: true,
