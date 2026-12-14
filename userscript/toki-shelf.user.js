@@ -1,24 +1,25 @@
 // ==UserScript==
-// @name         토끼책장
-// @name:en      Toki Shelf
-// @namespace    toki-shelf
-// @version      2.3.0
-// @author       gemini
-// @description  만화·웹툰 리더와 소설·애니 서재. 새 회차를 확인하고 읽던 쪽과 재생 위치를 이어 보세요.
-// @license      MIT
-// @include      /^https:\/\/(?:www\.)?toki[0-9]+\.com\//
-// @connect      api.github.com
-// @connect      gist.githubusercontent.com
-// @grant        GM_addValueChangeListener
-// @grant        GM_deleteValue
-// @grant        GM_getValue
-// @grant        GM_registerMenuCommand
-// @grant        GM_removeValueChangeListener
-// @grant        GM_setClipboard
-// @grant        GM_setValue
-// @grant        GM_xmlhttpRequest
-// @inject-into  content
-// @run-at       document-start
+// @name            토끼책장
+// @name:en         Toki Shelf
+// @namespace       toki-shelf
+// @version         2.3.0
+// @author          gemini
+// @description     만화·웹툰 리더와 소설·애니 서재. 새 회차를 확인하고 읽던 쪽과 재생 위치를 이어 보세요.
+// @description:en  Violentmonkey comic/webtoon reader and unified shelf for manga, webtoon, novel, and anime with Gist sync.
+// @license         MIT
+// @include         /^https:\/\/(?:www\.)?toki[0-9]+\.com\//
+// @connect         api.github.com
+// @connect         gist.githubusercontent.com
+// @grant           GM_addValueChangeListener
+// @grant           GM_deleteValue
+// @grant           GM_getValue
+// @grant           GM_registerMenuCommand
+// @grant           GM_removeValueChangeListener
+// @grant           GM_setClipboard
+// @grant           GM_setValue
+// @grant           GM_xmlhttpRequest
+// @inject-into     content
+// @run-at          document-start
 // @noframes
 // ==/UserScript==
 

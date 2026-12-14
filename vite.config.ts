@@ -18,7 +18,10 @@ export default defineConfig(({ mode }) => ({
       name: { '': '토끼책장', en: 'Toki Shelf' },
       namespace: 'toki-shelf',
       version: pkg.version,
-      description: '만화·웹툰 리더와 소설·애니 서재. 새 회차를 확인하고 읽던 쪽과 재생 위치를 이어 보세요.',
+      description: {
+        '': '만화·웹툰 리더와 소설·애니 서재. 새 회차를 확인하고 읽던 쪽과 재생 위치를 이어 보세요.',
+        en: 'Violentmonkey comic/webtoon reader and unified shelf for manga, webtoon, novel, and anime with Gist sync.'
+      },
       author: 'gemini',
       license: 'MIT',
       include: [sitePattern.toString()],
