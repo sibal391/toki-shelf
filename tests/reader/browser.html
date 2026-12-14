@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>토끼책장 · 로컬 검증</title>
+<style>
+  body {margin:0; background:#192031;color:white; font:16px/1.5 system-ui}
+  .vw-root {max-width:660px;margin:auto}
+  .vw-top-actions {display:flex;gap:16px;padding:16px}
+  .vw-imgs img {width:100%;height:auto;display:block}
+  button,a {font:inherit;color:inherit;}
+  button {background:#423d77;border:0;padding:10px;border-radius:12px}
+  #report {display:block;white-space:pre-wrap;padding:18px}
+  .vw-bot-actions{display:flex;justify-content:center;background:#1c1e24;padding:12px}
+  .vw-act {width:62px;height:54px;gap:2px;color:#fff;background:transparent;padding:0;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;font:700 11px system-ui}
+  .vw-icon {width:40px;height:40px;background:none}
+  .hero-v2-actions{padding:20px;display:flex;gap:8px;flex-wrap:wrap}
+  .cta {min-height:54px;font:700 15px system-ui;display:inline-flex;align-items:center;gap:8px;padding:0 18px;text-decoration:none;border-radius:14px;}
+  .cta-primary{background:#eb4051}
+  .vw-work,.vw-bot-meta{font-size:14px;text-align:center}
+</style>
+<script>
+const settings=new URLSearchParams(location.search);
+const kind=location.pathname.split('/')[1];
+const storage=new Map(), commands=new Map();
+storage.set('reader.preferences.'+kind+'.uiMode', settings.has('mobile')?'mobile':'desktop');
+Object.assign(window,{
+  GM_getValue:(k,v)=>storage.get(k)??v, GM_setValue:(k,v)=>storage.set(k,v),
+  GM_deleteValue:k=>storage.delete(k), GM_registerMenuCommand:(k,f)=>commands.set(k,f),
+  GM_addValueChangeListener:()=>1, GM_removeValueChangeListener:()=>{},
+  fetch:async path=>new Response('<h1 class="hero-v2-title">열린 정원</h1><a class="ep-row-v2-link" href="'+path+'/2"><strong>406화</strong></a>'),
+  GM_xmlhttpRequest:()=>{throw Error('Unexpected network request')}
+});
+const art=(i,w=720,h=1000)=>URL.createObjectURL(new Blob([
+  '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 720 1000">'+
+  '<rect width="720" height="1000" fill="'+['#20364a','#345c53','#824641','#38496a'][i%4]+'"/>'+
+  '<circle cx="360" cy="500" r="214" fill="#ffffff0a" stroke="#fcdda4" stroke-width="2"/>'+
+  '<g text-anchor="middle" font-family="system-ui" fill="#ffe5b4"><text x="360" y="180" font-size="24" letter-spacing="8">TOKI  SHELF</text>'+
+  '<text x="360" y="563" font-weight="700" font-size="172">'+String(i).padStart(2,'0')+'</text>'+
+  '<text x="360" y="844" font-size="28">읽기 화면 테스트</text></g></svg>'],{type:'image/svg+xml'}));
+const pages=Array.from({length:30},(_,i)=>art(i+1));
+const image=(i,url=pages[i-1])=>'<img alt="page '+i+'" width="720" height="1000" src="'+url+'">';
+</script>
+<script src="/reader.js"></script>
+<body>
+<div class="vw-root">
+  <div class="vw-top-actions"><span>토끼책장 · 브라우저 검증</span></div>
+  <div class="vw-work">열린 정원</div><div class="vw-bot-meta"><span>1화</span></div>
+  <main class="vw-main"><div class="viewer-loading"></div></main>
+  <div class="vw-bot-actions"></div>
+</div>
+<output id="report"></output>
+<script>
+const wait=async predicate=>{
+  const start=performance.now();
+  while (!predicate()) {
+    if (performance.now()-start>4500) throw Error('시간 초과 · '+String(predicate).slice(0,150));
+    await new Promise(r=>requestAnimationFrame(r));
+  }
+};
+const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+const host=()=>document.querySelector('#toki-viewer-shadow-host');
+const ui=()=>host()?.shadowRoot;
+const slot=n=>ui()?.querySelectorAll('.vcv-page')[n-1];
+const visible=n=>slot(n)?.querySelector('img:not(.is-hidden)')?.getBoundingClientRect().height>0;
+const report=document.querySelector('#report');
+const pass=name=>{report.textContent+='✓ '+name+'\n'};
+const main=document.querySelector('main');
+const close=()=>ui().querySelector('.vcv-strip [aria-label="리더 닫기"]').click();
+async function openTools(){
+  const strip=ui().querySelector('.vcv-strip');
+  await wait(()=>!strip.classList.contains('waiting'));
+  if(strip.hidden) {
+    const scroller=ui().querySelector('.vcv-scroller');
+    scroller.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:scroller.clientWidth/2}));
+  }
+  await wait(()=>!strip.hidden&&strip.getBoundingClientRect().width>0);
+}
+// Desktop, real browser keys: Tab ×3, →, →, ←, End, Home, Tab, Enter, Esc, Esc.
+async function keyboardRun(){
+  const start=location.href;
+  const broken=art(7);
+  URL.revokeObjectURL(broken);
+  main.innerHTML='<div class="vw-imgs">'+[1,2,3,4,5].map(n=>image(n)).join('')+
+    '<div data-page="6"></div>'+image(7,broken)+image(8)+'</div>';
+  document.querySelector('.ts-open').click();
+  await wait(()=>visible(1)&&slot(6)?.querySelector('.is-pending button')&&
+    ui().querySelector('.vcv-strip button[aria-pressed]:not([hidden])'));
+  const root=ui(), scroller=root.querySelector('.vcv-scroller');
+  const range=root.querySelector('.vcv-strip input');
+  const values=[];
+  let firstTab=false, settingsOpened=false, failure='';
+  const fail=reason=>{
+    failure ||= reason;
+    document.title='FAIL · '+failure;
+    report.textContent='실패 '+failure;
+  };
+  const siteKey=event=>{
+    if (['ArrowLeft','ArrowRight','Home','End'].includes(event.code)) fail('원본에 전달된 '+event.code);
+  };
+  for (const type of ['keydown','keyup']) {
+    document.addEventListener(type,siteKey,true);
+    window.addEventListener(type,siteKey);
+  }
+  root.addEventListener('focusin',event=>{
+    if (!firstTab) {
+      if (!event.target.matches('.vcv-mode') || scroller.scrollTop>1) return fail('첫 Tab에서 본문 이동');
+      firstTab=true;
+      pass('첫 Tab · 1쪽에서 모드 전환 버튼으로 이동');
+    }
+    if (!failure) document.title='포커스 · '+(event.target.ariaLabel||event.target.className);
+  });
+  range.addEventListener('input',async event=>{
+    if (!event.isTrusted) return;
+    values.push(range.value);
+    await frame();
+    if (root.activeElement!==range) return fail('페이지 이동 중 포커스 이탈');
+    if (!failure) document.title='슬라이더 · '+values.join(' → ');
+  });
+  const observer=new MutationObserver(()=>{
+    if (root.querySelector('.vcv-dialog')) settingsOpened=true;
+    if (host().classList.contains('is-active')) return;
+    observer.disconnect();
+    if (failure) return;
+    if (!firstTab || values.join()!=='2,3,2,8,1' || location.href!==start || !settingsOpened) {
+      return fail('키 순서 또는 주소 확인 · '+values.join());
+    }
+    pass('슬라이더 연속 이동 · 원본 키 격리 · 주소 유지');
+    pass('설정과 리더 닫기');
+    document.title='PASS · 토끼책장 키보드';
+  });
+  observer.observe(root.querySelector('.vcv-root'),{childList:true});
+  observer.observe(host(),{attributes:true,attributeFilter:['class']});
+  document.title='READY · Tab ×3 → → ← End Home Tab Enter Esc Esc';
+}
+async function fieldRun(){
+  const top = document.querySelector('.vw-top-actions');
+  const list = document.querySelector('.vw-bot-actions');
+  top.insertAdjacentHTML('beforeend','<button class="vw-icon" aria-label="설정">⚙</button><button class="vw-icon">☰</button>');
+  list.insertAdjacentHTML('afterbegin','<a class="vw-act" aria-label="다음화" href="/manhwa/demo/2"><svg width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><span>다음화</span></a>');
+  const gap = n=>'<div aria-hidden="true" style="overflow-anchor:none;height:'+n*main.clientWidth*1000/720+'px"></div>';
+  const imgs = ns=>ns.map(n=>image(n).replace('<img ','<img class="viewer-ratio-img" ')).join('');
+  main.innerHTML='<div class="vw-imgs vw-imgs--single">'+imgs([1,2,3,4,5])+gap(3)+'</div>';
+  const wrap=main.firstElementChild;
+  const toggle=document.querySelector('button.ts-read');
+  const overlay=()=>document.getElementById('toki-overlay-host')?.shadowRoot;
+  const snapshot=()=>JSON.parse(storage.get('shelf.library.v2')).bookmarks;
+  document.getElementById('toki-overlay-host').remove();
+  await frame();
+  if (getComputedStyle(toggle.querySelector('svg')).strokeWidth!=='2px') throw Error('SVG 선 굵기');
+  if (settings.has('native')) return;
+  let end=false;
+  function onScroll() {
+    const edge=wrap.getBoundingClientRect().top+5*main.clientWidth*1000/720;
+    if (!end && edge<innerHeight) {
+      end=true;
+      wrap.innerHTML=gap(5)+imgs([6,7,8]);
+    } else if (end && edge>innerHeight+30) {
+      end=false;
+      wrap.innerHTML=imgs([1,2,3,4,5])+gap(3);
+    }
+  }
+  window.addEventListener('scroll',onScroll);
+  toggle.click();
+  await wait(()=>toggle.getAttribute('aria-pressed')==='true');
+  const menu=document.createElement('div');
+  menu.className='vw-eplist-wrap';
+  menu.innerHTML='<a href="/manhwa/demo/2"><span class="ep-no">398화</span><span class="ep-tt">406화</span></a>';
+  list.after(menu);
+  await wait(()=>snapshot().manhwa.demo?.nextEp==='406화');
+  pass('원본 담기 · 늦은 목록의 실제 다음화 · SVG 굵기');
+  document.querySelector('.ts-open').click();
+  await wait(()=>visible(1)&&slot(8));
+  await wait(()=>ui().querySelector('.vcv-strip button[aria-pressed=true]'));
+  await openTools();
+  document.querySelector('.ts-open').click();
+  await frame();
+  if (ui().querySelector('.vcv-strip.waiting')) throw Error('이미 열린 리더가 대기 상태로 돌아감');
+  pass('중복 열기 후에도 표시와 도구 유지');
+  const seek = n=>{
+    const slider=ui().querySelector('input[type=range]');
+    slider.value=n;
+    slider.dispatchEvent(new Event('input'));
+  };
+  seek(6);
+  await wait(()=>end&&visible(6)&&visible(8));
+  if (ui().querySelectorAll('.vcv-page').length!==8) throw Error('전체 장수');
+  seek(1);
+  await wait(()=>visible(1));
+  pass('가상 본문 1~5 → 6~8 → 1 이동, 전체 8장 유지');
+  if(settings.has('inspect')) return;
+  const inner=ui().querySelector('.vcv-strip button[aria-pressed]');
+  inner.click();
+  await wait(()=>overlay()?.querySelector('dialog[open]'));
+  const dialog=overlay().querySelector('dialog');
+  if (!dialog.matches(':modal') || dialog.getBoundingClientRect().width<100) throw Error('리더 위 확인창');
+  overlay().querySelector('button.confirm').click();
+  await wait(()=>!snapshot().manhwa.demo&&toggle.getAttribute('aria-pressed')==='false');
+  inner.click();
+  await wait(()=>snapshot().manhwa.demo&&toggle.getAttribute('aria-pressed')==='true');
+  pass('리더 해제 · 재등록 · 원본 상태 동기화');
+  await wait(()=>ui().querySelector('.is-reading'));
+  ui().querySelector('.vcv-scroller').dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse'}));
+  if(ui().querySelector('.is-reading')) throw Error('조작부 복귀');
+  pass('조작부 자동 숨김 · 포인터로 복귀');
+  close();
+  window.removeEventListener('scroll',onScroll);
+  history.pushState(null,'','/anime/21431');
+  document.querySelector('.vw-root').outerHTML='<h1>애니 검증</h1><h1 class="hero-v2-title">열린 정원</h1><div class="hero-v2-actions"><a class="cta cta-primary" href="/anime/21431/11">▶ 최신화 보기 11</a></div><a class="ani-ep-link" href="/anime/21431/11"><span class="ani-ep-num">11</span></a>';
+  await wait(()=>document.querySelector('.ts-mark'));
+  document.querySelector('.ts-mark').click();
+  await wait(()=>snapshot().anime['21431']);
+  document.getElementById('toki-overlay-host').remove();
+  document.querySelector('.ts-mark').click();
+  await wait(()=>overlay()?.querySelector('dialog[open]'));
+  overlay().querySelector('button.confirm').click();
+  await wait(()=>!snapshot().anime['21431']);
+  pass('애니 담기 · 초기화 후 해제');
+  document.title='PASS · 토끼책장 실사용';
+  report.textContent+='모든 시나리오 통과';
+}
+async function spreadRun(){
+  const path = location.pathname;
+  const single = !settings.has('pair');
+  const groups = single ? 8 : 4;
+  let group = single ? 2 : 1;
+  let outside = false;
+  const wrap = document.createElement('div');
+  wrap.className = 'vw-spread' + (single ? ' vw-spread--single' : '');
+  wrap.style.cssText = 'height:65vh;position:relative';
+  main.replaceChildren(wrap);
+  function render(){
+    const current = single ? [group] : [2*group,2*group-1];
+    wrap.innerHTML = '<div class="vw-spread-pair'+(single?' vw-spread-pair--single':'')+'">'+
+      current.map(n=>image(n).replace('<img ','<img style="width:42%;height:auto" ')).join('')+'</div>'+
+      '<div class="vw-spread-pageno" aria-live="polite">'+group+' / '+groups+'</div>';
+  }
+  render();
+  wrap.addEventListener('click',event=>{
+    const rect=wrap.getBoundingClientRect();
+    const right=event.clientX>rect.left+rect.width/2;
+    group += right===single ? 1 : -1;
+    if (group<1 || group>groups) { outside=true; return; }
+    requestAnimationFrame(render);
+  });
+  await frame();
+  document.querySelector('.ts-open').click();
+  const first = single ? 2 : 1;
+  const heading = () => ui()?.querySelector('output')?.textContent;
+  const onScreen = n => {
+    const img = slot(n)?.querySelector('img:not(.is-hidden)');
+    const r = img?.getBoundingClientRect();
+    return img?.src===pages[n-1] && img.naturalWidth===720 && r.bottom>1 && r.top<innerHeight-1;
+  };
+  await wait(()=>onScreen(first)&&heading()?.startsWith(first+' / 8'));
+  pass('원본 시작 쪽 일치 · '+heading());
+  await openTools();
+  const slider = ui().querySelector('.vcv-strip input');
+  async function jump(n){
+    slider.focus();
+    slider.value=String(n);
+    slider.dispatchEvent(new Event('input',{bubbles:true}));
+    await wait(()=>onScreen(n));
+    await frame();
+    if (ui().activeElement!==slider) throw Error('슬라이더 포커스 이탈');
+    if (outside || location.pathname!==path) throw Error('원본 이동 범위 이탈');
+    pass('목적지 '+n+'쪽 · '+heading());
+  }
+  await jump(8);
+  await jump(1);
+  await wait(()=>!ui().querySelector('.is-pending'));
+  // Crossing intermediate groups collects their addresses. Only pages in the
+  // prefetch window are decoded, so visit each slot and check actual pixels.
+  for (let n=2;n<=8;n++) await jump(n);
+  if (!Array.from({length:8},(_,i)=>slot(i+1).querySelector('img').src===pages[i]).every(Boolean))
+    throw Error('쪽 순서 또는 누락');
+  close();
+  pass('8장 주소 대조와 회차 보존');
+  document.title='PASS · 토끼책장 '+(single?'가로 한 장':'두 장 보기');
+}
+async function run(){
+  await wait(()=>document.querySelector('.ts-open'));
+  if(settings.has('spread')) return spreadRun();
+  if(settings.has('keyboard')) return keyboardRun();
+  if(settings.has('field')) return fieldRun();
+  document.querySelector('.ts-open').click();
+  await wait(()=>host()?.classList.contains('is-active'));
+  host().remove();
+  main.innerHTML='<div class="vw-imgs">'+image(1)+'<div data-page="2"></div><span aria-hidden="true"></span><img alt="page 3"></div>';
+  await wait(()=>visible(1)&&slot(3));
+  const first=slot(1).querySelector('img');
+  const wrap=main.querySelector('.vw-imgs');
+  pass('초기 렌더링 중 리더 재부착과 첫 쪽 표시');
+  wrap.querySelector('[data-page]').innerHTML=image(2);
+  wrap.lastElementChild.srcset=pages[2]+' 1x';
+  await wait(()=>visible(2)&&visible(3));
+  if (first!==slot(1).querySelector('img')) throw Error('첫 쪽이 교체됨');
+  pass('늦은 쪽 · 장식 · srcset · 기존 노드 유지');
+  if(!settings.has('suite')){
+    wrap.insertAdjacentHTML('beforeend',pages.slice(3).map((_,i)=>image(i+4)).join(''));
+    if (settings.has('motion')) {
+      await wait(()=>!ui().querySelector('.vcv-strip button[aria-pressed]').hidden);
+      const scroller=ui().querySelector('.vcv-scroller');
+      await frame();
+      const start=await new Promise(r=>requestAnimationFrame(r));
+      const initial = scroller.scrollTop;
+      const reads = [];
+      let lastTop = initial;
+      const key=()=>window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyS'}));
+      key();
+      let end=start, capped=0, longest=0, frames=0, dropped=0;
+      while(end-start<5000) {
+        const t=await new Promise(r=>requestAnimationFrame(r));
+        const dt=t-end;
+        frames++;
+        capped+=Math.min(50,dt);
+        if(dt>50) dropped++;
+        longest=Math.max(longest,dt);
+        const top=scroller.scrollTop;
+        if (Math.abs(top-lastTop-Math.min(50,dt)*.4)>3.5 || dt>50) reads.push([Math.round(t-start),Math.round(dt),Math.round(top-lastTop)]);
+        lastTop=top;
+        end=t;
+      }
+      pass('배율 '+devicePixelRatio+' · 프레임 '+frames+' · 최장 '+longest.toFixed(1)+'ms · 50ms 초과 '+dropped+' · 제외 시간 '+(end-start-capped).toFixed(0)+'ms');
+      const distance=scroller.scrollTop-initial;
+      key();
+      const expected=400*((end-start)/1000 - 1/(-60*Math.log(.85)));
+      pass('제한 적용 목표 '+(400*(capped/1000 - 1/(-60*Math.log(.85)))).toFixed(1)+'px · 시작 '+initial.toFixed(1)+' · 편차 [시점,간격,거리] '+JSON.stringify(reads.slice(0,10)));
+      pass('이동 거리 '+distance.toFixed(1)+'px · 목표 '+expected.toFixed(1)+'px');
+      close();
+      document.title='거리 오차 '+(100*(distance/expected-1)).toFixed(2)+'%';
+    }
+    return;
+  }
+  const old=document.createElement('main');
+  old.style.display='none';
+  old.innerHTML='<div class="vw-root"><div class="vw-imgs">'+image(1,pages[22])+'</div></div>';
+  document.body.prepend(old);
+  wrap.innerHTML='<picture><source srcset="'+pages[3]+'">'+image(1)+'</picture>'+image(2,pages[3])+image(3);
+  await wait(()=>visible(1)&&visible(2)&&slot(1).querySelector('img').src===pages[3]);
+  wrap.querySelector('source').srcset=pages[4];
+  await wait(()=>visible(1)&&slot(1).querySelector('img').src===pages[4]);
+  pass('숨은 이전 본문 · picture 교체 · 같은 주소 두 칸');
+  const broken=art(19);URL.revokeObjectURL(broken);
+  wrap.innerHTML=image(1)+image(2,broken)+image(3);
+  await wait(()=>visible(1)&&slot(2)?.querySelector('.vcv-error-card')&&visible(3));
+  pass('가운데 이미지 실패 시 나머지 표시');
+  const path='/'+kind+'/demo/';
+  history.pushState(null,'',path+'2?suite');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  await wait(()=>!slot(1));
+  wrap.querySelector('img').src=pages[8];
+  await wait(()=>visible(1)&&slot(1).querySelector('img').src===pages[8]);
+  if(slot(3).querySelector('img').hasAttribute('src')) throw Error('이전 회차 혼입');
+  pass('주소 선전환 · 재사용된 노드에서 이전 회차 분리');
+  history.back();
+  await wait(()=>location.pathname.endsWith('/1'));
+  await frame();
+  main.innerHTML='<div class="vw-imgs">'+image(1)+image(2)+'</div>';
+  await wait(()=>visible(1)&&slot(1).querySelector('img').src===pages[0]);
+  pass('뒤로 가기 후 첫 쪽 복원');
+  const toggle=[...commands].find(([name])=>name.includes('배너'))[1];
+  toggle();await frame();toggle();
+  ui().querySelector('.vcv-mode').click();
+  await frame();
+  if (!visible(1)) throw Error('보기 전환 실패');
+  pass('배너 설정과 읽기 모드 전환');
+  close();
+  if (document.querySelector('#toki-viewer-body-lock')) throw Error('원본 스크롤 잠금');
+  main.innerHTML='<div class="viewer-loading"></div>';
+  await frame();
+  document.querySelector('.ts-open').click();
+  await frame();
+  const exit=ui().querySelector('.vcv-strip button');
+  if (exit.hidden) throw Error('원본 복귀 버튼 없음');
+  exit.click();
+  if (document.querySelector('#toki-viewer-body-lock')) throw Error('대기 중 원본 복귀 불가');
+  pass('원본 복귀 · 잠금 해제');
+  document.title='PASS · 토끼책장 '+kind;
+  report.textContent+='모든 시나리오 통과';
+}
+window.addEventListener('DOMContentLoaded',()=>run().catch(error=>{
+  document.title='FAIL · 토끼책장';
+  report.textContent+='실패 '+error.message;
+}));
+</script>
+</body></html>

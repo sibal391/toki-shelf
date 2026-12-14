@@ -1,0 +1,61 @@
+/* Hide only the site's duplicate controls and only while their replacement exists. */
+:is(.hero-v2-actions, .nd-actions):has(> [data-toki-slot=detail]) > :is(.cta-fav, .nd-fav),
+:is(.hero-v2-actions, .nd-actions):has(.ts-continue) > :is(.cta-primary, .nd-primary),
+:is(.hero-v2-thumb, .nd-thumb):has(> [data-toki-slot=cover]) > :is(.fav-heart, .nd-fav-heart),
+:is(.vw-bot-actions, .ne-nav):has(> [data-toki-slot^=progress]) > :is([aria-label*="책갈피"], .bookmark-btn),
+main:has(> #my-local-bookmarks) > :is(.page-top, .ep-empty) { display: none !important; }
+[data-toki-slot] :where(button,a):not(.vw-act,.vw-icon) { display: inline-flex; gap: 6px; align-items: center; justify-content: center; cursor: pointer; text-decoration: none; white-space: nowrap; }
+[data-toki-slot] svg { display: block; flex: none; pointer-events: none; }
+.vw-root [data-toki-slot] :is(.vw-act,.vw-icon) { font-family: inherit; cursor: pointer; }
+.vw-root [data-toki-slot] .vw-act {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; text-decoration: none; white-space: nowrap;
+}
+.vw-root [data-toki-slot] .vw-act svg { width: 20px; height: 20px; stroke-width: 2; }
+.vw-root [data-toki-slot] .ts-open svg { width: 21px; height: 21px; stroke-width: 2; }
+.vw-top-actions:has(.ts-open) .vw-icon { font-variant-emoji: text; }
+.vw-root [data-toki-slot] .ts-read[aria-pressed=true] { color: #ff727d; }
+.ne-nav [data-toki-slot] .ts-read[aria-pressed=true] { color: #e83746; border-color: #e8374666; }
+[data-toki-slot] .ts-library, .ts-anime .ts-mark, .ts-anime .ts-continue {
+  border: 1px solid #dd506c54; color: #a92c47; background: #fff2f5; font-size: 14px; font-weight: 700;
+  padding: 0 14px; min-height: 38px; border-radius: 11px; line-height: 1.3;
+}
+[data-toki-slot] .ts-cover {
+  position: absolute; inset: auto 10px 10px auto; z-index: 3; width: 42px; height: 42px;
+  background: #161c2cce; color: #fff; border-radius: 50%; border: 1px solid #ffffff70;
+}
+[data-toki-slot] :is(.ts-mark,.ts-cover)[aria-pressed=true],
+.ts-anime .ts-continue { background: #343640; color: white; }
+[data-toki-slot=detail] :is(.ts-mark,.ts-continue) { border-radius: 14px; font-family: inherit; font-weight: 700; font-size: 15px; min-height: 44px; padding-inline: 16px; }
+[data-toki-slot=detail] .ts-mark:not([aria-pressed=true]) {
+  color: inherit; background: rgb(128 128 136 / 13%); border: 1px solid rgb(128 128 136 / 22%);
+}
+[data-toki-slot=detail] .ts-mark[aria-pressed=true] { border: 1px solid #ffffff30; }
+[data-toki-slot=detail] .ts-continue { color: white; background: #e83746; }
+[data-toki-slot] .ts-continue small { background: #ffffff26; border-radius: 5px; padding: 3px 6px; }
+[data-toki-slot] :is(button,a):hover { filter: brightness(1.08); }
+[data-toki-slot] :is(button,a):focus-visible { outline: 2px solid #fa637e; outline-offset: 3px; }
+@media (max-width: 768px) {
+  [data-toki-slot] .ts-library { padding: 0 10px; }
+  [data-toki-slot] .ts-library span { display: none; }
+  .vw-bot-actions [data-toki-slot] .ts-read { min-width: 0; padding-inline: 4px; }
+  .vw-bot-actions:has(.ts-read) { max-width: calc(100vw - 12px); }
+  .vw-bot-actions:has(.ts-read) .vw-act { flex: 1 1 auto; min-width: 0; }
+  [data-toki-slot=detail] :is(.ts-mark,.ts-continue) { font-size: 14px; padding-inline: 12px; }
+}
+[data-toki-slot] .ts-anime {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-block: 12px 2px;
+  font: 600 14px/1.4 system-ui, sans-serif;
+}
+[data-toki-slot] .ts-anime :is(button,select,a) {
+  min-height: 42px; font: inherit; border-radius: 11px; padding: 0 12px; white-space: nowrap;
+}
+[data-toki-slot] .ts-anime :is(button:not([class]),select) {
+  background: #303442; border: 1px solid #ffffff24; color: #fff; cursor: pointer;
+}
+[data-toki-slot] .ts-anime :disabled { opacity: .5; }
+@media (max-width: 540px) {
+  [data-toki-slot] .ts-anime { gap: 5px; font-size: 13px; }
+  [data-toki-slot] .ts-anime :is(button,select,a) { padding: 0 10px; min-height: 44px; flex: 1 0 auto; }
+  .hero-v2-actions:has(.ts-mark) { flex-wrap: wrap; }
+}

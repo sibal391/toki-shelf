@@ -1,51 +1,108 @@
-# TamperViewer 아키텍처 및 모노레포 개요 (Architecture Overview)
+# 토끼책장 설계와 검증
 
-본 문서는 `TamperViewer` 모노레포의 전체 레이아웃과 각 유저스크립트 패키지의 아키텍처 명세 진입점을 정의합니다.
+## 통합 범위를 정한 이유
 
----
+기존에는 회차 감시가 두 군데에서 일어났다. 작품 분류 주소를 마커가 회차로 해석하는 경우가 있었고, 리더는 회차를 열 때 이미지가 준비되었는지 200ms 간격으로 최대 150번 확인했다. 스크립트 둘을 한 파일에 이어 붙여도 이 중복과 별도 저장소, 이벤트 전달 순서는 남는다.
 
-## 1. 모노레포 디렉터리 구조 (Monorepo Layout)
+[페이지 연결부](../src/pages.ts)가 하나의 경로와 활성 본문을 결정한다. [리더](../src/reader/reader.ts)와 [진도 기록](../src/library/services/reading.ts)은 여기서 같은 회차를 받는다. 사용자가 이미 익힌 회차·페이지 단축키, 서재 필터·정렬, 압축 백업과 Gist 계약은 유지했다. 별도 사이트 어댑터, 구형 테마, 페이지 내부 React 상태 접근, 두 설치본 사이의 커스텀 이벤트와 중복 빌드는 제거했다.
 
-```text
-TamperViewer/
-├── package.json                          # 루트 npm workspaces 및 패키지별 스크립트 관리
-├── docs/
-│   ├── architecture.md                   # 모노레포 전체 구조 및 패키지 인덱스 (본 문서)
-│   ├── marker-architecture.md            # 토끼마커 헌법·CRDT·Dual-Adapter·Shadow UI 명세
-│   └── viewer-architecture.md            # 토끼뷰어 헌법·기하 엔진·이미지 큐·이벤트 브리지 명세
-├── packages/
-│   ├── toki-marker/                      # [완료] 토끼마커 (Preact + Signals + Shadow DOM + CRDT v3)
-│   │   ├── AGENTS.md                     # 에이전트 작업 헌법 및 검증 게이트
-│   │   ├── package.json
-│   │   ├── tsconfig.json                 # 순수 브라우저 strict: true 설정
-│   │   ├── vite.config.ts                # vite-plugin-monkey 단일 번들 설정
-│   │   ├── src/                          # 단방향 5계층 (domain/parsers/infra/services/ui/core)
-│   │   └── tests/                        # Vitest + happy-dom 실증 픽스처 및 불변식 테스트
-│   └── toki-viewer/                      # [완료] 토끼뷰어 (PC·모바일 통합 순수 TS + Shadow DOM)
-│       ├── package.json
-│       ├── vite.config.ts
-│       ├── src/                          # 단방향 5계층 (domain/infra/adapters/services/ui/core)
-│       └── tests/                        # Vitest + jsdom 단위·통합 테스트
-└── userscript/                           # GreasyFork / 로컬 설치용 단일 파일 빌드 산출물
-    ├── toki_marker.user.js               # 토끼마커 배포 번들
-    ├── toki_viewer.user.js               # 토끼뷰어 통합 배포 번들
-    └── legacy/                           # 아카이브된 구형 단독 스크립트
-```
+## 화면이 바뀌었을 때
 
----
+- [주소 규칙](../src/site/hosts.ts)은 설치 메타데이터와 실행 진입점이 공유한다. 번호만 변경되면 빌드할 필요가 없다. 주소 형식이 바뀌면 실제 화면에서 분류·회차 구조를 확인하고 [적용 범위 검사](../scripts/check-bundle.mjs)도 같이 바꾼다.
+- [화면 감시](../src/site/observe.ts)는 [Navigation API의 currententrychange](https://developer.mozilla.org/en-US/docs/Web/API/Navigation/currententrychange_event), 뒤로 가기와 DOM 변경을 프레임 단위로 모은다. 2026-12-14에 확인한 화면에서는 주소가 바뀐 뒤 이전 `main.container`가 `display:none` 상태로 남았다. 문서의 첫 번째 노드나 제목을 현재 작품으로 간주하면 과거 기록으로 덮어쓸 수 있다. [활성 노드 판정](../src/site/active.ts)은 사라진 영역을 건너뛴다. 조작부의 일시적인 투명도는 무시한다.
+- 2026-12-14 크롬에서 원본의 `.viewer-loading`이 만화 14장, 웹툰 65장으로 교체되는 사례를 확인했다. 1.0에서 첫 렌더링 중 리더를 열면 호스트가 제거되고 스크롤 잠금만 남는 현상도 관측했다. [관찰 대상](../src/site/observe.ts)을 문서 루트에 두고, 리더가 열린 동안에는 분리된 호스트와 잠금 스타일을 다시 연결한다. 주소가 같아도 본문이 사라지면 이전 장을 비운다.
+- [본문 수집기](../src/site/chapter.ts)는 명시적인 쪽 번호를 우선하고, 없으면 현재 노드의 수명 안에서만 유효한 키를 쓴다. 빈 `data-page`와 주소가 없는 이미지에는 자리를 남기고 장식·배너는 제외한다. 같은 주소가 두 칸에 있어도 두 장이다. 기존 노드와 주소가 모두 같으면 새 회차임을 확인할 때까지 해당 칸을 보류한다.
+- 목록에서 순번 295와 제목 244화가 달랐다. [회차 파서](../src/library/parsers/episode.ts)는 정렬 번호와 표시 회차를 분리한다. 애니는 실화면의 `.ani-ep-link`, `.ani-ep-num`, `.ani-ep-meta`를 사용한다. 시즌과 자막·더빙 표기를 보존하고 이름을 정규화해 다른 작품으로 자동 이관하지 않는다.
 
-## 2. 패키지별 상세 아키텍처 문서
+### 2.2에서 분리한 판단
 
-각 패키지의 헌법적 불변식(Constitutional Invariants), 모듈 DAG, 상태 머신 및 데이터 스키마는 아래 전용 명세서에서 관리합니다.
+- [회차 화면 파서](../src/library/parsers/episode-view.ts)는 다음 링크를 찾지 못한 상태와 명시된 마지막 화를 구분한다. [방문별 기록](../src/library/services/reading.ts)은 표시 시각과 회차 정보가 모두 준비되면 기록한다. 같은 노드에 과거 제목이 남아 있거나 다른 탭의 진도가 앞서면 덮어쓰지 않는다. 늦은 회차명 보완은 열람 시각을 유지한다. [소설 목록](../src/library/services/novel-list.ts)은 사용자가 원본에서 추가로 표시한 행을 확인한다.
+- [펼침 화면 판정](../src/site/spread.ts)은 현재 묶음, 전체 묶음, 빈칸, 실제 쪽 번호를 대조한다. [쪽 목록](../src/site/page-window.ts)은 세로 여백과 가로 묶음을 구분한다. 원본이 다음 묶음을 표시한 뒤에만 다음 이동을 요청한다. 응답이 1.6초 동안 없으면 조작을 중단하고 확인된 쪽으로 돌아간다. 전체 수가 불확실하거나 URL이 없는 쪽이 있으면 ZIP 저장을 시작하지 않는다. 다운로드 재시도 후에도 누락이 있으면 파일을 만들지 않는다.
+- [리더](../src/reader/reader.ts)는 세션 복원 후 중복 열기 요청에서 준비 상태를 초기화하지 않는다. [키 입력](../src/reader/core/input-controller.ts)은 리더 조작부의 기본 키 동작을 유지하고 원본의 후속 키 처리와 분리한다. [화면 구성](../src/reader/ui/viewer-dom.ts)은 대기·오류 버튼 자체가 보일 때만 Tab 이동을 허용한다.
+- [서재 동작](../src/library/services/shelf-actions.ts)은 명시적 저장과 삭제의 기록·동기화 순서를 담당한다. 경로가 바뀌면 [단일 감시자](../src/site/observe.ts)가 이전 방문의 삭제 확인을 취소한다. 한 프레임 안에 원래 주소로 돌아오더라도 이전 요청을 실행하지 않는다.
 
-- **토끼 마커 (`@tamper-viewer/toki-marker`)**: [docs/marker-architecture.md](./marker-architecture.md)
-  - **핵심 구조**: `unsafeWindow` 무노출 완전 샌드박스 격리, Next.js `__next_f` RSC 페이로드 + 레거시 DOM Dual-Adapter 수집기, Gist·`TM1:`·파일 백업 통합 CRDT Sync Envelope v3 + `ETag`(`304` 무과금) 동기화, DLP 보안 시설 0-패킷 하드 게이트, Shadow DOM 기반 `Preact + @preact/signals` 선언형 UI.
-- **토끼 뷰어 (`@tamper-viewer/toki-viewer`)**: [docs/viewer-architecture.md](./viewer-architecture.md)
-  - **핵심 구조**: 외부 런타임 의존성 0개 PC·모바일 적응형 통합 뷰어, Viewport-First 우선순위 이미지 큐, $O(\log N)$ 이진 탐색 스크롤 기하 엔진, 무중단 Fullscreen SPA 회차 이동 및 `toki:viewer-navigate` 이벤트 브리지.
+### 2.1에서 재현한 예외
 
----
+- 만화 405화의 일반 본문 여덟 장이 모두 `/board_uploads/` 경로였다. 해당 경로만으로 본문을 제외하면 리더와 원본 회차 담기가 함께 실패했다. 본문 영역의 번호 또는 이미지 클래스를 확인하고, 광고·댓글 안의 노드는 제외한다. 명시적으로 작품을 담는 동작은 이미지 디코딩을 기다리지 않는다.
+- 원본은 첫 다섯 장 뒤에 높이가 지정된 빈 영역을 남겼다가 아래로 내리면 앞 다섯 장을 빈 영역으로 바꾸고 6~8장을 렌더링했다. [원본 스크롤 연동](../src/site/page-window.ts)은 연속된 쪽 번호와 양 끝의 높이 표시를 검사한다. 자료가 부족한 장수는 추정값으로만 노출한다. 이전 화면에서 수집한 주소를 새 회차로 넘기지 않는다. 장식용 빈 요소만으로는 전체 장수를 늘리지 않는다.
+- 애니 상세 화면은 초기화 과정에서 스크립트가 만든 대화창 영역만 제거했다. [공통 대화창](../src/library/ui/modals/OverlayHost.tsx)을 재연결하고 모달을 브라우저 최상단 레이어에 띄운다. [작품 해제](../src/library/ui/common/remove.ts)는 확인 후 경로와 등록 시각을 다시 확인한다. 자동 시청 기록은 삭제된 작품을 다시 만들지 않는다.
+- 다음화 링크의 목록 순번은 398이었고 실제 제목은 406화였다. [회차 기록](../src/library/services/reading.ts)은 같은 주소의 제목을 가져오며 회차 메뉴가 늦게 열려도 열람 시각은 바꾸지 않는다. 목록에서 찾지 못한 화수는 스캔으로 보완한다. 외전과 유료 전환이 있어 현재 번호에 1을 더하지 않는다.
+- 설치판에서 SVG의 `strokeWidth`가 브라우저 기본 선 굵기로 표시됐다. SVG 표준 속성 `stroke-width`와 `stroke-linecap`, `stroke-linejoin`을 사용한다. 원본 하단의 20px 아이콘과 2px 간격, 아이콘 아래 글자 구조를 유지한다.
 
-## 3. 패키지 간 연동 계약 (`Toki Viewer` ↔ `Toki Marker`)
+## 첫 장, 터치와 자동 이동
 
-두 유저스크립트는 전역 네임스페이스(`unsafeWindow`) 오염이나 코드 결합 없이 브라우저 이벤트만으로 느슨하게 연동됩니다.
-- **회차 이동 동기화**: `toki-viewer`가 회차 전환 완료 시 `popstate` 및 `CustomEvent('toki:viewer-navigate')`를 발행하면, `toki-marker`의 `page-observer.ts`가 이를 수신하여 즉시 `lastReadEp`와 다음화(`nextEpLink`)를 비블로킹으로 갱신합니다.
+[리더](../src/reader/reader.ts)는 회차 변경 시 이전 요청과 예약된 이동을 취소한다. [이미지 큐](../src/reader/services/image-queue.ts)는 쪽 키와 주소가 유지되는 요청만 재사용한다. 요청, 로드, [디코딩](https://developer.mozilla.org/en-US/docs/Web/API/HTMLImageElement/decode), 레이아웃 이후 화면 교차를 구분한다. 화면 교차는 실제 픽셀을 사용자가 본 시각의 근사치다. 자동 진도는 열린 리더에서는 이 단계 이후, 원본 화면에서는 정상 크기의 로드된 이미지가 확인된 뒤 기록한다.
+
+- IntersectionObserver로 실제 보이는 칸을 우선한다. 쪽 이동 속도와 최근 최대 32장의 처리 지연 p95로 추가 선읽기 범위를 정한다. 추가 이미지 작업은 동시 3개, 초당 시작 12개, 명시적 디코딩 동시 2개가 상한이다. 웹툰은 원본 크기와 [화면 밖 렌더링 생략](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/content-visibility)을 활용한다.
+- 픽셀당 4바이트로 계산한 보유 추정치가 모바일 64MiB, PC 128MiB를 넘거나 완료 이미지가 32장을 넘으면 먼 쪽을 회수한다. 실제 표시와 현재 주변을 우선하므로 일시 초과할 수 있다. 사이트 자체 요청이나 브라우저 내부 캐시까지 제어하지 않는다.
+- [조작부](../src/reader/core/input-controller.ts)는 만화의 가로 제스처와 세로 스크롤, 핀치, 취소를 구분한다. [자동 이동](../src/reader/services/webtoon-engine.ts)은 손·휠 입력에 즉시 양보한다. [scrollend](https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollend_event) 후 90ms가 지나거나 이벤트 없이 210ms간 입력이 없으면 재개한다. 속도 변화식을 시간에 대해 적분하고 절대 좌표에 누적해 배율에 따른 반올림 오차가 쌓이지 않게 한다. 긴 프레임은 최대 50ms만 반영한다. 탭이 가려지거나 확대·설정 중이면 멈춘다.
+
+## 스캔과 실패 복구
+
+[자동 확인](../src/app.ts)은 보이는 탭에서 시작·복귀 후 1.5초 뒤, 이후 작업이 끝날 때마다 15분 뒤에 [대상을 선정](../src/library/services/scan-plan.ts)한다. 중단된 작업을 먼저 이어가고, 새로 기한이 된 작품과 다음 화 제목을 보완할 작품을 합친다. 같은 작품은 한 번만 조회한다. 스마트 스캔에서 제외한 이전 작업도 자동 재개 목록에 남긴다.
+
+[확인 간격](../src/library/parsers/date.ts)은 마지막으로 확인한 시점의 갱신 경과일을 기준으로 정한다. 예를 들어 읽던 작품의 갱신 후 7일이 지났다는 이유로 이미 도래한 6시간 기한을 24시간으로 미루지 않는다. [우선순위](../src/library/services/scan-policy.ts)는 경과 시간과 확인 간격의 비율을 사용한다. 처음 담은 작품은 바로 확인할 수 있고, 비율이 3 이상인 작품은 읽기 여부·주간 갱신 시점·공개 예정 회차 가중치보다 앞선다. 1년 넘게 갱신이 없는 완결작도 90일 간격으로 다시 확인한다.
+
+2.2.1부터 [요청 제어](../src/library/services/scan-policy.ts)는 동시 요청과 시작 빈도를 따로 제한한다. 두 요청에서 시작하고 정상 응답을 받을 때마다 한 칸씩 늘려 최대 15개까지 허용한다. 본문을 다 읽을 때까지 요청 한 칸을 사용한다. 최초 두 건 이후에는 정상 상태에서 50ms마다 한 건을 시작할 수 있고, 대기 중 쌓이는 허용량은 두 건까지다. 목록의 추가 페이지와 복구 검색도 같은 대기열을 쓴다. 응답이 4초를 넘거나 요청에 실패하면 동시 상한을 절반으로 낮추고 시작 간격을 250ms로 늘린다. 이후 정상 응답 세 건마다 간격을 절반씩 줄인다.
+
+### 목록 미수집과 재시도
+
+2026-12-14 크롬에서 네 작품의 자동 확인 응답을 대조했다. 모두 HTTP 200이었고 상세 페이지의 `#episodes.ep-section > .ep-empty > .t`에 “회차 정보가 아직 수집되지 않았습니다”가 있었다. 정상 작품과 미수집 작품 모두 초기 Next.js 데이터에 회차 ID가 없어서 이 필드의 유무로 구분할 수 없다. [파서](../src/library/parsers/series.ts)는 활성 상세 화면의 안내와 회차 수, 원본 행, canonical 주소가 있는 경우 작품 경로를 대조한다. [수집기](../src/library/infra/site-crawler.ts)가 실제 회차를 읽었다면 그 결과를 우선한다.
+
+- 명시적 미수집은 확인 시각을 기록하고 대기열에서 뺀다. 최신·첫 화와 열람 진도는 이전 값을 유지한다. 목록이 돌아오면 다음 확인에서 일반 작품과 같은 방식으로 처리한다.
+- 로딩 화면이나 알 수 없는 빈 목록은 확인 시각을 갱신하지 않는다. 자동 재시도는 작품별로 15분부터 두 배씩 늘려 6시간으로 제한한다. 재시도 기한은 로컬 대기열에만 저장한다. 기한 전에도 수동으로 확인할 수 있으며 다른 작품은 정상적으로 진행한다.
+- 진행률은 이번 실행의 처리 수를 이번 대상 수로 나눈다. 과거 실행의 총수는 폐기한다. [결과 알림](../src/library/ui/favorites/dashboard.ts)은 확인한 작품, 사이트 미수집, 찾지 못한 작품, 오류로 남은 작품을 구분한다. 새 회차는 갱신된 작품 수로 센다.
+
+[미수집 재현 화면](http://127.0.0.1:5197/favorites?case=uncollected)은 로컬 미리보기 서버에서 이전 대기열 4건과 총수 345를 넣는다. 첫 자동 확인 뒤 요청 4회와 대기열 0개, 이어서 전체 확인 뒤 누적 요청 349회와 하단 알림의 확인 341개·사이트 미수집 4개를 대조한다. [예약 검사](../tests/library/scan-schedule.test.ts)는 숨긴 탭의 중지와 복귀 시점, [대상 검사](../tests/library/scan-plan.test.ts)는 기한 경계와 재시도 간격을 다룬다.
+
+### 확인 필요 목록과 UP 배지
+
+[확인 필요 목록](../src/library/services/attention.ts)은 서재의 주소 끊김 표시와 이 설치본에서 확인한 회차 미수집·확인 실패를 합친다. 해당 작품의 응답이 실패했을 때만 실패로 분류한다. 서버 대기나 중단으로 시도하지 못한 작품은 재개 대기열에만 남긴다. [선택 스캔](../src/library/services/scan-plan.ts)은 등록 시각을 대조하고 선택 범위 밖의 대기열을 보존한다. [일괄 해제](../src/library/ui/common/remove.ts)는 확인 전후 경로와 등록 시각·상태를 검증하고 한 번에 저장한다.
+
+[배지 판정](../src/library/services/update-badges.ts)은 작품 경로, 등록 시각, 갱신 시각과 최신 회차를 대조한다. [노출 관찰](../src/library/ui/favorites/exposure.ts)은 실제 UP 배지를 IntersectionObserver 하나로 추적한다. 화면에 절반 이상 연속 800ms 노출되어야 기록하고 탭을 숨기거나 책장 대화창을 열면 대기 시간을 초기화한다. 확인 기록은 열람 진도와 분리한다. 노출 기록과 스캔의 미수집·확인 실패 상태는 로컬 GM 저장소에만 두고 백업과 Gist에 추가하지 않는다.
+
+로컬 서버의 [목록 검사](http://127.0.0.1:5197/favorites?case=review)에서 미수집 2건만 선택 재스캔하면 전체 요청 수가 7회에서 9회로 늘고 확인 필요 작품이 4개에서 2개로 줄어든다. [노출 검사](http://127.0.0.1:5197/favorites?case=up)에서는 첫 화면의 만화 UP 개수를 센 뒤 웹툰 탭으로 전환한다. 보였던 개수만큼 만화 알림이 줄고 웹툰의 UP은 유지되어야 한다. [상태별 회귀 검사](../tests/library/scan-attention.test.ts)와 [노출·기한 검사](../tests/library/update-badges.test.ts)를 함께 실행한다.
+
+### 스캔 중단과 재개
+
+- [스캐너](../src/library/services/scanner.ts)는 HTTP 403(접근 거부), 429(요청 제한), Retry-After가 있는 503(서버 오류), 사이트 확인 화면을 구분한다. 이 경우 10분과 서버가 요청한 시간 중 긴 쪽을 지킨다. 그 외 5xx가 세 번 이어지면 1분간 서버 오류로 표시한다.
+- 연결 실패·시간 초과가 세 번 연속 발생하거나 스크립트 내부 오류가 발생하면 현재 작업을 멈추고 전역 대기를 새로 설정하지 않는다. 중지 전에 정상적으로 읽은 결과는 보안 모드와 임대 소유권을 다시 확인한 뒤 저장한다. 늦게 도착한 응답은 버린다.
+- [진단](../src/library/services/scan-status.ts)은 마지막 오류 한 건의 종류와 수치만 로컬에 남긴다. 기존 대기 시각과 오류 기록의 종료 시각이 일치할 때만 원인을 표시한다. 구버전의 원인 미상 대기는 만료 시각을 유지한다. 대기 중 버튼을 눌러도 요청을 보내거나 시간을 연장하지 않는다.
+- [오류 회귀 검사](../tests/library/scan-errors.test.ts)와 [탭 간 상태 검사](../tests/library/scan-lifecycle.test.ts)를 실행한다. 로컬 미리보기 서버에서는 [빈 목록 세 건](http://127.0.0.1:5197/favorites?case=empty), [429와 재시도 시각](http://127.0.0.1:5197/favorites?case=rate), [기존 대기 만료](http://127.0.0.1:5197/favorites?case=previous)를 재현한다. 각 화면은 테스트 전용 메모리 서재와 모의 응답을 사용한다.
+
+### 조회 범위와 저장
+
+첫 화 링크를 확인했고 열람 기록이 없거나, 읽던 회차 또는 이미 저장된 다음 화의 실제 주소를 목록에서 찾으면 더 오래된 페이지 조회를 멈춘다. 여러 페이지로 나뉜 목록에서 첫 화면의 가장 오래된 행이 이미 알고 있는 첫 화를 덮어쓰지 않는다.
+
+진행 숫자는 결과가 도착할 때 약 300ms 간격으로 스캔 버튼에서 갱신한다. 서재 저장은 첫 갱신 발견 시 즉시, 이후 대상 수의 12분의 1을 올림한 건수(최소 6개, 최대 48개)가 모이거나 결과 도착 시 2초(100개 미만은 1초)가 지나면 수행한다. 종료와 페이지 이탈 때도 남은 결과를 반영한다. 스캔 시각만 바뀌면 백업 미리보기만 갱신하고 모든 작품 카드를 다시 그리지 않는다. 저장 직전에 다시 읽어 삭제·재등록이나 읽기 진도를 보존한다. 저장 전까지 작업을 대기 목록에서 빼지 않는다. 탭 임대가 만료되거나 보안 모드로 바뀌면 뒤늦게 도착한 결과를 폐기한다. Web Locks와 탭 임대를 함께 쓰지만 GM은 서로 다른 도메인에서 원자적인 비교 후 교체를 제공하지 않는다.
+
+원격 탭의 진행 알림은 표시 전용이다. 로컬 스캔 여부는 스캐너만 기록한다. [스캔 구독](../src/library/services/scanner.ts)은 해당 탭의 임대 만료 시각과 페이지 복귀 시점에 소유권을 다시 확인한다. 종료 알림이 유실돼도 새 스캔이 막히지 않는다.
+
+## 데이터와 외부 통신
+
+[작품 식별자](../src/library/domain/identity.ts)는 주소 한 구간만 한 번 해석한 뒤 영문·숫자·한글·허용한 기호를 검사하고 다시 인코딩한다. 회차 ID는 기존 문자 범위를 유지한다. 불완전한 인코딩, 이중 인코딩, 경로 구분자, 예약어, 중복된 작품 키를 거부한다. [저장 형식 검사](../src/library/services/db-mapper.ts)는 읽기와 쓰기에 공통으로 적용한다. [주소 승계](../src/library/services/recovery.ts)는 열람 기록이 있으면 대상에서 일치하는 회차 ID와 기존 표시명을 확인한 뒤 교체한다. 불확실할 때는 기존 기록을 보존한다.
+
+[저장소](../src/library/services/store.ts)는 작품과 90일간의 삭제 기록을 한 값으로 저장한 뒤 캐시를 갱신한다. 같은 설치본에서는 새 값이 없을 때만 1.0의 `shelf.library`를 읽는다. 2.0은 `shelf.library.v2`에만 쓴다. 기존 항목 삭제나 실데이터의 일괄 변환은 필요 없다. 동시에 여러 탭에서 전체 복원을 실행하지 않는다.
+
+[백업](../src/library/services/backup.ts)은 기존 `toki-marker` v3와 새 `toki-shelf` v4를 읽고 v4로 내보낸다. [가져오기](../src/library/services/crdt-merge.ts)는 작품 수·삭제 수·분류·식별자·시각을 검사한다. [애니](../src/site/anime.tsx)는 기존 `.ani-player video`의 [표준 재생 기능](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement)만 이용한다. 재생한 저장 작품은 약 15초마다, 일시 정지·종료·이탈 시점에 진도를 반영한다. 초 위치는 회차 ID와 함께 병합한다. 새 영상이 짧아지면 이동 가능한 범위로 제한한다. 외부 프레임의 내부 상태나 스트림 주소는 읽지 않는다.
+
+[Gist](../src/library/services/gist-sync.ts)는 새 연결 설정과 `toki_shelf_v4.json`만 사용한다. 기존 Gist에만 있던 기록은 v3 전체 파일로 먼저 가져온다. 첫 연결 시 새 파일이 없으면 비공개 Gist가 생성될 수 있다. 일반 업로드 전 원격 검증에 실패하면 중지한다. 원격 데이터가 반영된 뒤에만 ETag를 저장하며 업로드 중 새 변경이 생기면 미전송 상태를 남긴다.
+
+[Violentmonkey의 content 실행 환경](https://violentmonkey.github.io/api/metadata-block/#inject-into)을 사용하고 페이지 전역에 GM 기능을 내보내지 않는다. 사이트 소유 노드를 삭제하지 않으며 추가한 조작부가 있을 때만 중복 버튼을 숨긴다. [배너 규칙](../src/site/comfort.ts)은 화면의 광고 슬롯만 선택한다. 요청 차단이나 사이트의 접근 제어 변경은 범위에 포함하지 않는다.
+
+## 회귀 확인
+
+2.2의 [작품 키와 복구](../tests/library/work-identity.test.ts), [방문 순서](../tests/episode-visit.test.ts), [부분 목록과 병합](../tests/library/episode-contract.test.ts), [보기 방식](../tests/reader/host-modes.test.ts), [포커스](../tests/reader/focus.test.ts), [스캔 중단](../tests/library/scan-lifecycle.test.ts)을 함께 검사한다. 설치 파일 검사는 한글 키를 포함한 가상 v3 파일 345건의 덮어쓰기와 새 창에서 재조회를 포함한다. 개인 백업은 검사 자료로 저장하지 않는다.
+
+로컬 서버 실행 후 [가로 2쪽 진입](http://127.0.0.1:5197/manhwa/demo/1?spread)과 [두 장 보기](http://127.0.0.1:5197/manhwa/demo/1?spread&pair)에서 8쪽까지 이동했다가 처음으로 돌아와 모든 장의 실제 크기·주소·화면 교차를 확인한다. [키보드 검사](http://127.0.0.1:5197/manhwa/demo/1?keyboard)에서 Tab을 세 번 누르고 → → ← End Home을 차례로 누른다. 1쪽 표시 후 Tab, Enter, Esc, Esc를 누르면 첫 Tab에서 화면이 튀지 않았는지, 회차 주소가 유지됐는지, 설정과 리더가 차례로 닫혔는지 판정한다.
+
+[실사용 회귀 검사](../tests/field-regressions.test.ts)와 배포 파일 검사를 함께 실행한다. `npm run check`는 Vite와 vite-plugin-monkey의 단일 출력물을 메모리에서 검사한 뒤 같은 디렉터리 안에서 임시 파일을 교체한다. `npm run verify`는 배포 파일을 변경하지 않고 재빌드 결과와 바이트 일치를 검사한다. 설치 파일의 버전·권한·단일 파일 여부, SVG 속성, 만화 본문, 해제와 삭제 기록을 검사한다.
+
+`npm run preview:reader` 실행 후 [실사용 동작 재현](http://127.0.0.1:5197/manhwa/demo/1?field)과 [모바일 재현](http://127.0.0.1:5197/manhwa/demo/1?field&mobile)을 연다. PC와 모바일 폭의 크롬에서 원본 담기, 가상 본문 전환, 리더 해제·재등록, 도구 자동 숨김, 애니 해제를 확인했다. 테스트는 로컬 주소 조건과 메모리 저장소를 사용한다. 운영 사이트에서는 기존 2.0의 동작과 공개 화면 구조를 확인했다.
+
+- `npm run check`는 테스트, 타입 검사, 단일 파일 빌드와 [번들 실행 검사](../scripts/check-bundle.mjs)를 수행한다. 실제 설치 파일을 독립 DOM과 메모리 GM에서 실행해 작품 추가, 서재, 로딩 중 리더 분리, 지연 이미지, 애니 회차 저장을 확인한다. [이전 테스트](../tests/library/upgrade.test.ts)와 [애니 테스트](../tests/library/anime.test.ts)는 새 저장 영역과 복원, 잘못된 재생 기록, 삭제와 동기화 충돌을 다룬다.
+- 빌드 후 `npm run preview:reader`로 로컬 서버를 띄운다. [웹툰](http://127.0.0.1:5197/webtoon/demo/1?suite)과 [만화](http://127.0.0.1:5197/manhwa/demo/1?suite)에서 검사한다. 쿼리에 `&mobile`을 추가하면 모바일 조작부를 강제로 쓴다. [5초 이동량](http://127.0.0.1:5197/webtoon/demo/1?motion&mobile)은 50ms 초과 프레임과 제외 시간을 함께 본다. 서버는 메모리 사본의 호스트 조건만 로컬로 바꾸며 외부 통신을 차단한다. 20분 뒤 또는 Ctrl+C로 종료한다.
+- 2026-12-14 Windows 크롬에서 PC·모바일 폭과 두 모드 조합 모두 [8개 동작 검사](../tests/reader/browser.html)를 통과했다. 크롬에서 프레임 간격이 1초까지 길어진 관측이 있어 경과 시간만으로 이동 속도를 판정하지 않았다. 전면 앱 브라우저의 360×800과 412×915 검사는 각각 5초 동안 1958px를 이동했다. 목표와 2px 이내 차이였고 50ms 초과 프레임은 없었다.
+- `npm run test:scan`으로 [요청·경합 검사](../tests/library/scanner-circuit-breaker.test.ts)와 [시간순 모의 실험](../tests/library/scan-replay.test.ts)을 재현한다. [대형 서재 검사](../tests/library/scan-throughput.test.ts)는 헤더 250ms와 본문 600ms, 작품당 한 요청을 가정하고 가상 시계에서 새 회차가 없는 전체 서재를 확인한다. 2.2.0과 2.2.1에서 각각 350개는 87.85초와 22.30초, 1,000개는 250.35초와 59.10초였다. 1,000개일 때 서재 전체 쓰기는 251회에서 30회로 감소했다. 같은 응답 시간의 24개 실험에서는 7.15초에서 3.80초로 줄었다.
+- 5주 모의 실험은 6시간 간격으로 같은 요청 상한을 주고 미발견 회차는 종료 시점까지의 지연만 계산한다. 가상 작품 345개에서 이전 방식(`rolling`)과 기한 고정 방식(`weekly`)이 각각 요청 12,040회를 썼다. 새 회차 발견 지연의 95백분위는 33시간에서 24시간으로, 평균은 11.6시간에서 11.0시간으로 줄었다. 96개에서는 95백분위가 34시간에서 27시간으로 줄고 평균은 11.5시간에서 11.6시간으로 늘었다. 주간 갱신 가중치는 순서만 바꾼다. 확률 모델(`renewal`)은 실험에만 남긴다. 수치는 운영 사이트 속도나 개인별 예측에 사용하지 않는다.
+- **실기기 확인이 남았다.** 2.2 설치 후 PC·Android에서 저장한 한 작품을 열어 초기 로딩, 새 회차, 원본 복귀와 진도를 확인한다. Android는 수동 플릭 중 재터치, 핀치, 회전, 자동 이동 재개를 비교한다. 진단의 p95·p99는 rAF 간격으로 입력부터 화면 표시까지의 실측 지연과 다르다. 애니는 기존 플레이어에서 재생 후 일시 정지하고 재방문해 이어보기 시간을 대조한다. 실제 기기·개인 Gist에서의 검증 전에는 가상 시험과 같은 결과를 보장할 수 없다.

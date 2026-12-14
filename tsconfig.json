@@ -1,18 +1,39 @@
 {
   "compilerOptions": {
-    "target": "ESNext",
+    "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "strict": false,
-    "allowJs": true,
-    "checkJs": false,
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowImportingTsExtensions": true,
+    "noFallthroughCasesInSwitch": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "types": ["vite-plugin-monkey/dist/client", "node"],
-    "baseUrl": ".",
+    "isolatedModules": true,
+    "noEmit": true,
+    "types": [
+      "vite/client",
+      "node"
+    ],
     "paths": {
-      "@/*": ["packages/toki-marker/src/*"]
-    }
+      "@/*": [
+        "./src/*"
+      ]
+    },
+    "resolveJsonModule": true,
+    "noImplicitReturns": true
   },
-  "include": ["packages/**/*"]
+  "include": [
+    "src",
+    "tests",
+    "vite.config.ts"
+  ]
 }

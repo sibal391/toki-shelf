@@ -3,9 +3,14 @@
 /.vscode
 /html
 /resource
-/node_modules
+node_modules/
 /dist
-package-lock.json
+/coverage
 
 # 파일
 *.bak
+
+# 내부 세션 메모 (로컬 전용)
+/docs/handoff-*.md
+/docs/next-session-prompt.txt
+/docs/research/

@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "resolveJsonModule": true,
-    "types": ["vite/client", "vite-plugin-monkey/dist/client", "node"]
-  },
-  "include": ["vite.config.ts", "vitest.config.ts", "package.json", "tests/**/*"]
-}

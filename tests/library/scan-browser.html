@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>토끼책장 스캔 검사</title>
+<style>body{margin:0;font:15px system-ui;background:#f4f5f6}output{display:block;padding:14px;background:#fff}</style>
+<script>
+// Local preview only. The CSP forbids connections, and all state lives in this tab.
+const scenario = new URLSearchParams(location.search).get('case') || 'empty';
+const library = 'shelf.library.v2';
+const queue = 'toki_scan_queue_v4';
+const clock = 'toki_scan_cooldown_until';
+const data = new Map();
+const work = n => ({title:'검사 작품 '+n,addedAt:1000,latestUpdatedAt:1000,latestEp:'405화',
+  lastReadEpId:'one',lastReadEp:'405화',lastReadAt:2000,firstEpId:'one'});
+const resume = scenario==='uncollected';
+const books = Object.fromEntries(Array.from({length:resume?345:6},(_,i)=>['w'+i,work(i)]));
+if (resume) {
+  const pending=[];
+  for (const [i,item] of Object.values(books).entries()) {
+    item.lastScannedAt=Date.now();
+    if (i<4) pending.push({category:'manhwa',id:'w'+i});
+    else Object.assign(item,{latestEp:'406화',nextEpId:'two',nextEp:'406화'});
+  }
+  data.set(queue,JSON.stringify(pending));
+  data.set('toki_scan_total_v4','345');
+}
+const webtoon={};
+if (scenario==='up') {
+  const unread=n=>({title:'미열람 작품 '+n,addedAt:1000,latestUpdatedAt:Date.now()-2*86400000,
+    latestEp:'2화',firstEpId:'first',lastScannedAt:Date.now()});
+  for(let i=0;i<32;i++) books['w'+i]=unread(i);
+  webtoon.b=unread('웹툰');
+}
+data.set(library,JSON.stringify({version:2,bookmarks:{manhwa:books,webtoon,novel:{},anime:{}},tombstones:{}}));
+if (scenario==='previous') data.set(clock,String(Date.now()+5500));
+let requests=0, completed=0;
+const report = () => {
+  const items=Object.values(JSON.parse(data.get(library)).bookmarks.manhwa);
+  const checked=items.filter(item=>item.nextEpId==='two'&&item.nextEp==='406화').length;
+  const remaining=JSON.parse(data.get(queue)||'[]').length;
+  document.querySelector('output').textContent=
+    `검사 ${completed}회 · 요청 ${requests}회 · 다음 화 확인 ${checked}개 · 대기열 ${remaining}개`;
+  const pass=scenario==='up' ? !requests :
+    scenario==='review' ? (completed===1 ? requests===7&&checked===2&&remaining===1 : checked>2) :
+    resume ? checked===341&&!remaining&&!data.has('toki_scan_total_v4')&&!data.has('shelf.scan.lastIssue')&&
+      requests%345===4&&items.slice(0,4).every(item=>item.lastReadEpId==='one'&&item.latestEp==='405화') :
+    scenario==='previous' ? requests===6&&checked===6 :
+    scenario==='rate' ? requests<=2&&remaining===6&&Number(data.get(clock))>Date.now() :
+    completed===1 ? requests===6&&checked===3&&remaining===3&&!data.has(clock) : checked===6&&!remaining;
+  document.title=(pass?'PASS':'FAIL')+' · '+scenario+' · '+completed;
+};
+Object.assign(window,{
+  GM_getValue:(k,v)=>data.get(k)??v, GM_setValue:(k,v)=>data.set(k,v),
+  GM_deleteValue(k){data.delete(k);if(k==='toki_scan_lease'){completed++;report()}},
+  GM_addValueChangeListener:()=>1, GM_removeValueChangeListener:()=>{},
+  GM_registerMenuCommand:()=>{}, GM_xmlhttpRequest:()=>{throw Error('Unexpected GM request')},
+  fetch:async path=>{
+    const order=++requests;
+    await new Promise(r=>setTimeout(r,60));
+    if (scenario==='rate') return new Response('',{status:429,headers:{'Retry-After':'1200'}});
+    if (scenario==='review' && !completed) {
+      if(path==='/manhwa/w2') return new Response('',{status:404});
+      if(path.startsWith('/search')||path==='/manhwa/w3') return new Response('<main></main>');
+    }
+    if ((resume || (scenario==='review' && !completed)) && /^\/manhwa\/w[0-3]$/.test(path)) return new Response(`
+      <h1 class="hero-v2-title">검사</h1><main class="container">
+      <div class="ep-section" id="episodes"><div class="ep-empty">
+        <div class="t">회차 정보가 아직 수집되지 않았습니다</div>
+        <div class="d">곧 회차 목록이 업데이트됩니다.</div>
+      </div></div></main>`);
+    if (scenario==='empty'&&order<=3) return new Response('<main><div class="viewer-loading"></div></main>');
+    return new Response(`<main><h1 class="hero-v2-title">검사</h1><a class="cta-ghost" href="${path}/one">첫화</a>
+      <div class="ep-list-v2"><a class="ep-row-v2-link" href="${path}/two">
+      <div class="ep-row-v2-thumb"><span class="ep-row-v2-no">398</span></div>
+      <div class="ep-row-v2-body"><div class="ep-row-v2-title"><strong>406화</strong></div></div></a>
+      <a class="ep-row-v2-link" href="${path}/one"><strong>405화</strong></a></div></main>`);
+  }
+});
+</script>
+<script src="/reader.js"></script>
+<body><output>자동 스캔 대기</output><main class="container"></main></body>
+</html>
